@@ -17,8 +17,8 @@ def win():
  base=Path('build/Windows')
  pack('JLU-Windows-x64',((p,p.relative_to(base)) for p in sorted(base.rglob('*'))))
 def source():
- paths=[Path(n) for n in ['README.md','DEVELOPMENT.md','AGENTS.md','.gitignore','.gitattributes']]
- for folder in ['game','LICENSES','references','results']:
+ paths=[Path(n) for n in ['README.md','DEVELOPMENT.md','AGENTS.md','.gitignore','.gitattributes','LICENSE','LICENSING.md']]
+ for folder in ['game','LICENSES','references','results','docs']:
   paths+=sorted(Path(folder).rglob('*'))
  for f in sorted(Path('tools').rglob('*')):
   if 'py' in f.parts or f.is_relative_to('tools/facade/preview'):continue

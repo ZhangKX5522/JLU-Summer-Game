@@ -1,6 +1,21 @@
-# 向晚 · 吉林大学 1.2
+# 向晚 · 吉林大学
 
-由吉林大学中心校区航拍模型改建的第三人称校园漫游。出发点在西北门内，面向鼎新楼，右前方有一辆黄黑色单车，左侧花坛边有一张木椅。夏日黄昏的光线固定。扫码和坐下是本版的两项交互。
+从西北门出发，沿花坛走向鼎新楼，骑一辆共享单车穿过林荫路，最后在清湖边的长椅上看日落。《向晚》是以吉林大学中心校区为原型的第三人称校园漫游游戏，使用 Godot 4.7.2 制作，支持离线游玩。
+
+**[下载 Windows / macOS 免安装版](https://github.com/ZhangKX5522/JLU-Summer-Game/releases/latest)** · [按键说明](#控制) · [Blender 场景](https://github.com/ZhangKX5522/JLU-Campus-Blender) · [授权与署名](LICENSING.md)
+
+![游戏实机画面，依次为西北门、鼎新楼前扫码、林荫道骑行和清湖长椅](docs/gameplay.jpg)
+
+## 下载与启动
+
+前往 [v1.2.0 发行页](https://github.com/ZhangKX5522/JLU-Summer-Game/releases/tag/v1.2.0)，在 **Assets** 中选择平台对应的压缩包。免安装版可直接运行，无需另装 Godot 或 Blender。
+
+| 平台 | 文件 | 启动方式 |
+| --- | --- | --- |
+| Windows x64 | `JLU-Windows-x64.zip` | 完整解压后双击 `JLU.exe`，保留同目录的 `JLU.pck`。另附 `JLU-720p.cmd`。 |
+| macOS（Apple Silicon / Intel） | `JLU-macOS.zip` | 完整解压后打开 `JLU.app`。 |
+
+Windows 程序未签名。macOS 应用仅做了本地临时签名，未通过 Apple 公证。首次运行可能出现系统安全提示。
 
 ## 1.2 夕照与草坡
 
@@ -50,8 +65,12 @@ godot --path game
 
 ## 工程与署名
 
-[开发说明](DEVELOPMENT.md)介绍离线转换、运行时资源和画面检查。仅在需要重新制作底层建筑等素材时，将独立仓库 `JLU-Campus-Blender` 放在本仓库旁边，或指定环境变量 `C`。
+[开发说明](DEVELOPMENT.md)介绍离线转换、运行时资源和画面检查。仅在需要重新制作底层建筑等素材时，将独立仓库 [JLU-Campus-Blender](https://github.com/ZhangKX5522/JLU-Campus-Blender) 放在本仓库旁边，或指定环境变量 `C`。[实机录制工具](tools/roam/README.md)保留游戏界面和原声，可用来录制两分钟漫游。
 
 这是非官方校园重建项目。[参考资料](references/References.md)记录了估算范围和来源。校名题字、标识及第三方素材的权利归各自权利人，以下署名和许可仅适用于相应资源。
 
 请保留 [LICENSES](LICENSES/) 目录。配乐使用原校园动画混音，钢琴采样为 Alexander Holm 的 Salamander Grand Piano v3，经 Tone.js 采样库取得，遵循 CC BY 3.0。处理方式和链接收录在 [音频署名](LICENSES/credits.txt)。天空和照片纹理来自 [Poly Haven](LICENSES/Poly-Haven.md)。原校内建筑与场景来源见工程附带的参考记录。字体包括 Yellowtail、Barlow Condensed、Noto Sans SC 中文子集，以及用于楼栋题字的 Ma Shan Zheng。软件由 Godot Engine 驱动。
+
+## 许可证
+
+原创代码采用 [GPL-3.0-only](LICENSE)，原创模型和美术采用 [CC BY 4.0](LICENSES/CC-BY-4.0.txt)。第三方素材保留原许可。详见[授权范围与署名示例](LICENSING.md)。
