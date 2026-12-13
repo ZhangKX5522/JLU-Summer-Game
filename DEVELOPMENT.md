@@ -10,6 +10,7 @@
 
 | 文件或目录 | 作用 |
 | --- | --- |
+| game/arrival.tscn | 游戏入口、加载进度和暂停菜单 |
 | game/main.gd | 输入、胶囊体、步行与骑行动力学、互动状态和镜头 |
 | game/world | 城市几何和高度查询、HDR 天空、湖水、布旗、阴影、清湖桥、跌水、飞鸟 |
 | game/facade | 门廊、入口平台、灯具、墙面五金与分级网格 |
@@ -25,7 +26,7 @@
 
 ## 从航拍模型到地面漫游
 
-世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 714 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,163,191 个外观三角形，240,575 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
+世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 714 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,233,378 个外观三角形，242,411 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
 
 校园内 6,590 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、暖色方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
@@ -34,6 +35,21 @@
 ## 地图、地形与地标
 
 [场景依据与检查方法](references/atlas.md)记录地图操作、北苑高程、树下环凳与各地块的实景资料。游戏仓库中的离线脚本在内存里调整 Blender 模型，独立的航拍工程不受影响。地形、树位或建筑改动后，重新烘焙并以 768 × 768 的方形窗口运行 tools/reflections.gd，再重新导入资源。
+
+## 1.6 启动、场景与发布
+
+启动图与首屏使用同一张鼎新南广场游戏截图，标题和印章由 `tools/title_font.py` 从仓库内的马善政字体生成。启动场景不预加载校园。选择开始后，工作线程读取资源，主线程实例化场景。地形数据由独立线程解压，主线程分帧创建网格，首帧绘制完成后淡出封面。暂停菜单复用主菜单的设置与键位逻辑，配置分别存在 `user://presentation.cfg` 和 `user://bindings.cfg`。
+
+按[本轮场景核对记录](references/review16.md)检查模型、通行与脚下高度。地图落点和人物共用地表高度查询，中心馆、敬信楼入口按踏步补充半米网格无法表达的高差。普通运行走启动页，检查脚本加 `-- --check` 可直达校园。下列命令从仓库根目录执行，交互界面检查需要图形窗口，场景脚本中使用的离线坐标应先按文末步骤生成。
+
+```sh
+godot --path game --windowed --resolution 1920x1080 --script "$PWD/tools/check_arrival.gd" -- --check --menu-test
+for test in check_bindings check_map check_fields check_library check_lakes check_jingxin reach; do
+  godot --headless --path game --script "$PWD/tools/$test.gd" -- --check || exit 1
+done
+```
+
+公开仓库的 `tools/publish_16.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_16.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.6.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_16.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.6.md](references/release-1.6.md)。
 
 ## 1.5 鼎新楼与旗台
 

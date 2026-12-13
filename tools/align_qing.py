@@ -190,7 +190,9 @@ def south(root):
     b.box(0,0,.056,18.74,6.32,.194,plinth)
     b.flat(0,0,.161,18.28,5.98,paving)
     b.flat(0,4.31,.099,3.14,2.6,sidewalk)
-    b.flat(0,9.61,.075,3.14,8.14,paving)
+    # Cut the connector at the skewed sidewalk, 4.6 m from the road axis.
+    b.face([(-1.57,5.54,.075),(1.57,5.54,.075),
+            (1.57,11.15982,.075),(-1.57,10.10955,.075)],paving)
     for s in (-1,1):
         b.flat(0,s*2.86,.167,18.1,.119,foot)
         b.flat(9.03*s,0,.165,.128,5.78,foot)

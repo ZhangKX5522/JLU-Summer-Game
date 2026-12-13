@@ -123,8 +123,8 @@ def apply(root):
     # Base Garden: south glazed hall, open light court, service range,
     # rooftop collectors and raised link to the low western pavilion.
     b=Batch("基础园餐厅 · 南厅、连桥与天井").at(-343,241,0,radians(1.1))
-    b.flat(0,2,.077,81,84,paving)
-    b.flat(0,40,.085,14,17,stone)
+    b.flat(0,.15,.077,81,80.3,paving)
+    b.flat(0,36.7,.085,14,10,stone)
     faces=shell(b,0,5,71,41,9.59,ivory)
     front=faces[2]
     for s in [-1,1]:
@@ -148,7 +148,10 @@ def apply(root):
     modules(b,0,-32,56,11,9.5)
     modules(b,0,12.9,53,21,9.59)
     west=shell(b,53,-31,45,14,8.84,ivory)
-    for z in (1.,5.):bays(west[2],42,9,z,2.68,.36)
+    for z in (1.,5.):
+        bays(west[2],42,9,z,2.68,.36)
+        bays(west[0],42,9,z,2.68,.36)
+        bays(west[1],11.6,3,z,2.68,.37)
     modules(b,53,-31,42,11,8.84)
     b.box(29.9,-31,5.87,5,5.12,3.61,ivory)
     b.finish()

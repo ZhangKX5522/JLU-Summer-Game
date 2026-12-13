@@ -1,5 +1,6 @@
 extends Control
 ## Map positions use the campus survey's X, -Z in metres. Map right is -X.
+const Bindings=preload("res://ui/bindings.gd")
 const CN=preload("res://ui/han.ttf")
 const NUM=preload("res://ui/barlowcondensed.ttf")
 const SCRIPT=preload("res://ui/yellowtail.ttf")
@@ -150,12 +151,14 @@ func _input(event):
 	if not visible:return
 	get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed:
-		var k=event.physical_keycode if event.physical_keycode else event.keycode
+		var k=Bindings.event_code(event)
 		if k in [KEY_UP,KEY_DOWN]:
 			choose((pick if chosen and pick>=0 else (-1 if k==KEY_DOWN else 0))+(1 if k==KEY_DOWN else -1))
 		elif not event.echo:
+			if k==Bindings.code("map") or k==KEY_ESCAPE:
+				dismiss()
+				return
 			match k:
-				KEY_M,KEY_ESCAPE:dismiss()
 				KEY_ENTER,KEY_KP_ENTER:confirm()
 				KEY_HOME:overview()
 				KEY_EQUAL,KEY_KP_ADD:zoom_map(ORIGIN,1.33)
@@ -281,7 +284,8 @@ func _draw():
 	text_at(501,69,"校园地图",CN,32,WHITE)
 	text_at(675,67,"CENTRAL CAMPUS",NUM,23,DIM)
 	box(CLOSE,Color("2a3b3f"))
-	text_at(1742,65,"M   关闭",CN,22,WHITE)
+	var close_text=Bindings.label("map")+"   关闭"
+	text_at(CLOSE.get_center().x-CN.get_string_size(close_text,0,-1,21).x*.5,65,close_text,CN,21,WHITE)
 	text_at(73,178,"快速传送",CN,27,WHITE)
 	text_at(314,176,"%02d – %02d  /  %d"%[first+1,first+ROWS,NAMES.size()],NUM,21,DIM)
 	draw_line(Vector2(71,201),Vector2(407,201),Color("34494a"))

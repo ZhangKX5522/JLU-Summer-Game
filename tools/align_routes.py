@@ -5,6 +5,7 @@ import json
 from math import atan2, cos, sin, ceil
 from pathlib import Path
 import bmesh
+import court_layout
 import bpy
 import numpy as np
 from core import Batch, asphalt, assets, line, mat, paving, plinth, sidewalk, silver, steel, yellow
@@ -115,6 +116,11 @@ def network():
                       (-201,824.8),(-385,844)],
         '清湖路':[(211.2,995.2),(128.,1001.2),(72.,919.),(1.,817.5),(-.3,809.5)],
         '东支路':[(-175.9,-29.4),(-172.1,206.),(-182.2,511.7),(-183,559.8)],
+        # Map tiles 44_156 and 45_156: the dining annex closes the direct
+        # north-south line. Turn west into the parking court instead.
+        '东侧公寓路':[(-291.,-31.),(-293.2,170.),(-293.5,184.),(-172.45,184.)],
+        '基础园林间小径':[(-263.,248.),(-274.,246.),(-285.,238.),(-288.5,232.),(-302.6,228.)],
+        '基础园庭园小径':[(-263.,262.),(-275.,262.),(-288.,258.),(-302.,259.)],
         '鼎新广场西小径':[(67.4,320.),(53.,339.),(51.,351.),(43.,364.),(27.,382.),(25.7,404.8),(38.4,439.7)],
         '鼎新广场东小径':[(-38.4,321.),(-46.,348.),(-64.3,366.),(-79.,378.),(-82.5,390.),(-103.,406.),(-119.,416.),(-127.6,438.6)],
         '鼎新广场横向小径':[(70.25,415.8),(61.,414.),(53.,412.),(48.,413.),(24.2,401.4),(12.,397.4),(-19.8,396.5),(-49.,390.),(-75.5,378.7),(-87.,368.),(-123.8,337.6)],
@@ -155,6 +161,14 @@ def network():
         elif i==8:
             path=[(-112,1131),(-100,1130),(-94,1156),(-80,1209),(-72,1255)]
         roads.append(('南苑'+str(i),w,path))
+    # Keep the existing segment order, since road height offsets depend on it.
+    # The southern lane turns around the garden before meeting the north court.
+    roads.extend([
+        ('北苑南段',6.1,[(-299.,445.),(-295.3,307.),(-295.,286.),(-263.,286.),(-263.,184.)]),
+        ('基础园南侧',6.1,[(-295.,286.),(-396.,286.),(-398.,225.),(-379.,225.)]),
+        ('北苑停车北侧',5.9,[(-263.,206.),(-172.1,206.)]),
+        ('北苑停车南侧',5.9,[(-263.,234.),(-173.,234.)]),
+    ])
     # Its decorative walkway begins at a separate height and is retained.
     strip_mesh(south,lambda f,m:m.startswith(('柏油','道路标线','灰石压顶','琥珀门灯')) or
                (m.startswith(('火烧花岗岩','铸铁')) and abs(f.calc_center_median().z-.028)>.0001
@@ -189,6 +203,8 @@ def streets(routes,root):
         z=.039+i*.00046
         r=w/2
         sidewalk_width=1.87 if w>=7.4 else 1.34
+        if name=='体育场北侧':
+            np.column_stack((p,n)).astype('<f4').tofile(root/'qa'/'mingzhi.xy')
         sh=sidewalk if w>=7.4 else paving
         ribbon(b,p,n,-r-sidewalk_width,r+sidewalk_width,z-.035,sh)
         ribbon(b,p,n,-r,r,z,asphalt)
@@ -251,6 +267,14 @@ def courts():
     strip_mesh(ob,lambda f,m:m.startswith('铸铁') and
                min(abs(abs(f.calc_center_median().x+116)-115),abs(abs(f.calc_center_median().y-620)-40),
                    abs(abs(f.calc_center_median().x+116)-72),abs(abs(f.calc_center_median().y-730)-51))<.08)
+    court_layout.refit(ob.data)
+    # Continuous aprons close the seams between individual court surfaces.
+    apron=Batch('运动场 · 明志路北侧球场缓冲带')
+    base=mat('运动场 · 靛蓝弹性边带','335c87',.84)
+    for x,y,w,d,a in (court_layout.BASKETBALL,court_layout.SMALL):
+        apron.at(x,y,0.,a)
+        apron.flat(0,0,.058,2*w,2*d,base)
+    apron.finish()
     fence=Batch('运动场 · 包塑网、钢柱和斜撑')
     grille=mat('球场 · 包塑菱网','247264',.41,.51)
     green=mat('球场 · 墨绿烤漆','255b51',.42,.38)
@@ -288,8 +312,8 @@ def courts():
             span(a-v*d,a+v*d,height,other)
     surround(-116,620,115,40.4,0.,5.1,[-99.,0.,99.],[0.])
     surround(-116,730,72,51.5,0.,4.26,[-54.,0.,54.],[-17.,17.])
-    surround(-447.5,591.5,54.8,33.55,-.13,4.02,[-20.,20.],[0.])
-    surround(-328.,578.,53.6,18.2,-.10,3.71,[0.],[0.])
+    surround(*court_layout.BASKETBALL,4.02,[-20.,20.],[0.])
+    surround(*court_layout.SMALL,3.71,[0.],[0.])
     fence.finish()
 
 
@@ -354,6 +378,8 @@ def apply(root):
     bulb=mat('路灯 · 乳白玻璃','efe1cb')
     roads=network()
     streets(roads,root)
+    from align_beiyuan import landscape
+    landscape()
     courts()
     promenade(root)
     bpy.context.view_layer.update()

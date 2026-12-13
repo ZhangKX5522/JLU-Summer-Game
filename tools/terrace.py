@@ -43,8 +43,18 @@ def relief(x,y):
     # Keep the courts and stadium horizontal. The broad flank eases out
     # before Chenyuan. North Qing Lake is a second, shallow terrace.
     z*=smooth((x+624)/203)*smooth((448-x)/120)*smooth((y+128)/65)
+    # Ease the last metres of the Beiyuan slope into the level court aprons.
+    from court_layout import BASKETBALL,SMALL
+    for cx,cy,w,d,a in (BASKETBALL,SMALL):
+        u=(x-cx)*np.cos(a)+(y-cy)*np.sin(a)
+        v=(y-cy)*np.cos(a)-(x-cx)*np.sin(a)
+        z*=1-bench(u,v,-w-1,w+1,-d-1,d+1,11.,13.)
     shore=bench(x,y,24,146,561,630,43,31)
     z+=shore*ramp(y,544,561)*(.82-z)
+    # Return to the southern datum in the gap between the last boardwalk
+    # and the first south-lake path. Clamping a nonzero last row would
+    # carry the elevated lakeshore all the way to Jingxin on the ground mesh.
+    z*=1.-smooth((y-628.)/13.)
     # The bridge is level across the channel. The bed steps down upstream.
     z*=1-bench(x,y,47,76,642,666,28,12)
     z*=1-bench(x,y,55,67,636,654,5,4)
@@ -55,6 +65,7 @@ def relief(x,y):
 
 Y,X=np.ogrid[-128:705,-704:449]
 GRID=relief(X,Y).astype('<f')
+assert not GRID[[0,-1],:].any() and not GRID[:,[0,-1]].any()
 
 def write(root):
     (root/'game/world/grade.jlu').write_bytes(zlib.compress(GRID.tobytes(),9))

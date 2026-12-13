@@ -1,6 +1,7 @@
 extends Node3D
 # Offline conversion retains object-space precision, then groups static triangles
 # into 112 m cells. No Blender, scripts or plug-ins required by the player.
+const LibrarySteps=preload("res://world/library_steps.gd")
 const Grade=preload("res://world/grade.gd")
 const SUN_DIR = Vector3(.82,.179,.523)
 var env: Environment
@@ -13,8 +14,29 @@ var lake := ShaderMaterial.new()
 var sun := DirectionalLight3D.new()
 var shafts=preload("res://world/shafts.gd").new()
 
+# The launch screen can prepare the district across multiple frames. Direct
+# scene consumers (e.g. the geometry tools) retain synchronous construction.
+var staged := false
+var built := false
+var build_progress := 0.
+var build_error := ""
+var reader := Thread.new()
+
+static func unpack_geometry() -> PackedByteArray:
+	var file:=FileAccess.open("res://world/district.jlu",FileAccess.READ)
+	if not file or file.get_length()<8:return PackedByteArray()
+	var size:=file.get_32()
+	var decoded:=file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_ZSTD)
+	file.close()
+	if decoded.size()!=size:return PackedByteArray()
+	return decoded
+
+func _exit_tree():
+	if reader.is_started():reader.wait_to_finish()
+
 func _ready():
 	var then := Time.get_ticks_msec()
+	if staged:reader.start(unpack_geometry)
 	Grade.prepare()
 	setup_light()
 	shafts.toward_sun=SUN_DIR.normalized()
@@ -25,6 +47,9 @@ func _ready():
 		if gate is Node3D:gate.position.y+=Grade.at(gate.position)
 	add_child(gates)
 	add_child(preload("res://facade/details.gd").new())
+	if staged:
+		build_progress=.06
+		await get_tree().process_frame
 	add_child(preload("res://heritage/streetworks.gd").new())
 	survey = FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2, FileAccess.COMPRESSION_ZSTD)
 	add_child(meadow)
@@ -49,6 +74,9 @@ func _ready():
 	canopy.generate_mipmaps()
 	city.set_shader_parameter("crown",ImageTexture.create_from_image(canopy))
 	city.set_shader_parameter("grade",Grade.chart)
+	if staged:
+		build_progress=.14
+		await get_tree().process_frame
 	meadow.build(city)
 	lake.shader=preload("res://world/lake.gdshader")
 	lake.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
@@ -59,12 +87,23 @@ func _ready():
 	wood.shader=preload("res://world/pier.gdshader")
 	wood.set_shader_parameter("fibre",preload("res://nature/trunk.jpg"))
 	wood.set_shader_parameter("crown",canopy)
-	var file=FileAccess.open("res://world/district.jlu",FileAccess.READ)
-	var size=file.get_32()
-	data=file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_ZSTD)
-	file.close()
+	build_progress=.22
+	if reader.is_started():
+		while reader.is_alive():
+			await get_tree().process_frame
+		data=reader.wait_to_finish()
+	else:
+		data=unpack_geometry()
+	if data.size()<4:
+		build_error="校园模型读取失败，请检查游戏文件是否完整"
+		return
 	var count=number()
+	var slice_start:=Time.get_ticks_usec()
 	for c in count:
+		if staged and Time.get_ticks_usec()-slice_start>5800:
+			build_progress=.25+.63*c/count
+			await get_tree().process_frame
+			slice_start=Time.get_ticks_usec()
 		var kind=number()
 		var total=number()
 		var arr=[]
@@ -86,6 +125,9 @@ func _ready():
 		if kind in [2,4,6]: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.name="Tile_%03d"%c
 		add_child(node)
+	if staged:
+		build_progress=.9
+		await get_tree().process_frame
 	var body=StaticBody3D.new()
 	var cs=CollisionShape3D.new()
 	var shape=ConcavePolygonShape3D.new()
@@ -96,6 +138,8 @@ func _ready():
 	add_child(body)
 	assert(cursor==data.size())
 	data=PackedByteArray()
+	build_progress=1.
+	built=true
 	print("Campus geometry ready: ",count," batches in ",Time.get_ticks_msec()-then," ms")
 func slice_data(n:int) -> PackedByteArray:
 	cursor+=n
@@ -109,9 +153,27 @@ func lookup(p:Vector3) -> int:
 	return 2*(y*6144+x)
 func rise(p:Vector3)->float:
 	return meadow.rise(p)+Grade.at(p)
+func step_level(p:Vector3) -> float:
+	if p.x< -900.:return LibrarySteps.level(p)
+	# Jingxin's treads are narrower than the 0.5 m survey grid. Sample
+	# the local tread rectangles precisely, including their stepped ends.
+	if absf(p.x-116.)<6. and absf(p.z+823.)<5.:
+		var off:=(Vector2(p.x,-p.z)-Vector2(157.8,881.7)).rotated(deg_to_rad(35.3))
+		var d:=-off.y/.917
+		var u:=absf(off.x/.85+.55)
+		for i in 3:
+			if d>=77.5 and d<=78.71+.325*i and u<=3.805+.2*i:
+				return .012+.16*(3-i)
+	return 0.
+
 func level(p:Vector3) -> float:
+	var step_height:=step_level(p)
+	if step_height>0.:return step_height
 	return (float(survey[lookup(p)])-23.)*.0025+.012+rise(p)
 func surface(p:Vector3) -> int:
+	var h:=step_level(p)
+	if h>0.:return 3
+	if h<0.:return 4
 	return survey[lookup(p)+1]
 
 func setup_light():

@@ -55,6 +55,6 @@ def court(x,y,a):
     draw.line([pt(-7.5,0),pt(7.5,0)],fill='#697e79')
 for i in range(8):
     for j in range(3):court(-177.25+17.5*i,697+j*33,0.)
-for i in range(6):
-    for j in range(2):court(-495+18*i+5*j,575+j*33,-.13)
+from court_layout import courts
+for x,y,a in courts():court(x,y,a)
 im.save('game/ui/atlas.png',optimize=True)

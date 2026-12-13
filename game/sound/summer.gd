@@ -1,6 +1,9 @@
 extends Node
 ## Campus ambience and interaction audio. Loops are mixed at the listener.
 ## Game state drives the foley, independent of the camera's target.
+signal music_changed(enabled: bool)
+
+const Bindings=preload("res://ui/bindings.gd")
 const MUSIC := preload("res://sound/score.ogg")
 const TREES := preload("res://sound/canopy.ogg")
 const INSECTS := preload("res://sound/cicadas.ogg")
@@ -80,9 +83,10 @@ func pause_motion(paused: bool) -> void:
 	for source in [_tyre, _wind, _track, _hub]:
 		source.stream_paused = paused
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and Bindings.matches(event, "music"):
 		music_enabled = not music_enabled
+		music_changed.emit(music_enabled)
 
 func _play(stream: AudioStream, db: float, pitch := 1.0) -> void:
 	var sound := _voices[_voice]

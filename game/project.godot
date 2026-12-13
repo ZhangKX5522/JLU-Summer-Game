@@ -3,11 +3,14 @@ config_version=5
 
 [application]
 config/name="向晚 · 吉林大学"
-config/version="1.5.0"
+config/version="1.6.0"
 config/icon="res://ui/dusk.svg"
-run/main_scene="res://campus.tscn"
+run/main_scene="res://arrival.tscn"
 boot_splash/bg_color=Color(0.029, 0.068, 0.082, 1)
-boot_splash/show_image=false
+boot_splash/show_image=true
+boot_splash/image="res://ui/summer.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

@@ -1,0 +1,154 @@
+extends Node
+## Bootstrap independently of the campus resource graph. Keep the cover over
+## the viewport until both the physics scene and the first rendered frames exist.
+const Bindings=preload("res://ui/bindings.gd")
+const CAMPUS:="res://campus.tscn"
+var prefs=preload("res://ui/preferences.gd").new()
+var menu
+var game
+var ambience:AudioStreamPlayer
+var busy:=false
+var playing:=false
+var loader:=Thread.new()
+var checking:=OS.get_cmdline_user_args().has("--check")
+
+func _ready():
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name()=="headless" or (checking and not "--menu-test" in OS.get_cmdline_user_args()):
+		get_tree().change_scene_to_file.call_deferred(CAMPUS)
+		return
+	var win:=get_window()
+	var usable:=DisplayServer.screen_get_usable_rect(win.current_screen)
+	var fit:=minf((usable.size.y-52.)/win.size.y,(usable.size.x-24.)/win.size.x)
+	if not checking and fit<1. and win.mode==Window.MODE_WINDOWED:
+		win.size=Vector2i(Vector2(win.size)*fit)
+		win.position=usable.position+(usable.size-win.size)/2
+	Bindings.setup()
+	prefs.read()
+	prefs.apply_to_window(win)
+	var layer:=CanvasLayer.new()
+	layer.layer=96
+	add_child(layer)
+	menu=preload("res://ui/foyer.gd").new()
+	menu.prefs=prefs
+	menu.accepted.connect(_activate)
+	menu.changed.connect(_apply)
+	layer.add_child(menu)
+	ambience=AudioStreamPlayer.new()
+	ambience.stream=preload("res://sound/canopy.ogg")
+	ambience.volume_db=-60.
+	add_child(ambience)
+	ambience.play()
+	create_tween().tween_property(ambience,"volume_db",-21.,1.4)
+
+func _apply():
+	prefs.apply_to_window(get_window())
+	prefs.apply_to_game(game)
+
+func _input(event):
+	if not menu:return
+	if menu.visible:
+		if not busy:menu.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if not playing or game.atlas.visible or not event is InputEventKey:return
+	if not event.pressed or event.echo:return
+	if Bindings.event_code(event)==KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		game.request=false
+		get_tree().paused=true
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		create_tween().tween_property(game.hud,"modulate:a",0.,.16)
+		menu.open_pause()
+	elif Bindings.matches(event,"fullscreen"):
+		get_viewport().set_input_as_handled()
+		prefs.adjust(0,1)
+		_apply()
+
+func _activate(action:String):
+	if busy:return
+	match action:
+		"start":_load_campus()
+		"resume":_reveal(.28)
+		"exit":
+			busy=true
+			var t=create_tween().set_parallel()
+			t.tween_property(menu,"modulate",Color(.05,.055,.07,1.),.38)
+			if is_instance_valid(ambience):t.tween_property(ambience,"volume_db",-68.,.32)
+			await t.finished
+			get_tree().quit()
+
+func _failed(message:String):
+	if game:
+		game.queue_free()
+		game=null
+	menu.error_text=message
+	menu.to_page("error")
+	busy=false
+
+static func _read_scene() -> PackedScene:
+	# A dedicated reader keeps the GDScript dependency graph and all its
+	# subresources on one worker. Only the main thread instantiates nodes.
+	return ResourceLoader.load(CAMPUS,"PackedScene") as PackedScene
+
+func _exit_tree():
+	if loader.is_started():loader.wait_to_finish()
+
+func _load_campus():
+	busy=true
+	menu.to_page("loading")
+	menu.target=0.
+	menu.progress=0.
+	menu.stage=0
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if loader.start(_read_scene)!=OK:
+		_failed("无法读取校园场景，请检查游戏文件")
+		return
+	menu.target=.15
+	while loader.is_alive():await get_tree().process_frame
+	var scene:=loader.wait_to_finish() as PackedScene
+	if not scene or not scene.can_instantiate():
+		_failed("无法创建校园场景")
+		return
+	menu.stage=1
+	menu.target=.37
+	await get_tree().process_frame
+	game=scene.instantiate()
+	game.process_mode=Node.PROCESS_MODE_PAUSABLE
+	game.staged=true
+	game.waiting_for_intro=true
+	add_child(game)
+	while not game.ready_to_play:
+		if game.town.build_error!="":
+			_failed(game.town.build_error)
+			return
+		menu.target=.37+.58*game.build_progress
+		if game.build_progress>.7:menu.stage=2
+		await get_tree().process_frame
+	prefs.apply_to_game(game)
+	if game.audio:game.audio.music_changed.connect(prefs.set_music)
+	menu.stage=3
+	menu.target=.97
+	# First draw compiles any platform-specific shader variants behind the cover.
+	for frame in 4:await RenderingServer.frame_post_draw
+	menu.target=1.
+	while menu.progress<.999 or menu.page!="loading":await get_tree().process_frame
+	await get_tree().create_timer(.18).timeout
+	_reveal(.76)
+
+func _reveal(duration:float):
+	busy=true
+	var t:=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(menu,"modulate:a",0.,duration)
+	t.tween_property(game.hud,"modulate:a",1.,duration)
+	if is_instance_valid(ambience):
+		t.tween_property(ambience,"volume_db",-65.,duration)
+	await t.finished
+	if is_instance_valid(ambience):ambience.queue_free()
+	menu.hide()
+	get_tree().paused=false
+	game.waiting_for_intro=false
+	if not checking and get_window().has_focus():Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	playing=true
+	busy=false

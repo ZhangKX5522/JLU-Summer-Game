@@ -14,8 +14,8 @@ windows=0
 signs.regenerate(root)
 # Run after regenerating lettering. These modules use the source project's
 # Batch routines and replace geometry only in this in-memory Blender scene.
-import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin
-for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin):
+import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin, align_central, align_jingxin
+for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin, align_central, align_jingxin):
  revision.apply(root)
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
@@ -84,12 +84,17 @@ for ob in bpy.context.scene.objects:
   coll.extend([np.stack([lo,hi,a],1),np.stack([hi,b,a],1)])
  y=vs[:,:,1];bot=y.min(1);top=y.max(1);cen=vs.mean(1)
  solid=(top>.37)&(bot<3.6)&(top-bot>.32)&(area>.018)&(abs(norm[:,1])<.72)&~np.isin(ids,[6,7,9,10,11,13])
+ if name.startswith('中心图书馆 · 北侧'):
+  solid[:]=False
+  coll.append(align_central.collision())
  # Remove the aerial bicycle silhouettes embedded in Jingxin's building mesh.
  old_bikes=np.zeros(len(f),dtype=bool)
  if name.startswith('敬信楼 ｜'):
   local=fetch(mesh.vertices,'co',3)[f].mean(1)
   old_bikes=(np.abs(local[:,1]+80.39)<1.33)&(local[:,2]<1.28)&(np.abs(local[:,0])>3.58)&(np.abs(local[:,0])<15.51)
-  solid &= ~old_bikes
+  # The three short risers are walkable, the actual door remains solid.
+  stairs=(np.abs(local[:,0]+.55)<4.3)&(local[:,1]<-77.51)&(local[:,1]>-79.45)&(top<=.481)
+  solid &= ~(old_bikes|stairs)
   print('Jingxin bike replacement',int(old_bikes.sum()))
  if not name.startswith(('湖岸 ·','西北门 · 细叶','五月花 · 水柱','老行政楼前')):
   coll.append(vs[solid][:,::-1])

@@ -1,0 +1,337 @@
+"""Build from one immutable Git snapshot. Only publish a verified GitHub draft."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess as sp
+import sys
+from tempfile import TemporaryDirectory
+import time
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = 'ZhangKX5522/JLU-Summer-Game'
+URL = 'https://github.com/' + REPO
+VERSION = '1.6.0'
+TAG = 'v' + VERSION
+TITLE = f'向晚 · 吉林大学 {TAG} ｜ 夏日入校'
+NOTES = Path('references/release-1.6.md')
+WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
+SUMS = 'SHA256SUMS.txt'
+ASSETS = (WIN, MAC, SUMS)
+GODOT = os.getenv('G') or os.getenv('GODOT') or '/Applications/Godot.app/Contents/MacOS/Godot'
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def read(*cmd, retries=0):
+    """Retry reads only. Never replay a write after an ambiguous network error."""
+    for attempt in range(retries + 1):
+        result = sp.run(cmd, text=True, capture_output=True)
+        if result.returncode == 0:
+            return result.stdout.strip()
+        if attempt < retries:
+            time.sleep(1 + attempt)
+    raise SystemExit(result.stderr.strip() or f'{cmd[0]} 返回 {result.returncode}')
+
+
+def git(*args):
+    return read('git', *args)
+
+
+def check_checkout(sha):
+    require(git('rev-parse', 'HEAD') == sha and not git('status', '--porcelain'),
+            '请确认仓库位于目标提交，且工作区和暂存区干净。')
+    require(f'config/version="{VERSION}"' in Path('game/project.godot').read_text().splitlines(),
+            '项目版本与发布脚本不符。')
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def source_text(sha, tree):
+    return f"""向晚 · 吉林大学 {TAG}
+© 2026 张凯玄 (ZhangKX5522)
+
+对应提交 {sha}
+源码树 {tree}
+
+本版游戏完整源码、资源、导出配置与构建说明
+{URL}/tree/{TAG}
+{URL}/archive/refs/tags/{TAG}.zip
+{URL}/blob/{TAG}/DEVELOPMENT.md
+
+Blender 场景及配乐来源
+https://github.com/ZhangKX5522/JLU-Campus-Blender
+https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/master/docs/Score.md
+
+原创代码仅适用 GNU GPL 第 3 版（GPL-3.0-only），完整条款见 LICENSE。
+原创模型和美术采用 CC BY 4.0。第三方素材遵循原许可。详见 LICENSING.md 和 LICENSES/。
+本程序按现状提供，不提供任何担保。非官方校园重建项目。
+""".encode()
+
+
+def package(src, dist, name, source, licenses):
+    label = Path(name).stem
+    mac = name == MAC
+    launch = ('打开 JLU.app。适用于 Apple Silicon 和 Intel Mac。应用只做了本地临时签名，未经 Apple 公证。'
+              if mac else '双击 JLU.exe，保留同目录中的 JLU.pck。也可双击 JLU-720p.cmd 以 720p 启动。程序未签名。')
+    readme = f"""{TITLE}
+请解压整个文件夹。{launch}
+
+这是以吉林大学中心校区为原型的单人离线校园漫游游戏。
+按 Esc 暂停或继续，在设置中按 Tab 切换画面与键位。以下为默认操作。
+
+WASD 移动，Shift 跑步，鼠标环视，滚轮缩放。
+靠近单车或座椅按 E 交互，再按 E 下车或起身。
+骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
+M 打开地图。点击地图或选取地标，按 Enter 确认传送。
+B 切换配乐，H 显示或隐藏界面，F11 切换全屏。
+
+游戏说明和问题反馈
+{URL}
+
+项目由个人制作。源码、许可与署名详见 SOURCE.txt、LICENSE、LICENSING.md 和 LICENSES/。
+"""
+    base = src / 'build'
+    folder = base / ('JLU.app' if mac else 'Windows')
+    with ZipFile(dist / name, 'w', compression=ZIP_DEFLATED) as z:
+        for f in sorted(folder.rglob('*')):
+            require(not f.is_symlink(), f'导出结果内含符号链接，请检查 {f}')
+            if f.is_file() and not f.name.startswith('.'):
+                z.write(f, label + '/' + str(f.relative_to(base if mac else folder)))
+        if not mac:
+            z.writestr(label + '/JLU-720p.cmd',
+                       '@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0JLU.exe" --resolution 1280x720\r\n')
+        for f in sorted((licenses / 'LICENSES').rglob('*')):
+            if f.is_file() and not f.name.startswith('.'):
+                z.write(f, label + '/' + str(f.relative_to(licenses)))
+        z.write(licenses / 'LICENSE', label + '/LICENSE')
+        terms = (licenses / 'LICENSING.md').read_text().replace(
+            '(references/References.md)', f'({URL}/blob/{TAG}/references/References.md)')
+        z.writestr(label + '/LICENSING.md', terms)
+        z.writestr(label + '/README.txt', readme.replace('\n', '\r\n').encode('utf-8-sig'))
+        z.writestr(label + '/SOURCE.txt', source)
+
+
+def checksums(dist):
+    return ''.join(f'{digest(dist / f)}  {f}\n' for f in (WIN, MAC))
+
+
+def boot(log, *cmd):
+    with log.open('w') as output:
+        result = sp.run([*cmd, '--quit-after', '600', '--', '--check'],
+                        stdout=output, stderr=sp.STDOUT, timeout=150)
+    content = log.read_text(errors='replace')
+    require(result.returncode == 0 and 'Play ready' in content and 'ERROR:' not in content,
+            f'启动检查未通过，请检查 {log}')
+
+
+def inspect_build(dist, scratch, logs):
+    for name in (WIN, MAC):
+        sp.run(['ditto', '-x', '-k', dist / name, scratch], check=True)
+    mac = scratch / Path(MAC).stem / 'JLU.app'
+    sp.run(['codesign', '--verify', '--deep', '--strict', mac], check=True)
+    info = plistlib.loads((mac / 'Contents/Info.plist').read_bytes())
+    require(info['CFBundleVersion'] == VERSION, 'macOS 应用版本不符。')
+    executable = mac / 'Contents/MacOS' / info['CFBundleExecutable']
+    sp.run(['lipo', executable, '-verify_arch', 'x86_64', 'arm64'], check=True)
+    win = scratch / Path(WIN).stem
+    require('x86-64' in read('file', '-b', win / 'JLU.exe'), 'Windows 目标架构不符。')
+    print('检查解压后的 macOS 应用及 Windows PCK…')
+    boot(logs / 'mac.log', executable, '--headless')
+    boot(logs / 'windows.log', GODOT, '--headless', '--main-pack', win / 'JLU.pck')
+
+
+def build(dist, sha, source, build_only):
+    logs = ROOT / 'qa' / 'release' / sha[:12]
+    logs.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=logs) as tmp:
+        src = Path(tmp) / 'src'
+        src.mkdir()
+        # A private index avoids copying ignored content or touching the user's index.
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / 'index'), G=GODOT)
+        sp.run(['git', 'read-tree', sha], env=env, check=True)
+        sp.run(['git', 'checkout-index', '--all', '--prefix', str(src) + '/'], env=env, check=True)
+        licenses = src
+        if build_only and not (src / 'LICENSE').exists() and os.getenv('JLU_LICENSES_DIR'):
+            licenses = Path(os.environ['JLU_LICENSES_DIR']).resolve()
+        for doc in ('LICENSE', 'LICENSING.md', 'LICENSES/CC-BY-4.0.txt', 'LICENSES/credits.txt'):
+            require((licenses / doc).is_file(), f'缺少 {doc}。仅本地构建可用 JLU_LICENSES_DIR 指定许可目录。')
+        templates = Path(os.environ.get('JLU_TEMPLATES', ROOT / 'tools')).resolve()
+        for name in ('macos.zip', 'windows_release_x86_64.exe'):
+            if (templates / name).is_file():
+                (src / 'tools' / name).symlink_to(templates / name)
+        print('从 Git 快照构建双平台应用，日志目录', logs)
+        try:
+            sp.run(['bash', 'tools/release.sh'], cwd=src, env=env, check=True)
+        finally:
+            for f in (src / 'qa').glob('*.log'):
+                shutil.copyfile(f, logs / f.name)
+        for name in ('export_import', 'export_mac', 'export_win'):
+            log = logs / (name + '.log')
+            require('ERROR:' not in log.read_text(errors='replace'), f'导出错误，请检查 {log}')
+        stage = Path(tmp) / 'packages'
+        stage.mkdir()
+        for name in (WIN, MAC):
+            print('压缩', name)
+            package(src, stage, name, source, licenses)
+        inspect_build(stage, Path(tmp) / 'verify', logs)
+        (stage / SUMS).write_text(checksums(stage))
+        dist.parent.mkdir(parents=True, exist_ok=True)
+        stage.rename(dist)
+
+
+def artifacts(sha, build_only):
+    tree = git('rev-parse', sha + '^{tree}')
+    source = source_text(sha, tree)
+    dist = ROOT / 'build' / ('GitHub-' + TAG) / sha[:12]
+    if dist.exists():
+        print('检查已有构建', dist)
+    else:
+        build(dist, sha, source, build_only)
+    # SOURCE.txt binds both archives to the exact public revision and tree.
+    try:
+        for name in (WIN, MAC):
+            prefix = Path(name).stem + '/'
+            with ZipFile(dist / name) as z:
+                required = ['SOURCE.txt', 'README.txt', 'LICENSE', 'LICENSING.md', 'LICENSES/CC-BY-4.0.txt']
+                required += ['JLU.app/Contents/Info.plist'] if name == MAC else ['JLU.exe', 'JLU.pck']
+                for item in required:
+                    require(z.getinfo(prefix + item).file_size > 0, f'{name} 中的 {item} 为空。')
+                require(z.read(prefix + 'SOURCE.txt') == source and z.testzip() is None,
+                        f'{name} 损坏或与本次提交不符，请移走 {dist} 再重建。')
+        require((dist / SUMS).read_text() == checksums(dist), f'校验失败，请移走 {dist} 再重建。')
+    except (BadZipFile, KeyError, FileNotFoundError) as exc:
+        raise SystemExit(f'构建缓存不完整，请检查 {dist} 并移走后重建。{exc}')
+    print('已核验', dist)
+    return dist
+
+
+def api(endpoint, *options):
+    return json.loads(read('gh', 'api', f'repos/{REPO}/{endpoint}', *options, retries=3))
+
+
+def remote_tag(sha):
+    check_checkout(sha)
+    require(git('branch', '--show-current') == 'master', '发布需切换到公开仓库的 master 分支。')
+    allowed = {URL, f'git@github.com:{REPO}', f'ssh://git@github.com/{REPO}'}
+    for mode in ([], ['--push']):
+        remote = git('remote', 'get-url', *mode, '--all', 'origin')
+        require(remote.removesuffix('.git') in allowed, f'origin 必须唯一指向 {URL}。')
+    refs = read('git', 'ls-remote', 'origin', 'refs/heads/master', f'refs/tags/{TAG}',
+                f'refs/tags/{TAG}^{{}}', retries=3)
+    mapping = {name: oid for oid, name in (line.split() for line in refs.splitlines())}
+    require(mapping.get('refs/heads/master') == sha, '本机 HEAD 和 GitHub master 不同，停止发布。')
+    ref = f'refs/tags/{TAG}'
+    target = mapping.get(ref + '^{}', mapping.get(ref))
+    require(target in (None, sha), f'远端 {TAG} 已指向另一提交，未移动标签。')
+    if git('tag', '--list', TAG):
+        require(git('rev-parse', ref + '^{}') == sha, f'本地 {TAG} 指向另一提交，停止发布。')
+    return target
+
+
+def find_release():
+    pages = api('releases?per_page=100', '--paginate', '--slurp')
+    found = [r for page in pages for r in page if r['tag_name'] == TAG]
+    require(len(found) <= 1, '存在同名发行版或草稿，请先逐一核对。')
+    return found[0] if found else None
+
+
+def verify_release(release, sha, digests, complete=False):
+    require(release['tag_name'] == TAG and release['target_commitish'] in (sha, 'master')
+            and not release['prerelease'] and release['name'] == TITLE
+            and release['body'].strip() == NOTES.read_text().strip(),
+            '同名发行版的目标、标题或说明与本次不符，未覆盖。')
+    seen = set()
+    for asset in release['assets']:
+        name = asset['name']
+        require(name in ASSETS and name not in seen, '存在多余或重名的发行附件，停止发布。')
+        require(asset['state'] == 'uploaded' and (asset['size'], asset['digest']) == digests[name],
+                f'远端 {name} 未完成或校验失败，未覆盖。请核对草稿与本地缓存。')
+        seen.add(name)
+    if complete or not release['draft']:
+        require(seen == set(ASSETS), '附件不全，停止发布。')
+    return [f for f in ASSETS if f not in seen]
+
+
+def publish(sha):
+    os.environ['GH_HOST'] = 'github.com'
+    require(NOTES.is_file() and NOTES.read_text().strip(), f'请填写 {NOTES}。')
+    tagged = remote_tag(sha)
+    release = find_release()
+    require(not release or tagged, f'已有 {TAG} 发行记录但未找到标签，请先核对。')
+    dist = artifacts(sha, False)
+    digests = {n: ((dist / n).stat().st_size, 'sha256:' + digest(dist / n)) for n in ASSETS}
+    if release:
+        verify_release(release, sha, digests)
+        if not release['draft']:
+            print('此版本已发布，附件校验一致。', release['html_url'])
+            return
+    if not remote_tag(sha):
+        if not git('tag', '--list', TAG):
+            sp.run(['git', 'tag', '-a', TAG, sha, '-m', TITLE], check=True)
+        sp.run(['git', 'push', '--no-follow-tags', 'origin', 'refs/tags/' + TAG], check=True)
+    require(remote_tag(sha) == sha, '未能确认远端标签。')
+    if not release:
+        sp.run(['gh', 'release', 'create', TAG, '-R', REPO, '--draft', '--verify-tag',
+                '--target', sha, '--title', TITLE, '--notes-file', NOTES], check=True)
+        for _ in range(5):
+            release = find_release()
+            if release:
+                break
+            time.sleep(2)
+    require(release and release['draft'], '未能确认草稿，请稍后重试。')
+    endpoint = 'releases/' + str(release['id'])
+    missing = verify_release(release, sha, digests)
+    if missing:
+        print('上传缺少的附件，保留已校验文件。若网络中断，请在同一提交重新执行命令。')
+        sp.run(['gh', 'release', 'upload', TAG, '-R', REPO, *(dist / n for n in missing)], check=True)
+    release = api(endpoint)
+    verify_release(release, sha, digests, complete=True)
+    require(release['draft'] and remote_tag(sha) == sha and api('commits/' + TAG)['sha'] == sha,
+            '发布前的草稿或源码核验失败，未公开。')
+    # Publish this exact draft ID. Do not replace other releases or retarget tags.
+    result = json.loads(read('gh', 'api', '--method', 'PATCH', f'repos/{REPO}/{endpoint}',
+                             '-F', 'draft=false', '-f', 'make_latest=true'))
+    verify_release(result, sha, digests, complete=True)
+    require(not result['draft'], 'GitHub 未确认草稿已公开。')
+    for _ in range(5):
+        if api('releases/latest')['id'] == result['id']:
+            print('已核验最新发行版', result['html_url'])
+            return
+        time.sleep(2)
+    raise SystemExit('已发布，但 GitHub 的 latest 指向尚未确认，请查看发行页。')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=f'构建、核验并发布 {REPO} 的 {TAG}。')
+    parser.add_argument('--build-only', action='store_true', help='只打包核验，不联网、不创建标签')
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    sha = git('rev-parse', 'HEAD')
+    check_checkout(sha)
+    print(TAG, sha)
+    if args.build_only:
+        artifacts(sha, True)
+    else:
+        publish(sha)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, sp.SubprocessError, ValueError, KeyError) as exc:
+        sys.exit(f'操作未完成，请核对输出与 GitHub 状态后重试。{exc}')

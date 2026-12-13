@@ -1,5 +1,6 @@
 extends Node3D
 ## 向晚 | Jilin University. Outdoor traversal in metres, Y-up.
+const Bindings=preload("res://ui/bindings.gd")
 const Stops = preload("res://street/stops.gd")
 const HOME := Vector3(15.8,0,-86.3)
 const START := .133
@@ -46,19 +47,34 @@ var rear_wheel := CollisionShape3D.new()
 var test_shape := PhysicsShapeQueryParameters3D.new()
 var headless_test:=false
 var launch_time:=0
+var staged:=false
+var waiting_for_intro:=false
+var look_speed:=1.
+var build_progress:=0.
 
 func _ready():
 	launch_time=Time.get_ticks_msec()
 	headless_test=OS.get_cmdline_user_args().has("--check")
-	if not headless_test and DisplayServer.get_name()!="headless":
+	if not staged and not headless_test and DisplayServer.get_name()!="headless":
 		var usable=DisplayServer.screen_get_usable_rect(get_window().current_screen)
 		var window=get_window()
 		var scale_factor=minf(1.,minf((usable.size.y-52.)/window.size.y,(usable.size.x-24.)/window.size.x))
 		if scale_factor<1.:
 			window.size=Vector2i(Vector2(window.size)*scale_factor)
 			window.position=usable.position+(usable.size-window.size)/2
+	town.staged=staged
 	add_child(town)
+	if staged:
+		while not town.built:
+			if town.build_error!="":return
+			build_progress=town.build_progress*.74
+			await get_tree().process_frame
+		build_progress=.74
+		await get_tree().process_frame
 	add_child(trees)
+	if staged:
+		build_progress=.84
+		await get_tree().process_frame
 	add_child(street)
 	add_child(extras)
 	add_child(preload("res://world/swifts.gd").new())
@@ -99,6 +115,7 @@ func _ready():
 	trees.update_view(cam.position)
 	town.meadow.follow(cam.position)
 	await get_tree().physics_frame
+	build_progress=.93
 	street.fill(town,trees,HOME,START)
 	# Services own their resources, while traversal owns the input state.
 	var layer=CanvasLayer.new()
@@ -111,36 +128,36 @@ func _ready():
 	if DisplayServer.get_name()!="headless":
 		audio=preload("res://sound/summer.gd").new()
 		add_child(audio)
+	build_progress=1.
 	ready_to_play=true
-	if not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if not waiting_for_intro and not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	print("Play ready ",Time.get_ticks_msec()-launch_time,"ms")
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ready_to_play:
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(e):
-	if not ready_to_play or atlas.visible:return
+	if not ready_to_play or waiting_for_intro or atlas.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode if e.physical_keycode else e.keycode:
-			KEY_M:
-				atlas.show_chart()
-				get_viewport().set_input_as_handled()
-			KEY_ESCAPE:
-				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-			KEY_F11:
-				var win=get_window()
-				win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
-			KEY_E,KEY_F:
-				request=true
-			KEY_H:
-				if hud:hud.visible=not hud.visible
+		if Bindings.matches(e,"map"):
+			atlas.show_chart()
+			get_viewport().set_input_as_handled()
+		elif Bindings.event_code(e)==KEY_ESCAPE:
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		elif Bindings.matches(e,"fullscreen"):
+			var win=get_window()
+			win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		elif Bindings.matches(e,"interact") or Bindings.matches(e,"alternate"):
+			request=true
+		elif Bindings.matches(e,"hud") and hud:
+			hud.visible=not hud.visible
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_LEFT and not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom=clampf(zoom+(-.085 if e.button_index==MOUSE_BUTTON_WHEEL_UP else .085),.67,1.6)
 	elif e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		yaw-=e.screen_relative.x*.0026
-		pitch=clampf(pitch-e.screen_relative.y*.00225,-.96,.36)
+		yaw-=e.screen_relative.x*.0026*look_speed
+		pitch=clampf(pitch-e.screen_relative.y*.00225*look_speed,-.96,.36)
 		look_delay=1.26
 
 func inform(msg:String):
@@ -148,12 +165,15 @@ func inform(msg:String):
 	message_time=2.1
 
 func _physics_process(dt):
-	if not ready_to_play or atlas.visible:return
+	if not ready_to_play or waiting_for_intro or atlas.visible:return
 	clock+=dt
 	look_delay=maxf(0.,look_delay-dt)
 	message_time=maxf(0.,message_time-dt)
 	settle=maxf(0.,settle-dt)
-	var move=Vector2(float(key(KEY_D))-float(key(KEY_A)),float(key(KEY_S))-float(key(KEY_W))).limit_length()
+	var move=Vector2(
+		float(Bindings.held("right"))-float(Bindings.held("left")),
+		float(Bindings.held("backward"))-float(Bindings.held("forward"))
+	).limit_length()
 	var pan=Vector2(float(key(KEY_LEFT))-float(key(KEY_RIGHT)),float(key(KEY_UP))-float(key(KEY_DOWN)))
 	if pan.length_squared()>0.:
 		yaw+=pan.x*dt*2.16
@@ -165,7 +185,7 @@ func _physics_process(dt):
 		request=false
 	match mode:
 		"walk":
-			var wanted=Basis(Vector3.UP,yaw)*Vector3(move.x,0,move.y)*(5.2 if key(KEY_SHIFT) else 1.78)
+			var wanted=Basis(Vector3.UP,yaw)*Vector3(move.x,0,move.y)*(5.2 if Bindings.held("run") else 1.78)
 			walk(wanted,dt)
 		"approach":
 			approach(dt)
@@ -331,7 +351,7 @@ func advance(dt:float)->float:
 
 func ride(input:Vector2,dt:float):
 	var throttle=-input.y
-	if stopping or key(KEY_SPACE):speed=move_toward(speed,0.,7.3*dt)
+	if stopping or Bindings.held("brake"):speed=move_toward(speed,0.,7.3*dt)
 	elif throttle>.0:speed=move_toward(speed,9.7,dt*(3.4-speed*.123))
 	elif throttle<.0:speed=move_toward(speed,-1.6,(6.2 if speed>.08 else 1.55)*dt)
 	else:speed=move_toward(speed,0.,dt*(.46+speed*speed*.009))

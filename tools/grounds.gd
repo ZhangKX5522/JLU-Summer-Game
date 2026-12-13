@@ -33,7 +33,47 @@ func on_south_path(p:Vector2,r:float)->bool:
 		if p.distance_squared_to(q)<r*r:return true
 	return false
 
+func jingxin(p:Vector2)->bool:
+	return near(p,Vector2(102,803.5),74,42)
+
+func jingxin_bed(p:Vector2)->bool:
+	if not jingxin(p):return false
+	var q:=(p-Vector2(116.35,823.55)).rotated(deg_to_rad(35.3))
+	return absf(q.y+11.)<1.76 and minf(absf(absf(q.x)-13.5),absf(absf(q.x)-21.))<2.57
+
+func replant_jingxin()->int:
+	# Match the original trunk locations, preserving species, scales and IDs.
+	# The four raised stone planters have their own topsoil level.
+	var destinations=[
+		Vector4(53.901,795.935,60,790),Vector4(62.753,794.152,66,791),
+		Vector4(71.68,793,72,791),Vector4(85.729,824.904,74,823),
+		Vector4(91.562,830.073,92.855,826.707),Vector4(93.074,819.703,81,813),
+		Vector4(95.39,815.233,87,811),Vector4(98.329,824.057,98.976,822.374),
+		Vector4(115.467,801.017,81,790),Vector4(118.132,802.587,90,789),
+		Vector4(120.007,800.634,99,788),Vector4(122.813,806.721,121.011,806.771),
+		Vector4(127.079,801.607,127.132,802.437),Vector4(130.737,802.336,142,784)]
+	var moved:=0
+	for i in points.size():
+		if not jingxin(points[i]):continue
+		for item in destinations:
+			if points[i].distance_squared_to(Vector2(item.x,item.y))>.01:continue
+			var q:=Vector2(item.z,item.w)
+			if not jingxin_bed(q) and not open_ground(q):break
+			points[i]=q
+			sites[i*8]=q.x
+			sites[i*8+1]=.78 if jingxin_bed(q) else -.055
+			sites[i*8+2]=-q.y
+			moved+=1
+			break
+	return moved
+
 func plaza(p:Vector2)->bool:
+	if jingxin(p):
+		for stop in [Vector2(46,790),Vector2(54,792),Vector2(71,775),Vector2(81,771),Vector2(97,767),Vector2(101,770)]:
+			if p.distance_squared_to(stop)<8.41:return true
+	# The eastern edge of the new parking court adjoins an existing
+	# shared-bike stop. Leave enough clear space to board from the path.
+	if p.distance_squared_to(Vector2(-166.478,196.301))<8.41:return true
 	var sport:=(p-Vector2(-445,956)).rotated(deg_to_rad(9.6))
 	if near(sport,Vector2(0,-37),30,20) or near(sport,Vector2(0,9),61,16):return true
 	var cafe:=(p-Vector2(-99,862.2)).rotated(deg_to_rad(10.3))
@@ -46,11 +86,13 @@ func plaza(p:Vector2)->bool:
 	return false
 
 func in_area(p:Vector2)->bool:
+	if jingxin(p):return true
+	if near(p,Vector2(-166.478,196.301),3.,3.):return true
 	return near(p,Vector2(-445,956),65,59) or near(p,Vector2(-99,862),77,44) \
 		or near(p,Vector2(85,599),60,62) or near(p,Vector2(-570,603),48,42) \
 		or near(p,Vector2(-813,658),50,85) or near(p,Vector2(-956,1175),33,29) \
 		or near(p,Vector2(222,418),53,88) \
-		or near(p,Vector2(-250,682),290,143) or near(p,Vector2(-343,245),45,42) \
+		or near(p,Vector2(-250,682),290,143) or near(p,Vector2(-291,235),113,60) \
 		or near(p,Vector2(-1068,1024),62,62) or near(p,Vector2(-1376,1222),64,60)
 
 func south_lawn(p:Vector2)->bool:
@@ -113,7 +155,7 @@ func _initialize():
 	sites=grove.get_meta("sites").duplicate()
 	for i in range(0,sites.size(),8):
 		points.append(Vector2(sites[i],-sites[i+2]))
-	var changed=0
+	var changed=replant_jingxin()
 	var willow_sites=JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt"))
 	for pair in willow_sites:rings.append(Vector2(pair[0],pair[1]))
 	# Preserve tree IDs so the same pass can be run on an updated grove.
@@ -131,9 +173,31 @@ func _initialize():
 			sites[i*8+5]=1.67+.08*j
 			sites[i*8+7]=5.
 		changed+=1
+	# Relocate the trunks that formerly stood across the east library
+	# threshold and along the lane through the dining pavilion. Match
+	# positions, not array indices, so subsequent bakes keep the same IDs.
+	var displaced=[Vector2(-137.240,220.251),Vector2(-136.979,229.250),
+		Vector2(-286.594,217.370),Vector2(-285.899,208.377),
+		Vector2(-299.996,201.896),Vector2(-301.966,199.186),
+		Vector2(-286.311,199.372),Vector2(-299.844,219.288)]
+	for j in displaced.size():
+		for i in points.size():
+			if points[i].distance_squared_to(displaced[j])>.01:continue
+			var target:=Vector2(-133.+8.*floori(j/2.),223.9+(-3.72 if j%2==0 else 3.72))
+			points[i]=target
+			var size:=.366+.028*float((j*5)%4)
+			sites[i*8]=target.x
+			sites[i*8+1]=.04
+			sites[i*8+2]=-target.y
+			sites[i*8+3]=size*.79
+			sites[i*8+4]=size
+			sites[i*8+5]=size*.81
+			sites[i*8+7]=2.
+			changed+=1
+			break
 	for i in points.size():
 		var p=points[i]
-		if p in rings:continue
+		if p in rings or jingxin_bed(p):continue
 		if not (south_lawn(p) or surface(p)==2 or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
 		var found=false
 		for dist in range(2,74):
@@ -176,6 +240,9 @@ func _initialize():
 		for j in range(0,buf.size(),16):
 			var p=Vector2(anchor.x+buf[j+3],-anchor.z-buf[j+11])
 			var r=1.19 if block[0]==0 else .37
+			if jingxin(p) and (jingxin_bed(p) or block[0]==4):
+				kept.append_array(buf.slice(j,j+16))
+				continue
 			if surface(p)==2 or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
 				removed+=1
 				continue

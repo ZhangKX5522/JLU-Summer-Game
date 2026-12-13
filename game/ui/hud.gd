@@ -1,6 +1,7 @@
 extends Control
 ## Drawn at 1920×1080 reference size. The plan is the same projection as
 ## the surface survey, rotated around the player rather than the cursor.
+const Bindings=preload("res://ui/bindings.gd")
 const CN=preload("res://ui/han.ttf")
 const NUM=preload("res://ui/barlowcondensed.ttf")
 const SCRIPT=preload("res://ui/yellowtail.ttf")
@@ -136,8 +137,10 @@ func _draw():
 	var h=size.y
 	var right=w-69.
 	var ride=game.mode=="ride"
-	box(Vector2(133,h-46),Vector2(103,33),GLASS,9)
-	txt(Vector2(184,h-22),"M  地图",CN,19,PAPER,1,false)
+	var map_text=Bindings.label("map")+"  地图"
+	var map_width=maxf(103.,CN.get_string_size(map_text,0,-1,19).x+28.)
+	box(Vector2(184.-map_width*.5,h-46),Vector2(map_width,33),GLASS,9)
+	txt(Vector2(184,h-22),map_text,CN,19,PAPER,1,false)
 	draw_circle(base,119.,Color(0,0,0,.21),true,-1,true)
 	draw_circle(base,113.,GLASS,true,-1,true)
 	# Dusk dial and weather. Decorative gauges have no gameplay state.
@@ -158,7 +161,7 @@ func _draw():
 	if ride:
 		txt(Vector2(right-84,h-93),"%02d"%roundi(absf(game.speed)*3.6),NUM,86,PAPER,2)
 		txt(Vector2(right,h-96),"KM/H",NUM,28,SUN,2)
-		txt(Vector2(right,h-56),loc[2]+"    ·    E  下车",CN,23,PAPER,2)
+		txt(Vector2(right,h-56),loc[2]+"    ·    "+Bindings.label("interact")+"  下车",CN,23,PAPER,2)
 		draw_line(Vector2(right-200,h-82),Vector2(right,h-82),GLASS,5.)
 		draw_line(Vector2(right-200,h-82),Vector2(right-199+absf(game.speed)*20.5,h-82),SUN,4.)
 	else:
@@ -179,10 +182,16 @@ func _draw():
 	if game.mode=="scan":scan_card(w,h,game.phase)
 	var tip=""
 	if game.message_time>0:tip=game.message
-	elif game.mode=="sit" and game.phase>=.97:tip="E    起身"
-	elif game.mode=="approach":tip="E    取消"
-	elif ride and game.clock<19.:tip="W  加速     S  减速 / 倒车     A D  转向     空格  刹车"
-	elif game.mode=="walk" and game.clock<10.:tip="W A S D  移动     Shift  跑步     鼠标  环视"
+	elif game.mode=="sit" and game.phase>=.97:tip=Bindings.label("interact")+"    起身"
+	elif game.mode=="approach":tip=Bindings.label("interact")+"    取消"
+	elif ride and game.clock<19.:
+		tip="%s  加速     %s  减速 / 倒车     %s %s  转向     %s  刹车"%[
+			Bindings.label("forward"),Bindings.label("backward"),Bindings.label("left"),
+			Bindings.label("right"),Bindings.label("brake")]
+	elif game.mode=="walk" and game.clock<10.:
+		tip="%s %s %s %s  移动     %s  跑步     鼠标  环视"%[
+			Bindings.label("forward"),Bindings.label("left"),Bindings.label("backward"),
+			Bindings.label("right"),Bindings.label("run")]
 	if not game.headless_test and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:tip="单击画面继续环视"
 	if tip:
 		var space=CN.get_string_size(tip,0,-1,22).x
@@ -191,13 +200,16 @@ func _draw():
 
 func draw_action(center:Vector2,label:String,bike:bool):
 	var color=SUN if bike else MINT
-	var breadth=192. if bike else 140.
+	var key_name=Bindings.label("interact")
+	var key_size=28 if key_name.length()==1 else 21
+	var key_width=maxf(43.,CN.get_string_size(key_name,0,-1,key_size).x+17.)
+	var breadth=(149. if bike else 97.)+key_width
 	var left=center-Vector2(breadth*.5,32.)
 	box(left+Vector2(0,3),Vector2(breadth,63),Color(0,0,0,.195),15)
 	box(left,Vector2(breadth,63),GLASS,15)
-	box(left+Vector2(10,10),Vector2(43,43),color,10)
-	txt(left+Vector2(31,42),"E",NUM,32,INK,1,false)
-	txt(left+Vector2(68,41),label,CN,26,PAPER,0,false)
+	box(left+Vector2(10,10),Vector2(key_width,43),color,10)
+	txt(left+Vector2(10.+key_width*.5,31.+key_size*.37),key_name,CN,key_size,INK,1,false)
+	txt(left+Vector2(key_width+25.,41),label,CN,26,PAPER,0,false)
 	draw_circle(center+Vector2(0,46),6.,INK,true,-1,true)
 	draw_circle(center+Vector2(0,46),3.9,color,true,-1,true)
 

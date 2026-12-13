@@ -1,0 +1,207 @@
+extends Control
+## Shared mouse/keyboard state machine for title, settings and in-game pause.
+signal accepted(action:String)
+signal changed
+const Keys=preload("res://ui/bindings.gd")
+const FIELD:=Rect2(0,0,1920,1080)
+const BACK:=Rect2(126,79,157,55)
+const DEFAULT:=Rect2(1270,883,260,61)
+const TABS:=[Rect2(132,224,232,72),Rect2(403,224,216,72)]
+var prefs
+var page:="home"
+var next:=""
+var paused:=false
+var focus:=0
+var listening:=""
+var listen_time:=0.
+var notice:=""
+var notice_time:=0.
+var error_text:=""
+var menu_opacity:=0.
+var age:=0.
+var intro:=0.
+var active_y:=0.
+var stage:=0
+var progress:=0.
+var target:=0.
+var previous:="home"
+
+func _ready():
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+func _process(delta:float):
+	if not visible:return
+	var dt:=minf(delta,.064)
+	age+=dt
+	intro=minf(1.,intro+dt*1.4)
+	if next!="":
+		menu_opacity=move_toward(menu_opacity,0.,dt*7.5)
+		if menu_opacity==0.:
+			page=next
+			next=""
+			focus=0
+			active_y=0.
+	else:
+		menu_opacity=move_toward(menu_opacity,1.,dt*3.9)
+	active_y=lerpf(active_y,focus,1.-exp(-dt*20.))
+	progress=move_toward(progress,target,dt*maxf(.45,4.2*(target-progress)))
+	notice_time=maxf(0.,notice_time-dt)
+	if listening!="":
+		listen_time-=delta
+		if listen_time<=0:cancel_listen()
+	queue_redraw()
+
+func to_page(dest:String):
+	cancel_listen()
+	notice_time=0.
+	next=dest
+
+func open_pause():
+	paused=true
+	page="home"
+	focus=0
+	active_y=0.
+	menu_opacity=0.
+	modulate.a=0.
+	next=""
+	show()
+	create_tween().tween_property(self,"modulate:a",1.,.2)
+
+func rect_for(i:int)->Rect2:
+	match page:
+		"home":return Rect2(134,532+i*88,455,78)
+		"options":return Rect2(136,338+i*84,947,78)
+		"keys":return Rect2(136+(i/6)*717,338+(i%6)*84,680,78)
+		"error","confirm":return Rect2(142+i*266,605,244,78)
+	return Rect2()
+
+func local_pos(pos:Vector2)->Vector2:
+	var factor:=minf(size.x/1920.,size.y/1080.)
+	return (pos-(size-FIELD.size*factor)*.5)/factor
+
+func count()->int:
+	match page:
+		"home":return 3
+		"options":return prefs.NAMES.size()
+		"keys":return Keys.ACTIONS.size()
+		"confirm","error":return 2
+	return 0
+
+func choose(i:int):
+	focus=posmod(i,count())
+
+func message(text:String):
+	notice_time=2.7
+	notice=text
+
+func cancel_listen():
+	listening=""
+	notice_time=0.
+
+func back():
+	if listening!="":
+		cancel_listen()
+	elif page=="confirm":to_page(previous)
+	elif page=="error":accepted.emit("exit")
+	elif page=="home":
+		if paused:accepted.emit("resume")
+		else:confirm()
+	else:to_page("home")
+
+func confirm():
+	previous=page
+	to_page("confirm")
+
+func adjust(step:int):
+	prefs.adjust(focus,step)
+	changed.emit()
+	if not prefs.saved:message("设置保存失败，请检查存储空间")
+
+func activate():
+	match page:
+		"home":
+			match focus:
+				0:accepted.emit("resume" if paused else "start")
+				1:to_page("options")
+				2:confirm()
+		"options":
+			adjust(-1 if prefs.values[focus]==prefs.LIMITS[focus] else 1)
+		"keys":
+			listening=Keys.ACTIONS.keys()[focus]
+			listen_time=10.
+			notice_time=0.
+		"error":
+			accepted.emit("start" if focus==0 else "exit")
+		"confirm":
+			if focus==0:back()
+			elif previous=="home":accepted.emit("exit")
+			else:
+				var err:=""
+				if previous=="keys":err=Keys.reset()
+				else:
+					prefs.values=prefs.DEFAULTS.duplicate()
+					prefs.save()
+					changed.emit()
+				to_page(previous)
+				message(err if err!="" else "已恢复默认设置")
+
+func handle(event):
+	if next!="" or page=="loading":return
+	if event is InputEventKey:
+		if not event.pressed:return
+		var k:=Keys.event_code(event)
+		if event.echo and (listening!="" or k not in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]):return
+		if k==KEY_ESCAPE:
+			back()
+			return
+		if listening!="":
+			var error:=Keys.assign(listening,k)
+			if error=="":
+				cancel_listen()
+				message("键位已更新")
+			else:message(error)
+			return
+		match k:
+			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:activate()
+			KEY_TAB:
+				if page in ["keys","options"]:to_page("keys" if page=="options" else "options")
+				else:choose(focus+1)
+			KEY_UP,KEY_DOWN:
+				var delta:=1 if k==KEY_DOWN else -1
+				if page=="keys":choose((focus/6)*6+posmod(focus+delta,6))
+				else:choose(focus+delta)
+			KEY_LEFT,KEY_RIGHT:
+				if page=="options":adjust(1 if k==KEY_RIGHT else -1)
+				elif page=="keys":choose(focus+6)
+				elif page in ["confirm","error"]:choose(focus+1)
+			KEY_HOME:
+				if page in ["options","keys"]:confirm()
+		return
+	if not (event is InputEventMouseMotion or event is InputEventMouseButton):return
+	var p=local_pos(event.position)
+	var hit:bool=event is InputEventMouseButton and event.pressed
+	if hit and event.button_index==MOUSE_BUTTON_RIGHT:
+		back()
+		return
+	if hit and event.button_index!=MOUSE_BUTTON_LEFT:return
+	if page in ["keys","options"]:
+		if hit and BACK.has_point(p):
+			back()
+			return
+		if listening!="":return
+		if hit and DEFAULT.has_point(p):
+			confirm()
+			return
+		for i in 2:
+			var dest:String=["options","keys"][i]
+			if hit and TABS[i].has_point(p) and page!=dest:
+				to_page(dest)
+				return
+	for i in count():
+		if not rect_for(i).has_point(p):continue
+		choose(i)
+		if not hit:return
+		if page=="options" and p.x>=685:adjust(-1 if p.x<884 else 1)
+		else:activate()
+		return
