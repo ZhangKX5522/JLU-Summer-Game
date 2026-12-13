@@ -14,8 +14,8 @@ windows=0
 signs.regenerate(root)
 # Run after regenerating lettering. These modules use the source project's
 # Batch routines and replace geometry only in this in-memory Blender scene.
-import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn
-for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn):
+import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin
+for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin):
  revision.apply(root)
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
@@ -109,6 +109,7 @@ for ob in bpy.context.scene.objects:
   print('Shore rock faces',int(rocks.sum()))
  # Single layer ground, no sides. Stream high and low detail separately.
  small=(ids==18)|(area<.016)|(ids==7)|(ids==11)
+ if name.startswith("鼎新 · 魏碑"):small[:]=False
  if name.startswith(('草叶','西北门 · 细叶','湖岸 ·','老行政楼前')):small[:]=True
  if name.startswith(('五月花 · 水柱',)):small[:]=True
  special=np.select([ids==22,ids==5,ids==6,np.isin(ids,[8,9,10]),ids==11,small],[7,5,2,3,4,1],default=0)

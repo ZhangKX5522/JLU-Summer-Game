@@ -18,14 +18,14 @@ func show():
 		["steps", Vector3(-5.9,1.77,-169.0),Vector3(1.,4.0,-181.),54.],
 		["lobby", Vector3(-2.6,4.9,-183.4),Vector3(.6,5.85,-191),54.],
 		["door", Vector3(-1.,4.9,-187.5),Vector3(.6,4.85,-191),49.],
-		["library", Vector3(5.1,1.8,-257.),Vector3(0.,4.95,-239.1),53.],
+		["library", Vector3(-99.2,1.86,-226.42),Vector3(-89.,2.55,-223.86),53.],
 		["jingxin",Vector3(110,2.1,-805.),Vector3(116.5,5.85,-823.5),48.],
 		["jingxin_door",Vector3(114.35,1.89,-819.0),Vector3(116.2,2.3,-823.5),55.],
 		["glazing",Vector3(94.,2.2,-150.),Vector3(88.,3.9,-158.),57.],
 		["flank",Vector3(82.,2.3,-144.),Vector3(89.,6.4,-158.),59.]]:
 		if OS.get_cmdline_user_args().size()>0 and not OS.get_cmdline_user_args().has(s[0]):continue
-		c.position=s[1]
-		c.look_at(s[2])
+		c.position=s[1]+Vector3.UP*d.Grade.at(s[1])
+		c.look_at(s[2]+Vector3.UP*d.Grade.at(s[2]))
 		c.fov=s[3]
 		d.meadow.follow(c.position)
 		for i in range(9):await process_frame

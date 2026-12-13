@@ -35,6 +35,7 @@ func _ready():
 	city.set_shader_parameter("t_grass",preload("res://world/leafy_grass_Diffuse.jpg"))
 	city.set_shader_parameter("t_brick",preload("res://world/brick_wall_001_Diffuse.jpg"))
 	city.set_shader_parameter("inscription",preload("res://world/insc.jpg"))
+	city.set_shader_parameter("school_ink",preload("res://world/school_ink.png"))
 	city.set_shader_parameter("shade",preload("res://world/shade.png"))
 	city.set_shader_parameter("asphalt_n",preload("res://world/road_normal.png"))
 	city.set_shader_parameter("brick_n",preload("res://world/masonry_normal.png"))

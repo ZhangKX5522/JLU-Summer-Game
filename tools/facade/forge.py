@@ -258,28 +258,49 @@ for s in (-1,1):
             minor=False
     flush("west" if s==-1 else "east")
 
-# Southeast library. Six new glazed leaves using the building's own reflections.
-rear=True
-for x in (-3.85,0,3.85):
-    doors(x,26.818,.565,3.18,2.783)
-    box(x,29.12,3.929,2.84,.136,.075,glow,False)
-    box(x,26.94,3.755,3.17,.25,.24,frame)
-for x in (-5.7,-2.,2.,5.7):
-    box(x,29.41,.814,.338,.365,.53,alloy,False)
-    box(x,29.41,3.87,.36,.423,.195,bronze,False)
-    strip(x,29.539,2.453,.081,2.752,brass)
-box(0,30.04,4.085,12.37,.103,.127,bronze)
-box(0,30.086,4.174,12.33,.042,.035,brass)
-for s in (-1,1):
-    sconce(s*13.76,27.957,2.59,1.38)
-    downpipe(s*28.89,26.815,18.33)
-    for k in range(7):
-        strip(s*12.84,27.701,4.91+k*1.715,2.146,.029,seam)
-for k in range(4):
+# East entrance to Dingxin Library. Same frame as align_dingxin.library().
+base=(-84.8,223.9,-pi/2)
+anchor=(0.,0.,0.)
+frost=paint('b1bec1',.53,.19)
+for x in (-4.766,-2.383,0.,2.383,4.766):
+    box(x,2.48,3.698,2.381,.172,.16,frame)
+    strip(x,2.57,3.746,2.328,.029,edge)
+    for side in (-1,1):
+        u=x+side*.582
+        # Etched safety bands and hinge caps on the individual leaves.
+        strip(u,2.481,1.473,1.038,.056,frost)
+        minor=True
+        for k in range(-9,10):
+            strip(u+k*.055,2.481,1.399,.023,.023,frost)
+        for z in (.662,1.841,3.266):
+            box(x+side*1.082,2.495,z,.052,.037,.11,alloy)
+        if abs(x)<4.:
+            for z in (1.12,2.15):
+                box(x+side*.157,2.495,z,.098,.032,.094,steel)
+            box(u,2.509,3.423,.338,.094,.064,alloy)
+        minor=False
+for x in (-4.65,-1.55,1.55,4.65):
+    box(x,4.68,4.171,2.468,.161,.068,frame,False)
+    box(x,4.68,4.13,2.387,.112,.021,glow,False)
+    for t in (2.82,5.72):
+        box(x,t,4.181,.184,.184,.066,alloy,False)
+        box(x,t,4.142,.12,.12,.022,light,False)
+for x in (-5.638,5.638):
+    for z in (.607,3.941):
+        box(x,5.027,z,.214,.247,.066,brass,False)
+    strip(x,5.125,2.25,.056,3.17,brass)
     minor=True
-    flat(0,30.344-.455*k,.084+k*.16,26.68,.031,seam)
+    for i in range(5):
+        flat(x*.86+i*.106-.212,5.514,.164,.049,.58,joint)
+    minor=False
+for z,t,w in ((.16,5.831,12.353),(.275,5.447,11.898)):
+    flat(0,t,z,w,.032,joint)
+    minor=True
+    for k in range(-5,6):
+        flat(k*1.04,t-.142,z,.011,.251,seam)
     minor=False
 flush("library")
+base=anchor=None
 
 # Jingxin entrance. Paired lanterns and flush metal trims respect the stone grid.
 rear=False;jx=True

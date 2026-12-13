@@ -27,21 +27,12 @@ float noise2(vec2 p){
  vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);
 }
-float star(vec2 uv, vec2 p, float radius, float angle) {
- vec2 v=uv-p;
- float a=abs(mod(atan(v.y,v.x)-angle+0.62831853,1.25663706)-.62831853);
- return 1.-smoothstep(radius*.309-.018,radius*.309+.018,length(v)*sin(a+.31415926));
-}
+#include "res://world/cloth.gdshaderinc"
 vec2 campus(vec2 p){return (vec2(p.x,-p.y)+vec2(1792.5,256.5))/vec2(3072,2048);}
 #include "res://world/grade.gdshaderinc"
 void vertex(){
  kind=round(COLOR.a*255.);
- if(kind==9. || kind==10.){
-  float u=UV2.x;float phi=8.4*u-TIME*4.+UV2.y*1.6+VERTEX.x*.32;
-  VERTEX.z+=u*(.22*sin(phi)+.066*sin(1.9*phi+UV2.y*4.)+.17*sin(TIME*1.52));
-  VERTEX.y+=u*(.12*cos(phi)+.035*sin(3.*phi));
-  NORMAL=normalize(vec3(-u*.6*cos(phi),.22*sin(phi),1));
- }
+ if(kind==9. || kind==10.)drape(VERTEX,NORMAL,UV2,kind,TIME);
  if(kind==11.){VERTEX.y=.68+(VERTEX.y-.68)*(.98+.095*sin(TIME*1.44+VERTEX.x*.12));}
  wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  relative_y=wp.y-datum(wp.xz);
@@ -265,13 +256,49 @@ void fragment(){
   vec3 t=texture(t_stone,q*.48).rgb;
   col=mix(vec3(.54,.014,.012),col*(.62+t.r),texture(inscription,UV2).r);
   rough=.58;detail=t.r;
- }else if(kind==9.){
-  vec2 uv=vec2(UV2.x,1.-UV2.y)*vec2(30.,20.);
-  float mask=star(uv,vec2(5,15),3.,PI*.5);
-  mask+=star(uv,vec2(10,18),1.,atan(-3.,-5.))+star(uv,vec2(12,16),1.,atan(-1.,-7.));
-  mask+=star(uv,vec2(12,13),1.,atan(2.,-7.))+star(uv,vec2(10,11),1.,atan(4.,-5.));
-  col=mix(vec3(.76,.004,.009),vec3(1.,.73,.025),clamp(mask,0.,1.));
-  EMISSION=col*.105;
+ }else if(kind==9. || kind==10.){
+  col=flag_print(UV2,kind);
+  float width=kind==9.?3.8:3.18;
+  vec2 fabric=UV2*vec2(width,width*2./3.);
+  float edge=min(width-fabric.x,min(fabric.y,width*2./3.-fabric.y));
+  float rim=min(edge,fabric.x-.025);
+  float footprint=max(.0003,length(fwidth(fabric))*.46);
+  float hem=1.-smoothstep(.022-footprint,.022+footprint,rim);
+  float thread=1.-smoothstep(.00083,.00125+footprint,min(abs(rim-.006),abs(rim-.017)));
+  thread*=1.-smoothstep(.002,.008,footprint);
+  thread*=.61+.39*sin((fabric.x+fabric.y)*768.);
+  // Filter weave and seam relief out once they project below a pixel.
+  vec2 yarn=fabric*vec2(553.,407.);
+  vec2 resolved=1.-smoothstep(vec2(.14),vec2(.48),fwidth(yarn));
+  vec2 weave=resolved*sin(TAU*yarn);
+  float fleck=(h(floor(fabric*485.))-.5)*(1.-smoothstep(.001,.003,footprint));
+  float glint=dot(weave,vec2(.049,.077))+fleck*.093;
+  col*=1.-.163*hem+.315*thread+glint;
+  rough=.454+.079*hem-.046*thread+.066*weave.x;
+  metal=0.;
+  vec3 eye=normalize(CAMERA_POSITION_WORLD-wp);
+  vec3 sun=normalize(sunshine);
+  float facing=clamp(dot(n,eye),0.,1.);
+  float gleam=pow(1.-facing,2.3);
+  float transmission=max(0.,-dot(n,sun))*(1.-.73*hem);
+  vec3 salt=vec3(1.,.831,.729);
+  vec3 tint=mix(col,sqrt(max(col,vec3(.0))),.31);
+  EMISSION=col*.078+tint*salt*(.282*transmission+.105*gleam);
+  EMISSION+=salt*(.033+.053*max(dot(n,sun),0.))*gleam;
+  // A second, wider lobe follows the long yarns. A separate cloth
+  // response keeps the direct specular from washing out the lettering.
+  vec3 half_vec=normalize(eye+sun);
+  float broad=max(dot(n,half_vec),.0);
+  float fiber=pow(broad,19.)*exp(-8.*pow(abs(half_vec.y-n.y),2.));
+  EMISSION+=(tint*.18+vec3(.064,.04,.032))*salt*fiber;
+  EMISSION+=col*.09*(.5+.5*dot(n,vec3(-.59,-.68,.42)));
+  // The second layer relays a diffuse share of the incident light into
+  // the folds. This softens abrupt self-shadow edges on an opaque pass.
+  float wrapped=clamp(.28+.72*dot(n,sun),0.,1.);
+  EMISSION+=col*salt*(.051+.321*wrapped)*(1.-.35*hem);
+  col*=.67+.056*hem;
+  dn=.055*weave;
+  detail=glint*.38+hem*.042+thread*.061;
  }else if(kind==11.){
   col=vec3(.48,.69,.72);rough=.08;metal=.36;EMISSION=vec3(.35,.46,.50)*(.36+.32*sin(relative_y*19.-TIME*8.));
  }else if(kind==12.){
@@ -336,7 +363,7 @@ void fragment(){
   // Pearl diffusers are warmest in the shaded base of each luminaire.
   EMISSION=col*vec3(1.,.623,.28)*(.87+.46*(1.-n.y));
  }
- if(kind!=5. && kind!=9. && kind!=11.){
+ if(kind!=5. && kind!=9. && kind!=10. && kind!=11.){
   float ao=texture(shade,(vec2(w.x,-w.y)+vec2(1792,256))/vec2(3072.,2048.)).r;
   occ*=1.-ao*.43*(1.-smoothstep(.1,7.,relative_y));occ*=.84+.16*smoothstep(.04,1.,relative_y);
  }
@@ -349,4 +376,5 @@ void fragment(){
  NORMAL=normalize(NORMAL+vec3(grad.x,-grad.y,0)*1.31*(1.-smoothstep(4.,28.,dist)));
  ALBEDO=col*mix(occ,1.,.4);
  AO=occ;ROUGHNESS=rough;METALLIC=metal;
+ SPECULAR=(kind==9. || kind==10.) ? .241 : .5;
 }

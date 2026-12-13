@@ -24,8 +24,18 @@ func _ready() -> void:
 		model.visibility_range_end=176.
 		model.visibility_range_end_margin=11.
 		add_child(model)
+		if model.name=="portico":
+			# South entrance faces the lawn on the opposite side of the tower.
+			var south:=model.duplicate() as MeshInstance3D
+			south.name="SouthPortico"
+			south.rotation.y=PI
+			south.position.z=-426.
+			add_child(south)
+	build_banners()
 	# Soft local spill from wall lanterns in the shade of each entrance.
 	for pos in [Vector3(-4.18,4.32,-182.93),Vector3(4.18,4.32,-182.93),
+			Vector3(-4.18,4.32,-243.07),Vector3(4.18,4.32,-243.07),
+			Vector3(-89.15,3.96,-220.8),Vector3(-89.15,3.96,-227.),
 			Vector3(113.18,2.63,-825.477),Vector3(118.85,2.63,-821.462)]:
 		var halo:=OmniLight3D.new()
 		halo.position=pos+Vector3.UP*preload("res://world/grade.gd").at(pos)
@@ -38,3 +48,20 @@ func _ready() -> void:
 		halo.distance_fade_begin=29.
 		halo.distance_fade_length=21.
 		add_child(halo)
+
+func build_banners() -> void:
+	var fabric:=QuadMesh.new()
+	fabric.size=Vector2(25.42,1.265)
+	var ink:=ShaderMaterial.new()
+	ink.shader=preload("res://facade/dingxin_banner.gdshader")
+	ink.set_shader_parameter("lettering",preload("res://facade/dingxin_banner.png"))
+	fabric.material=ink
+	for face in [-1.,1.]:
+		var banner:=MeshInstance3D.new()
+		banner.mesh=fabric
+		banner.rotation.y=0. if face>0. else PI
+		banner.position=Vector3(0.,13.263,-213.+face*31.151)
+		banner.position.y+=preload("res://world/grade.gd").at(banner.position)
+		banner.visibility_range_end=268.
+		banner.visibility_range_end_margin=8.
+		add_child(banner)
