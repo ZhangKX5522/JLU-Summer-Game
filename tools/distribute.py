@@ -147,7 +147,9 @@ def inspect_build(dist, scratch, logs):
     info = plistlib.loads((mac / 'Contents/Info.plist').read_bytes())
     require(info['CFBundleVersion'] == VERSION, 'macOS 应用版本不符。')
     executable = mac / 'Contents/MacOS' / info['CFBundleExecutable']
-    sp.run(['lipo', executable, '-verify_arch', 'x86_64', 'arm64'], check=True)
+    # Apple's lipo and LLVM lipo both accept one architecture at a time.
+    for arch in ('x86_64', 'arm64'):
+        sp.run(['lipo', executable, '-verify_arch', arch], check=True)
     win = scratch / Path(WIN).stem
     require('x86-64' in read('file', '-b', win / 'JLU.exe'), 'Windows 目标架构不符。')
     print('检查解压后的 macOS 应用及 Windows PCK…')
