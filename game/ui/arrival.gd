@@ -8,6 +8,7 @@ var menu
 var game
 var ambience:AudioStreamPlayer
 var busy:=false
+var closing:=false
 var playing:=false
 var loader:=Thread.new()
 var checking:=OS.get_cmdline_user_args().has("--check")
@@ -18,6 +19,8 @@ func _ready():
 		get_tree().change_scene_to_file.call_deferred(CAMPUS)
 		return
 	var win:=get_window()
+	get_tree().auto_accept_quit=false
+	win.close_requested.connect(_shutdown)
 	var usable:=DisplayServer.screen_get_usable_rect(win.current_screen)
 	var fit:=minf((usable.size.y-52.)/win.size.y,(usable.size.x-24.)/win.size.x)
 	if not checking and fit<1. and win.mode==Window.MODE_WINDOWED:
@@ -46,7 +49,7 @@ func _apply():
 	prefs.apply_to_game(game)
 
 func _input(event):
-	if not menu:return
+	if not menu or closing:return
 	if menu.visible:
 		if not busy:menu.handle(event)
 		get_viewport().set_input_as_handled()
@@ -70,13 +73,35 @@ func _activate(action:String):
 	match action:
 		"start":_load_campus()
 		"resume":_reveal(.28)
-		"exit":
-			busy=true
-			var t=create_tween().set_parallel()
-			t.tween_property(menu,"modulate",Color(.05,.055,.07,1.),.38)
-			if is_instance_valid(ambience):t.tween_property(ambience,"volume_db",-68.,.32)
-			await t.finished
-			get_tree().quit()
+		"exit":_shutdown()
+
+func _shutdown():
+	if closing:return
+	closing=true
+	busy=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	var curtain:=ColorRect.new()
+	curtain.color=Color("071419")
+	curtain.modulate.a=0.
+	menu.get_parent().add_child(curtain)
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade:=create_tween().set_parallel()
+	fade.tween_property(curtain,"modulate:a",1.,.36)
+	fade.tween_method(func(v:float):AudioServer.set_bus_volume_linear(0,v),
+			AudioServer.get_bus_volume_linear(0),0.,.3)
+	await fade.finished
+	# Let the render loop service outstanding GPU work. Joining the scene
+	# reader from teardown while it still awaits an upload can deadlock.
+	while loader.is_started():await get_tree().process_frame
+	# Finish any in-flight node construction before releasing its players.
+	# Stopping Ogg playback needs a few audio mix cycles before engine exit.
+	while is_instance_valid(game) and not game.ready_to_play and game.town.build_error=="":
+		await get_tree().process_frame
+	if is_instance_valid(game):game.set_physics_process(false)
+	for player in find_children("*","AudioStreamPlayer",true,false):
+		player.stop()
+	await get_tree().create_timer(.22).timeout
+	get_tree().quit()
 
 func _failed(message:String):
 	if game:
@@ -102,18 +127,21 @@ func _load_campus():
 	menu.stage=0
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	if closing:return
 	if loader.start(_read_scene)!=OK:
 		_failed("无法读取校园场景，请检查游戏文件")
 		return
 	menu.target=.15
 	while loader.is_alive():await get_tree().process_frame
 	var scene:=loader.wait_to_finish() as PackedScene
+	if closing:return
 	if not scene or not scene.can_instantiate():
 		_failed("无法创建校园场景")
 		return
 	menu.stage=1
 	menu.target=.37
 	await get_tree().process_frame
+	if closing:return
 	game=scene.instantiate()
 	game.process_mode=Node.PROCESS_MODE_PAUSABLE
 	game.staged=true
@@ -126,6 +154,7 @@ func _load_campus():
 		menu.target=.37+.58*game.build_progress
 		if game.build_progress>.7:menu.stage=2
 		await get_tree().process_frame
+	if closing:return
 	prefs.apply_to_game(game)
 	if game.audio:game.audio.music_changed.connect(prefs.set_music)
 	menu.stage=3
@@ -138,6 +167,7 @@ func _load_campus():
 	_reveal(.76)
 
 func _reveal(duration:float):
+	if closing:return
 	busy=true
 	var t:=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(menu,"modulate:a",0.,duration)
@@ -145,6 +175,7 @@ func _reveal(duration:float):
 	if is_instance_valid(ambience):
 		t.tween_property(ambience,"volume_db",-65.,duration)
 	await t.finished
+	if closing:return
 	if is_instance_valid(ambience):ambience.queue_free()
 	menu.hide()
 	get_tree().paused=false
