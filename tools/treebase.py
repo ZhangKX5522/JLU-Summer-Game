@@ -3,7 +3,8 @@ from pathlib import Path
 from collections import defaultdict
 import subprocess,numpy as np,struct
 a=np.frombuffer(subprocess.check_output(['zstd','-q','-dc','game/world/survey.jlu']),np.uint8).reshape(4096,6144,2)
-trees=np.fromfile("tools/nature/trees.raw",'<f').reshape((-1,8))
+source=Path('qa/aligned-trees.raw')
+trees=np.fromfile(source if source.exists() else 'tools/nature/trees.raw','<f').reshape((-1,8))
 grid=np.zeros((2048,3072),np.float32)
 v,u=np.mgrid[-10:11,-10:11]
 for x,_,z,sx,sz,sy,angle,species in trees:

@@ -1,0 +1,156 @@
+extends SceneTree
+## Offline: after baking the updated survey, move only trunks that conflict
+## with the revised buildings and walks. Keep tree indices and species stable.
+const GROVE="res://nature/grove.res"
+const BEDS="res://nature/garden.res"
+var survey:PackedByteArray
+var sites:PackedFloat32Array
+var points=PackedVector2Array()
+var boardwalk=PackedVector2Array()
+var southpath=PackedVector2Array()
+
+func surface(p:Vector2)->int:
+	return survey[2*(roundi((p.y+256)*2)*6144+roundi((p.x+1792)*2))+1]
+
+func near(p:Vector2,c:Vector2,w:float,d:float)->bool:
+	return absf(p.x-c.x)<w and absf(p.y-c.y)<d
+
+func north_walk(p:Vector2,r:float)->bool:
+	if not near(p,Vector2(85,598),58,35):return false
+	for q in boardwalk:
+		if p.distance_squared_to(q)<r*r:return true
+	return false
+
+func on_south_path(p:Vector2,r:float)->bool:
+	if not near(p,Vector2(78,718),76,78):return false
+	for q in southpath:
+		if p.distance_squared_to(q)<r*r:return true
+	return false
+
+func plaza(p:Vector2)->bool:
+	var sport:=(p-Vector2(-445,956)).rotated(deg_to_rad(9.6))
+	if near(sport,Vector2(0,-37),30,20) or near(sport,Vector2(0,9),61,16):return true
+	var cafe:=(p-Vector2(-99,862.2)).rotated(deg_to_rad(10.3))
+	if near(cafe,Vector2(0,32),13.5,14) or near(cafe,Vector2(62,0),11.3,26.8):return true
+	if near(p,Vector2(61,647.7),11.8,4.9) or p.distance_to(Vector2(95,649))<9.6:return true
+	if near(p,Vector2(-967.7,1159.3),3.,3.):return true
+	if near(p,Vector2(-835,608),18,12):return true
+	return false
+
+func in_area(p:Vector2)->bool:
+	return near(p,Vector2(-445,956),65,59) or near(p,Vector2(-99,862),77,44) \
+		or near(p,Vector2(85,599),60,62) or near(p,Vector2(-570,603),48,42) \
+		or near(p,Vector2(-813,658),50,85) or near(p,Vector2(-956,1175),33,29) \
+		or near(p,Vector2(222,418),53,88)
+
+func open_ground(p:Vector2)->bool:
+	if plaza(p) or surface(p)!=1:return false
+	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		if surface(p+d*1.0)!=1:return false
+	if north_walk(p,2.4) or on_south_path(p,2.15):return false
+	return true
+
+func available(p:Vector2,i:int)->bool:
+	for j in points.size():
+		if i!=j and p.distance_squared_to(points[j])<7.8:return false
+	return true
+
+func sedge_beds(bank:PackedVector2Array)->Array:
+	# Same layout and cell dimensions as nature/understory.py. Leave breaks
+	# between clumps and vary reed height with distance from the water.
+	var rng=RandomNumberGenerator.new()
+	rng.seed=40261
+	var cells={}
+	for i in bank.size():
+		var fringe=.5+.32*sin(.19*i)+.22*cos(i*.47)
+		if rng.randf()>.32+.69*fringe:continue
+		var tangent=(bank[(i+1)%bank.size()]-bank[i-1]).normalized()
+		var outward=Vector2(-tangent.y,tangent.x)
+		for j in range(2+roundi(fringe*4)):
+			var d=rng.randf_range(-.51,1.06)
+			var p=bank[i]+tangent*rng.randf_range(-.43,.43)+outward*d
+			if north_walk(p,1.68):continue
+			var anchor=Vector3(floorf(p.x/40.)*40.+20.,0.,floorf(-p.y/40.)*40.+20.)
+			if not cells.has(anchor):cells[anchor]=[]
+			var t=rng.randf_range(0,TAU)
+			var w=rng.randf_range(.55,.97)
+			var h=rng.randf_range(.39,.74)*(.62+fringe*.7)*clampf(1.-d*.42,.58,1.18)
+			var shade=rng.randf_range(.69,1.12)
+			cells[anchor].append_array([w*cos(t),0.,w*sin(t),p.x-anchor.x,0.,h,0.,.061,
+				-w*sin(t),0.,w*cos(t),-p.y-anchor.z,shade*rng.randf_range(.75,1.17),shade,shade*.86,t])
+	var out=[]
+	for origin in cells:out.append([4,origin,PackedFloat32Array(cells[origin])])
+	return out
+
+func _initialize():
+	survey=FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2,FileAccess.COMPRESSION_ZSTD)
+	var out=ProjectSettings.globalize_path("res://../qa/")
+	boardwalk=FileAccess.get_file_as_bytes(out+"boardwalk.xy").to_vector2_array()
+	southpath=FileAccess.get_file_as_bytes(out+"southwalk.xy").to_vector2_array()
+	var bank=FileAccess.get_file_as_bytes(out+"northbank.xy").to_vector2_array()
+	if boardwalk.size()<160 or southpath.size()!=400 or bank.size()!=466:
+		push_error("Run the district bake first.")
+		quit(1)
+		return
+	var input=OS.get_environment("JLU_NATURE_INPUT")
+	if input.is_empty():input="res://nature"
+	var grove:Resource=load(input+"/grove.res")
+	var garden:Resource=load(input+"/garden.res")
+	sites=grove.get_meta("sites").duplicate()
+	for i in range(0,sites.size(),8):
+		points.append(Vector2(sites[i],-sites[i+2]))
+	var changed=0
+	for i in points.size():
+		var p=points[i]
+		if not (on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
+		var found=false
+		for dist in range(2,74):
+			for j in 34:
+				var q=p+Vector2.from_angle(j*TAU/34.+i*2.399)*dist*.54
+				if not open_ground(q) or not available(q,i):continue
+				points[i]=q
+				sites[i*8]=q.x
+				sites[i*8+2]=-q.y
+				found=true
+				break
+			if found:break
+		if not found:
+			push_error("No alternate tree bed at %s"%p)
+			quit(1)
+			return
+		changed+=1
+	grove.set_meta("sites",sites)
+	var blocks=[]
+	var removed=0
+	var sectors=garden.get_meta("sectors")
+	# The last N sectors are generated here. Replace those on a subsequent bake.
+	var keep_count=sectors.size()-garden.get_meta("north_sedge_count",0)
+	for block in sectors.slice(0,keep_count):
+		var anchor:Vector3=block[1]
+		var buf:PackedFloat32Array=block[2]
+		var kept=PackedFloat32Array()
+		for j in range(0,buf.size(),16):
+			var p=Vector2(anchor.x+buf[j+3],-anchor.z-buf[j+11])
+			var r=1.19 if block[0]==0 else .37
+			if on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
+				removed+=1
+				continue
+			kept.append_array(buf.slice(j,j+16))
+		if not kept.is_empty():blocks.append([block[0],anchor,kept])
+	var beds=sedge_beds(bank)
+	var dirty=beds!=sectors.slice(keep_count)
+	blocks.append_array(beds)
+	garden.set_meta("north_sedge_count",beds.size())
+	garden.set_meta("sectors",blocks)
+	# Do not reserialize unchanged committed resources on a repeat bake.
+	var save=OK
+	var save_beds=OK
+	if changed or input!="res://nature":
+		save=ResourceSaver.save(grove,GROVE,ResourceSaver.FLAG_COMPRESS)
+	if dirty or removed or input!="res://nature":
+		save_beds=ResourceSaver.save(garden,BEDS,ResourceSaver.FLAG_COMPRESS)
+	var file=FileAccess.open(out+"aligned-trees.raw",FileAccess.WRITE)
+	file.store_buffer(sites.to_byte_array())
+	file.close()
+	print("Trunks moved ",changed," / ",points.size(),", obstructing plants cleared ",removed)
+	quit(0 if save==OK and save_beds==OK else 1)

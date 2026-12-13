@@ -11,6 +11,11 @@ sys.path.insert(0,str(root/'tools'))
 import signs,reveals,riprap
 windows=0
 signs.regenerate(root)
+# Run after regenerating lettering. These modules use the source project's
+# Batch routines and replace geometry only in this in-memory Blender scene.
+import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing
+for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing):
+ revision.apply(root)
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
 def params(m):
@@ -24,7 +29,8 @@ def params(m):
    if l.from_node.type=='VALTORGB':
     rgb=np.mean([x.color[:3] for x in l.from_node.color_ramp.elements],axis=0)
  t=0
- if s.startswith(('草甸','修剪的草地','球场人造草皮','鼎新楼 | 阶边草坡')):t=1
+ if s.startswith('北清湖 · 横铺防腐木'):t=22
+ elif s.startswith(('草甸','修剪的草地','球场人造草皮','鼎新楼 | 阶边草坡')):t=1
  elif s.startswith(('柏油','沥青路')):t=2
  elif s.startswith(('火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','陶土铺装')):t=3
  elif any(a in s for a in ['砖','米色面砖','红陶墙']):t=4
@@ -92,6 +98,7 @@ for ob in bpy.context.scene.objects:
   mapdata.append(np.column_stack((vs[l][:,:,[0,2]].reshape((-1,6)),ids[l],top[l])))
  if name.startswith(('吉大校名石','JILIN UNIVERSITY','东门 · 中央题名石','东门 · 四字校名')):continue
  # Rework the low-poly rock border without touching the survey or collision.
+ gravel=name.startswith('清湖 · 环湖步道 · 北岸浅滩')
  if name.startswith('清湖 · 环湖步道'):
   rocks=np.array([m.name.startswith(('灰白花岗岩','灰石压顶')) for m in mesh.materials])[mi]&(cen[:,1]<.83)
   ids[rocks]=18.
@@ -101,7 +108,10 @@ for ob in bpy.context.scene.objects:
  small=(ids==18)|(area<.016)|(ids==7)|(ids==11)
  if name.startswith(('草叶','西北门 · 细叶','湖岸 ·','老行政楼前')):small[:]=True
  if name.startswith(('五月花 · 水柱',)):small[:]=True
- special=np.select([ids==5,ids==6,np.isin(ids,[8,9,10]),ids==11,small],[5,2,3,4,1],default=0)
+ special=np.select([ids==22,ids==5,ids==6,np.isin(ids,[8,9,10]),ids==11,small],[7,5,2,3,4,1],default=0)
+ # The small stones have their own smooth normals. Keep them in the
+ # short-range detail pass and reserve curved subdivision for boulders.
+ if gravel:special[:]=6
  cell=np.floor(cen[:,[0,2]]/112.).astype(int)
  windows+=reveals.panes(vs,norm,ids,bot,top,area,uv,mdata,cell,chunks)
  val=(cell[:,0]+32)*1024+(cell[:,1]+32)*8+special
@@ -125,13 +135,13 @@ for ob in bpy.context.scene.objects:
  skip=np.array([m.name.startswith(('绿篱','金盏菊','百日菊','矮牵牛','一串红','鼠尾草')) or (name.startswith('湖岸 ·') and m.name.startswith(('覆盖木屑','铸铁','苇 '))) for m in mesh.materials])[mi]
  for v in np.unique(val):
   keep=~skip&~old_bikes&(val==v)&(area>.000004)
-  if name.startswith('清湖 · 环湖步道') and (keep&rocks).any():
+  if name.startswith('清湖 · 环湖步道') and not gravel and (keep&rocks).any():
    k=keep&rocks
    riprap.weather(vs[k],norm3[k],chunks[int(v)])
    keep &= ~rocks
   if keep.any():
    kind=int(v)%8
-   chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),np.repeat(uv0[keep,None,:],3,1),uv[keep][:,::-1] if kind in (3,5) else None))
+   chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1),uv[keep][:,::-1] if kind in (3,5) else None))
 with open(tmp/'campus.raw','wb') as out:
  def num(i):out.write(int(i).to_bytes(4,'little'))
  num(len(chunks))

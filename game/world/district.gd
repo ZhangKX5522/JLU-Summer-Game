@@ -1,7 +1,6 @@
 extends Node3D
 # Offline conversion retains object-space precision, then groups static triangles
 # into 112 m cells. No Blender, scripts or plug-ins required by the player.
-const Pier=preload("res://world/pier.gd")
 const SUN_DIR = Vector3(.82,.179,.523)
 var env: Environment
 var survey: PackedByteArray
@@ -18,7 +17,6 @@ func _ready():
 	setup_light()
 	shafts.toward_sun=SUN_DIR.normalized()
 	add_child(shafts)
-	add_child(Pier.new())
 	add_child(preload("res://world/leaf_fall.gd").new())
 	add_child(preload("res://heritage/gates.gd").new())
 	add_child(preload("res://facade/details.gd").new())
@@ -49,6 +47,10 @@ func _ready():
 	lake.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
 	lake.set_shader_parameter("sunshine",SUN_DIR)
 	lake.set_shader_parameter("banks",preload("res://world/waterline.jpg"))
+	var wood=ShaderMaterial.new()
+	wood.shader=preload("res://world/pier.gdshader")
+	wood.set_shader_parameter("fibre",preload("res://nature/trunk.jpg"))
+	wood.set_shader_parameter("crown",canopy)
 	var file=FileAccess.open("res://world/district.jlu",FileAccess.READ)
 	var size=file.get_32()
 	data=file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_ZSTD)
@@ -68,8 +70,8 @@ func _ready():
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 		var node=MeshInstance3D.new()
 		node.mesh=am
-		node.material_override=lake if kind==2 else city
-		node.visibility_range_end=[860.,165.,640.,395.,220.,685.,94.][kind]
+		node.material_override=wood if kind==7 else (lake if kind==2 else city)
+		node.visibility_range_end=[860.,165.,640.,395.,220.,685.,94.,460.][kind]
 		# The shared terrain plane spans the entire campus including the east gate.
 		if am.get_aabb().size.x>1500.:node.visibility_range_end=0.
 		node.visibility_range_end_margin=9.
@@ -100,8 +102,6 @@ func lookup(p:Vector3) -> int:
 func rise(p:Vector3)->float:
 	return meadow.rise(p)
 func level(p:Vector3) -> float:
-	var b=Pier.AXIS.transposed()*(p-Pier.CENTER)
-	if absf(b.x)<9.07 and absf(b.z)<3.07:return .18
 	return (float(survey[lookup(p)])-23.)*.0025+.012+rise(p)
 func surface(p:Vector3) -> int:
 	return survey[lookup(p)+1]

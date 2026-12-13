@@ -10,4 +10,6 @@ zstd -f -7 -T4 qa/campus.raw -o qa/district.zst
 python3 -c "from pathlib import Path as P; P('game/world/district.jlu').write_bytes(P('qa/campus.raw').stat().st_size.to_bytes(4,'little')+P('qa/district.zst').read_bytes())"
 python3 tools/map.py
 python3 tools/landforms.py
+G="${G:-/Applications/Godot.app/Contents/MacOS/Godot}"
+"$G" --headless --path game --script "$PWD/tools/grounds.gd"
 python3 tools/treebase.py

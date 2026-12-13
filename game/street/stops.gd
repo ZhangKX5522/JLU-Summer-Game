@@ -38,13 +38,17 @@ func fill(district,trees,home:Vector3,yaw:float):
 	# Replace the decorative parked cycles at Jingxin with rideable ones.
 	var jx=Basis(Vector3.UP,deg_to_rad(-35.3))
 	for u in [-13.5,-10.,-6.5,5.7,9.2]:
-		place(Vector3(157.8,0,-881.7)+jx*Vector3(.85*u,0,80.4*.917),-.71,true)
+		# The outermost bike stands forward of the curved brick return.
+		var depth=80.4*.917+(1.18 if u < -13. else 0.)
+		place(Vector3(157.8,0,-881.7)+jx*Vector3(.85*u,0,depth),-.71,true)
 	for u in [-5.7,0.,5.7]:place(Pier.CENTER+Pier.AXIS*Vector3(u,0,-2.29),PI+Pier.ANGLE,false,true)
 	place(Pier.CENTER+Pier.AXIS*Vector3(3.22,0,-1.97),-1.91,true,true)
 	for e in [[71,775,-2.7,0],[81,771,-2.88,0],[97,767,-2.9,0],[128,749,2.42,0],[132,677,1.94,0],[46,790,-1.47,1],[54,792,-2.07,1],[101,770,-1.87,1],[88,642,-2.82,0],[102,642,2.78,0],[73,637,0,1],[-8,29,-.1,1],[7,29,.1,0],[-17,83,-.23,1],[-16,87,-.8,0],[25,121,.6,0],[20,124,-.14,1],[-21,124,.18,1],[-22,130,-1.,0],[30,275,.96,0],[30,279,.02,1],[-30,275,-.96,0],[-30,279,-.12,1],[20,348,1.45,0],[-20,348,-1.45,0],[40,410,1.31,0],[-32,390,-1.38,1],[53,458,1.35,1],[-51,461,-1.35,0]]:
 		place(Vector3(e[0],0,-e[1]),e[2],bool(e[3]))
 	var sites=FileAccess.get_file_as_bytes("res://street/stops.jlu").to_float32_array()
 	for i in range(0,sites.size(),4):
+		# Keep the narrow North Qing Lake footway free of roadside parking.
+		if sites[i+3]>.5 and Vector2(sites[i]-94.17,sites[i+1]-567.44).length_squared()<1.:continue
 		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5)
 	var count=all.filter(func(item):return item.is_bike).size()
 	print("Interactive parking and seating: ",all.size(),"  bicycles ",count,"  seats ",all.size()-count)
