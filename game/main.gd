@@ -11,6 +11,7 @@ var hero = preload("res://actor/student.gd").new()
 var avatar := CharacterBody3D.new()
 var cam := Camera3D.new()
 var hud
+var atlas=preload("res://ui/atlas.gd").new()
 var audio
 var mode := "walk"
 var phase := 0.
@@ -105,6 +106,8 @@ func _ready():
 	hud=preload("res://ui/hud.gd").new()
 	hud.game=self
 	layer.add_child(hud)
+	atlas.game=self
+	layer.add_child(atlas)
 	if DisplayServer.get_name()!="headless":
 		audio=preload("res://sound/summer.gd").new()
 		add_child(audio)
@@ -116,9 +119,12 @@ func _notification(what):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(e):
-	if not ready_to_play:return
+	if not ready_to_play or atlas.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
+		match e.physical_keycode if e.physical_keycode else e.keycode:
+			KEY_M:
+				atlas.show_chart()
+				get_viewport().set_input_as_handled()
 			KEY_ESCAPE:
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 			KEY_F11:
@@ -142,7 +148,7 @@ func inform(msg:String):
 	message_time=2.1
 
 func _physics_process(dt):
-	if not ready_to_play:return
+	if not ready_to_play or atlas.visible:return
 	clock+=dt
 	look_delay=maxf(0.,look_delay-dt)
 	message_time=maxf(0.,message_time-dt)
@@ -206,6 +212,7 @@ func update_near():
 	if mode!="walk" or settle>0:return
 	var value:=3.55
 	for s in street.all:
+		if s.is_ring:s.face_lawn(avatar.position)
 		var delta=s.pos()-avatar.position
 		if delta.length_squared()>12.5:continue
 		var score=delta.length()+.42*cam.basis.z.dot(delta.normalized())-(.08 if s.is_bike else 0.)
@@ -404,3 +411,78 @@ func follow(dt:float):
 		end=origin+delta.normalized()*maxf(.1,delta.length()-.19)
 	cam.transform=Transform3D(rot,end)
 	hero.visible=origin.distance_to(end)>.66
+
+# Query the survey and the actual physics bodies before changing any state.
+# Reject roofs, water and obstacles. Check both wheels when staying on a bike.
+func landing(at:Vector2,angle:float)->Vector3:
+	var world=get_world_3d().direct_space_state
+	var query=PhysicsShapeQueryParameters3D.new()
+	query.shape=capsule
+	query.collision_mask=3
+	query.margin=.09
+	var forward=Vector3(-sin(angle),0,-cos(angle))
+	var offsets=[Vector3.ZERO]
+	if mode=="ride":offsets.append_array([forward*.68,-forward*.68])
+	for ring in 49:
+		var n=maxi(1,mini(56,ring*7))
+		for i in n:
+			var p2=at+Vector2.from_angle(TAU*(i+ring*.382)/n)*ring
+			if not Geometry2D.is_point_in_polygon(p2,PackedVector2Array(atlas.BORDER)):continue
+			var p=Vector3(p2.x,0,-p2.y)
+			if town.surface(p) not in [1,2,3]:continue
+			p.y=town.level(p)
+			var ok=true
+			for d in offsets:
+				var q=p+d
+				if town.surface(q) not in [1,2,3] or absf(town.level(q)-p.y)>.23:
+					ok=false
+					break
+				query.transform=Transform3D(Basis.IDENTITY,q+Vector3.UP*.92)
+				if not world.intersect_shape(query,1).is_empty():
+					ok=false
+					break
+			if ok:return p
+	return Vector3.INF
+
+func travel_to(at:Vector2,angle:float)->float:
+	var p=landing(at,angle)
+	if not p.is_finite():return -1.
+	route.clear()
+	request=false
+	stopping=false
+	speed=0.
+	gait=0.
+	lean=0.
+	steer=0.
+	near=null
+	heading=angle
+	yaw=angle
+	pitch=-.116
+	look_delay=0.
+	if mode=="ride":
+		selected.visual.position=p
+		selected.visual.rotation=Vector3(0,angle,0)
+		selected.visual.roll(selected.wheel,selected.crank,0.,false)
+		begin("ride")
+		set_wheels(true)
+	else:
+		if selected:
+			if selected.is_bike:
+				selected.visual.rotation.z=0.
+				selected.visual.roll(selected.wheel,selected.crank,0.,true)
+			selected.active(true)
+			selected=null
+		set_wheels(false)
+		begin("walk")
+	avatar.position=p
+	avatar.reset_physics_interpolation()
+	focus=p
+	settle=.22
+	update_pose(0.)
+	follow(2.)
+	cam.reset_physics_interpolation()
+	hero.reset_physics_interpolation()
+	trees.update_view(cam.position)
+	town.meadow.follow(cam.position)
+	extras.update_local(.04,p,town)
+	return at.distance_to(Vector2(p.x,-p.z))

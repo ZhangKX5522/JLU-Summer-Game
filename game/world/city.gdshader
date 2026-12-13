@@ -17,6 +17,7 @@ uniform sampler2D brick_n:hint_normal,filter_linear_mipmap_anisotropic,repeat_en
 uniform sampler2D leaf_n:hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 
 varying vec3 wp;
+varying float relative_y;
 varying vec3 wn;
 varying flat float kind;
 float h(vec2 p){
@@ -32,6 +33,7 @@ float star(vec2 uv, vec2 p, float radius, float angle) {
  return 1.-smoothstep(radius*.309-.018,radius*.309+.018,length(v)*sin(a+.31415926));
 }
 vec2 campus(vec2 p){return (vec2(p.x,-p.y)+vec2(1792.5,256.5))/vec2(3072,2048);}
+#include "res://world/grade.gdshaderinc"
 void vertex(){
  kind=round(COLOR.a*255.);
  if(kind==9. || kind==10.){
@@ -42,6 +44,7 @@ void vertex(){
  }
  if(kind==11.){VERTEX.y=.68+(VERTEX.y-.68)*(.98+.095*sin(TIME*1.44+VERTEX.x*.12));}
  wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+ relative_y=wp.y-datum(wp.xz);
  wn=MODEL_NORMAL_MATRIX*NORMAL;
 }
 // Four 90-degree faces per capture. Intersect the view reflection
@@ -96,13 +99,31 @@ void fragment(){
  vec3 ax=abs(n.y)>.65?vec3(1.,0.,0.):normalize(vec3(n.z,0.,-n.x)+.000001);
  vec3 ay=abs(n.y)>.65?vec3(0.,0.,1.):vec3(0.,-1.,0.);
  vec2 dn=vec2(0.);
- vec2 q=abs(n.y)>.65?w:vec2(dot(w,normalize(vec2(n.z,-n.x)+.000001)), -wp.y);
+ vec2 q=abs(n.y)>.65?w:vec2(dot(w,normalize(vec2(n.z,-n.x)+.000001)), -relative_y);
  vec3 col=pow(max(COLOR.rgb,vec3(.001)),vec3(2.2));
  float rough=UV.x,metal=UV.y;
  float dist=length(VERTEX);
  float occ=1.;float detail=0.;
  float fine=1.-smoothstep(5.,35.,dist);
- if(kind==1.){
+ if(kind==24.){
+  float scar=noise2(q*vec2(13.,2.)+noise2(q*vec2(3.,2.)));
+  float fissure=noise2(q*vec2(65.,6.)+scar*1.7);
+  col*=.42+.6*scar+.69*fissure;
+  col=mix(col,vec3(.395,.365,.322)*(.39+.67*fissure),.68*(1.-smoothstep(.52,.67,relative_y+scar*.2)));
+  rough=.94;
+ }else if(kind==23.){
+  // Galvanized chain link. Use a stable 3D lattice, including on the
+  // reverse side of a panel. Dither the subpixel coverage in the distance.
+  vec2 net=vec2(q.x+q.y,q.x-q.y)*8.75;
+  vec2 footprint=max(fwidth(net),vec2(.0005));
+  vec2 wire=abs(fract(net+.5)-.5);
+  vec2 coverage=1.-smoothstep(vec2(.027)-footprint*.45,vec2(.027)+footprint*.45,wire);
+  coverage=mix(coverage,vec2(.054),smoothstep(vec2(.24),vec2(.74),footprint));
+  float density=(coverage.x+coverage.y-coverage.x*coverage.y)*(1.-smoothstep(58.,115.,dist));
+  if(density<=fract(52.982*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715)))))discard;
+  col*=.84+.52*(1.-smoothstep(.003,.018,min(wire.x,wire.y)));
+  rough=.37;metal=.54;
+ }else if(kind==1.){
   vec2 key=w*.34;
   vec3 a=texture(t_grass,key).rgb;
   vec3 b=texture(t_grass,w.yx*.091).rgb;
@@ -178,7 +199,7 @@ void fragment(){
   vec3 a=texture(t_brick,brickUV).rgb;
   col*=(.457+a.r*1.89)*(.83+.235*noise2(q*.243));
   float streak=noise2(q*vec2(3.17,.173)+noise2(q*.53)*.49);
-  float dust=smoothstep(.06,1.83,wp.y+.38*streak);
+  float dust=smoothstep(.06,1.83,relative_y+.38*streak);
   float clay=noise2(q*vec2(.573,.118));
   col*=mix(vec3(.875,.942,1.042),vec3(1.04,1.067,.994),clay);
   col*=.72+.20*dust+.137*streak;
@@ -211,7 +232,7 @@ void fragment(){
   float deflection=.007*(pane.x-.51)+.012*(seed-.5)+.002*sin(folds);
   vec3 reflected=reflect(-dir,normalize(n+ax*deflection+ay*.005*sin(PI*pane.y)));
   vec3 sky=min(evening(reflected,3.84),vec3(3.8));
-  float canopy=noise2(vec2(q.x*.21,wp.y*.17))*.10+noise2(q*1.71)*.044;
+  float canopy=noise2(vec2(q.x*.21,relative_y*.17))*.10+noise2(q*1.71)*.044;
   float horizon=smoothstep(.003+canopy,.124+canopy,reflected.y);
   vec3 outdoors=mix(vec3(.025,.047,.031)*(.84+1.2*canopy),sky*.643,horizon);
   outdoors=from_campus(reflected,wp,outdoors,1.1+.48*seed+smoothstep(12.,64.,dist));
@@ -223,7 +244,7 @@ void fragment(){
   float ceiling=step(stop_at.y,stop_at.x)*step(.99,rear.y);
   float plaster=step(3.44,depth)*.64+ceiling*.73+step(stop_at.x,stop_at.y)*.23;
   float pendant=ceiling*(1.-smoothstep(.11,.165,abs(rear.x-.51)))*(1.-smoothstep(.09,.28,abs(depth-1.65)));
-  float light_on=smoothstep(.762,.794,seed)*smoothstep(2.92,4.5,wp.y);
+  float light_on=smoothstep(.762,.794,seed)*smoothstep(2.92,4.5,relative_y);
   vec3 lamp_ink=mix(vec3(1.,.499,.183),vec3(1.,.799,.509),fract(seed*11.173));
   float ceiling_radiance=.047+.259*plaster+.11*rear.y+pendant*1.84;
   vec3 interior=lamp_ink*(ceiling_radiance*light_on*(1.-blinds*.739));
@@ -238,7 +259,7 @@ void fragment(){
   EMISSION=(outdoors*f*vec3(.716,.864,1.01)+room*.38+interior+vec3(1.,.74,.43)*lamp*.325)*(1.-.93*edge);
   dn=vec2(deflection,.0035*sin(TAU*pane.y));
  }else if(kind==7.){
-  col*=1.18*mix(.53,1.39,noise2(w*9.4+wp.y*13.2));
+  col*=1.18*mix(.53,1.39,noise2(w*9.4+relative_y*13.2));
   rough=.8;occ*=.88;
  }else if(kind==8.){
   vec3 t=texture(t_stone,q*.48).rgb;
@@ -252,7 +273,7 @@ void fragment(){
   col=mix(vec3(.76,.004,.009),vec3(1.,.73,.025),clamp(mask,0.,1.));
   EMISSION=col*.105;
  }else if(kind==11.){
-  col=vec3(.48,.69,.72);rough=.08;metal=.36;EMISSION=vec3(.35,.46,.50)*(.36+.32*sin(wp.y*19.-TIME*8.));
+  col=vec3(.48,.69,.72);rough=.08;metal=.36;EMISSION=vec3(.35,.46,.50)*(.36+.32*sin(relative_y*19.-TIME*8.));
  }else if(kind==12.){
   vec3 a=texture(t_stone,q*.26).rgb;
   vec2 g=q/vec2(1.26,.743);
@@ -264,10 +285,10 @@ void fragment(){
   float tile=h(floor(g+.317));
   float streak=noise2(vec2(q.x*2.96,q.y*.16));
   col*=(.75+a*.824)*(.95+.108*tile)*(1.-.30*joint)*(.91+.15*streak);
-  col*=.76+.24*smoothstep(.04,1.94,wp.y+.24*streak);
+  col*=.76+.24*smoothstep(.04,1.94,relative_y+.24*streak);
   dn=(texture(slabs_n,q*.26).rg*2.-1.)*.53;
   float weather=noise2(vec2(q.x*1.48+streak*.29,q.y*.123));
-  float runoff=smoothstep(.53,.94,weather)*(1.-smoothstep(.1,3.1,wp.y));
+  float runoff=smoothstep(.53,.94,weather)*(1.-smoothstep(.1,3.1,relative_y));
   col*=vec3(.924,.952,.986)+vec3(.096,.062,.034)*weather;
   col*=1.-.228*runoff;
   float bevel=1.-smoothstep(.003,.018,gap);
@@ -289,9 +310,9 @@ void fragment(){
   vec3 slab=texture(t_stone,wp.yz*.68).rgb*weights.x+
             texture(t_stone,wp.xz*.68).rgb*weights.y+
             texture(t_stone,wp.xy*.68).rgb*weights.z;
-  float grains=texture(t_road,(wp.xz+wp.y*vec2(.4,.9))*.95).r;
-  float scale=noise2(w*3.3+wp.y);
-  float wet=1.-smoothstep(.137,.246,wp.y+.038*scale);
+  float grains=texture(t_road,(wp.xz+relative_y*vec2(.4,.9))*.95).r;
+  float scale=noise2(w*3.3+relative_y);
+  float wet=1.-smoothstep(.137,.246,relative_y+.038*scale);
   float moss=smoothstep(.48,.78,scale)*(.45+.55*max(n.y,0.));
   col=vec3(.22,.198,.168)*(.39+slab*1.28+grains*.97);
   col=mix(col,col*vec3(.44,.695,.27),moss)*(1.-.57*wet);
@@ -308,7 +329,7 @@ void fragment(){
   vec3 sky=evening(reflected,3.1);
   vec3 surroundings=from_campus(reflected,wp,sky*.54,1.65);
   float glass=step(20.5,kind);
-  col*=mix(.91,.42,glass)*(.50+.50*smoothstep(.16,.74,wp.y));
+  col*=mix(.91,.42,glass)*(.50+.50*smoothstep(.16,.74,relative_y));
   metal=.36+.32*glass;rough=.26-.117*glass;
   EMISSION=surroundings*(.059+.287*glass+.29*rim);
  }else if(kind==14.){
@@ -317,12 +338,12 @@ void fragment(){
  }
  if(kind!=5. && kind!=9. && kind!=11.){
   float ao=texture(shade,(vec2(w.x,-w.y)+vec2(1792,256))/vec2(3072.,2048.)).r;
-  occ*=1.-ao*.43*(1.-smoothstep(.1,7.,wp.y));occ*=.84+.16*smoothstep(.04,1.,wp.y);
+  occ*=1.-ao*.43*(1.-smoothstep(.1,7.,relative_y));occ*=.84+.16*smoothstep(.04,1.,relative_y);
  }
  NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(ax*dn.x+ay*dn.y));
- if(wp.y<1.9 && kind!=5.){
+ if(relative_y<1.9 && kind!=5.){
   float canopy=texture(crown,campus(w)).r;
-  col*=1.-canopy*.85*(1.-smoothstep(.68,1.95,wp.y));
+  col*=1.-canopy*.85*(1.-smoothstep(.68,1.95,relative_y));
  }
  vec2 grad=clamp(vec2(dFdx(detail),dFdy(detail)),vec2(-.11),vec2(.11));
  NORMAL=normalize(NORMAL+vec3(grad.x,-grad.y,0)*1.31*(1.-smoothstep(4.,28.,dist)));

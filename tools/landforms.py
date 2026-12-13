@@ -2,7 +2,7 @@
 Channel R added elevation in centimetres, G original level, B turf occupancy, A road edge distance.
 """
 from pathlib import Path
-import subprocess,numpy as np
+import subprocess,numpy as np,json
 read=lambda p:subprocess.check_output(['zstd','-q','-d','-c',p])
 s=np.frombuffer(read('game/world/survey.jlu'),'B').reshape(4096,6144,2)
 h=s[::2,::2,0];kind=s[::2,::2,1]
@@ -46,6 +46,8 @@ for x0,y0,w,d,a in cutouts:
  valid&=~((abs((x-x0)*c+(y-y0)*sn)<w*.5)&(abs((y-y0)*c-(x-x0)*sn)<d*.5))
 for i in [0,1]:
  for j in [0,1]:valid&=(s[i::2,j::2,1]==1)
+for u,v in json.loads(Path('game/street/willows.txt').read_text()):
+ valid &= ((x-u)**2+(y-v)**2>3.58**2)
 outside=inside(valid,16)
 unobstructed=fade(.88,13.45,outside)
 # Asymmetric hummocks at several scales, shallow enough to traverse by bicycle.
@@ -56,6 +58,10 @@ ridge=(.43+.19*np.sin(.118*xx+.072*yy+np.sin(.048*yy))+.128*np.sin(.154*yy-.214*
 cross=np.sin(.319*xx+.118*yy+1.47*np.sin(.102*yy))
 hummock=.059*cross*np.cos(.278*yy-.183*xx)+.026*np.sin(.602*yy+.311*xx)
 elev=np.clip((ridge-.04)*2.21+hummock,0,2.12)*unobstructed
+# Two broad swells replace the short meadow ripples on the south lawn.
+lawn=(1-fade(128,138,np.abs(xx-6)))*(1-fade(49,55,np.abs(yy-380)))
+mounds=1.36*np.exp(-((xx-66)/36)**2-((yy-378)/28)**2)+1.21*np.exp(-((xx+14)/34)**2-((yy-365)/28)**2)
+elev+=lawn*(unobstructed*(.15+.17*ridge+mounds)-elev)
 # Smooth out slight changes at the edges of the two underlying grass layers.
 elev=soften(elev,2)*fade(.7,3.5,outside)
 cover=fade(.28,1.55,soften(valid,1)*1.65)

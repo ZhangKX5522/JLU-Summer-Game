@@ -1,6 +1,7 @@
 extends Node3D
 # Offline conversion retains object-space precision, then groups static triangles
 # into 112 m cells. No Blender, scripts or plug-ins required by the player.
+const Grade=preload("res://world/grade.gd")
 const SUN_DIR = Vector3(.82,.179,.523)
 var env: Environment
 var survey: PackedByteArray
@@ -14,11 +15,15 @@ var shafts=preload("res://world/shafts.gd").new()
 
 func _ready():
 	var then := Time.get_ticks_msec()
+	Grade.prepare()
 	setup_light()
 	shafts.toward_sun=SUN_DIR.normalized()
 	add_child(shafts)
 	add_child(preload("res://world/leaf_fall.gd").new())
-	add_child(preload("res://heritage/gates.gd").new())
+	var gates=preload("res://heritage/gates.gd").new()
+	for gate in gates.get_children():
+		if gate is Node3D:gate.position.y+=Grade.at(gate.position)
+	add_child(gates)
 	add_child(preload("res://facade/details.gd").new())
 	add_child(preload("res://heritage/streetworks.gd").new())
 	survey = FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2, FileAccess.COMPRESSION_ZSTD)
@@ -42,11 +47,13 @@ func _ready():
 	var canopy=Image.create_from_data(3072,2048,false,Image.FORMAT_R8,shade)
 	canopy.generate_mipmaps()
 	city.set_shader_parameter("crown",ImageTexture.create_from_image(canopy))
+	city.set_shader_parameter("grade",Grade.chart)
 	meadow.build(city)
 	lake.shader=preload("res://world/lake.gdshader")
 	lake.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
 	lake.set_shader_parameter("sunshine",SUN_DIR)
 	lake.set_shader_parameter("banks",preload("res://world/waterline.jpg"))
+	add_child(preload("res://world/cascade.gd").new())
 	var wood=ShaderMaterial.new()
 	wood.shader=preload("res://world/pier.gdshader")
 	wood.set_shader_parameter("fibre",preload("res://nature/trunk.jpg"))
@@ -100,7 +107,7 @@ func lookup(p:Vector3) -> int:
 	var y=clampi(roundi((-p.z+256.)*2.),0,4095)
 	return 2*(y*6144+x)
 func rise(p:Vector3)->float:
-	return meadow.rise(p)
+	return meadow.rise(p)+Grade.at(p)
 func level(p:Vector3) -> float:
 	return (float(survey[lookup(p)])-23.)*.0025+.012+rise(p)
 func surface(p:Vector3) -> int:

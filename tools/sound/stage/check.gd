@@ -18,7 +18,7 @@ func check():
 	expect(mix._trees.playing and mix._insects.playing, "Outdoor bed")
 	var press := InputEventKey.new()
 	press.pressed = true
-	press.keycode = KEY_M
+	press.keycode = KEY_B
 	mix._input(press)
 	for i in 120:
 		mix.step_frame(1./60.,"walk",1.5,fposmod(float(i)*.1,TAU),0.,2,Vector3.ZERO)

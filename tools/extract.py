@@ -8,13 +8,14 @@ bpy.context.scene.frame_set(1)
 import sys
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(root/'tools'))
-import signs,reveals,riprap
+import signs,reveals,riprap,terrace
+terrace.write(root)
 windows=0
 signs.regenerate(root)
 # Run after regenerating lettering. These modules use the source project's
 # Batch routines and replace geometry only in this in-memory Blender scene.
-import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing
-for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing):
+import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn
+for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn):
  revision.apply(root)
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
@@ -29,7 +30,9 @@ def params(m):
    if l.from_node.type=='VALTORGB':
     rgb=np.mean([x.color[:3] for x in l.from_node.color_ramp.elements],axis=0)
  t=0
- if s.startswith('北清湖 · 横铺防腐木'):t=22
+ if s.startswith('柳树 · 黑褐老枝'):t=24
+ elif s.startswith('球场 · 包塑菱网'):t=23
+ elif s.startswith('北清湖 · 横铺防腐木'):t=22
  elif s.startswith(('草甸','修剪的草地','球场人造草皮','鼎新楼 | 阶边草坡')):t=1
  elif s.startswith(('柏油','沥青路')):t=2
  elif s.startswith(('火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','陶土铺装')):t=3
@@ -112,6 +115,7 @@ for ob in bpy.context.scene.objects:
  # The small stones have their own smooth normals. Keep them in the
  # short-range detail pass and reserve curved subdivision for boulders.
  if gravel:special[:]=6
+ special[ids==23]=1
  cell=np.floor(cen[:,[0,2]]/112.).astype(int)
  windows+=reveals.panes(vs,norm,ids,bot,top,area,uv,mdata,cell,chunks)
  val=(cell[:,0]+32)*1024+(cell[:,1]+32)*8+special
@@ -142,6 +146,21 @@ for ob in bpy.context.scene.objects:
   if keep.any():
    kind=int(v)%8
    chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1),uv[keep][:,::-1] if kind in (3,5) else None))
+# Local ground replaces the full-campus plane after it has populated the survey.
+ground=terrace.ground()
+part=0
+for key,items in chunks.items():
+ updated=[]
+ for data in items:
+  if np.ptp(data[0][...,0])>9500:
+   points=ground[part::2,::-1].copy()
+   part+=1
+   terrace.lift(points)
+   updated.append((points,*(None if a is None else np.broadcast_to(a[:1],(len(points),3,a.shape[2])) for a in data[1:])))
+   continue
+  updated.extend(terrace.fit(data))
+ chunks[key]=updated
+assert part==2
 with open(tmp/'campus.raw','wb') as out:
  def num(i):out.write(int(i).to_bytes(4,'little'))
  num(len(chunks))
@@ -150,6 +169,7 @@ with open(tmp/'campus.raw','wb') as out:
   for i in range(5 if v%8 in (3,5) else 4):
    for item in group:out.write(item[i].astype('<f').tobytes())
  solid=np.concatenate(coll)
+ terrace.lift(solid)
  num(len(solid)*3);out.write(solid.astype('<f').tobytes())
  np.save(tmp/'mapdata.npy',np.concatenate(mapdata))
  print('Window returns',windows)

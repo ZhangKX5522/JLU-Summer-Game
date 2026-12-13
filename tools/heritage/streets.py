@@ -207,6 +207,31 @@ def roadway(point):
     y=np.rint((256.-p[...,1])*2.).astype(int)
     return survey[y,x]
 
+def bends():
+    # Use both sampled edges of the variable-width streets. At-grade strips
+    # follow each curve, leaving crosswalks and the existing thin kerb open.
+    for row in np.load(ROOT/"qa/edges.npy"):
+        a,b=row[:2],row[2:4]
+        n=unit(row[4:6])
+        h,width=row[6:]
+        mid=(a+b)*.5
+        v=unit(b-a)
+        length=np.linalg.norm(b-a)
+        if length<.1 or (abs(mid[0])<78. and mid[1]>-197.):continue
+        road=roadway(mid+n*.92)
+        if road[1]!=2 or abs((float(road[0])-23)*.0025-h)>.002:continue
+        if np.min(np.sum((parking-mid)**2,axis=1))<2.4**2:continue
+        edge=roadway(mid-n*.83)
+        if edge[1] not in [1,3]:continue
+        curb(a-n*.067,b-n*.067,h+.068,-.083,.144,3.,rng.uniform(.75,.915))
+        dust(a+n*.082,b+n*.082,h,.281,.42)
+        dust(a+n*.26,b+n*.26,h,.73,.135)
+        if rng.random()<length/32.:casting(mid+n*.598,h,v,True)
+        if rng.random()<length/57.:casting(mid+n*rng.uniform(1.32,min(2.1,.39*width)),h,v)
+        if length>2.4 and rng.random()<length/34.:
+            p=a+v*.27+n*rng.uniform(.9,.38*width)
+            seam(p,p+v*(length-.54)+n*rng.uniform(-.34,.34),h,.018,rng.uniform(.27,.43))
+
 def routes():
     # Identify long rectangular carriageways from the paired right triangles.
     # One edge of each triangle is an actual road boundary, its opposite
@@ -291,4 +316,5 @@ def save():
 if __name__=="__main__":
     northerly()
     routes()
+    bends()
     save()

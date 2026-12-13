@@ -5,6 +5,17 @@ const Cycle=preload("res://street/bike.gd")
 const Seat=preload("res://street/bench.gd")
 class Stop:
 	var is_bike := false
+	var is_ring := false
+	# The mesh is part of the district. Only the seating pivot follows the
+	# approach direction. The circular collision remains fixed at the trunk.
+	func face_lawn(player:Vector3):
+		var outward=player-body.position
+		outward.y=0.
+		if outward.length_squared()<.01:return
+		outward=outward.normalized()
+		visual.position=body.position+outward*1.725
+		visual.rotation.y=atan2(-outward.x,-outward.z)
+
 	var visual:Node3D
 	var body:StaticBody3D
 	var wheel:=0.
@@ -14,6 +25,7 @@ class Stop:
 	func onto() -> Vector3:
 		return visual.position+visual.basis*(Vector3(-.64,0,.1) if is_bike else Vector3(0,0,-.69))
 	func active(on:bool):
+		if is_ring:return
 		body.transform=visual.transform
 		body.collision_layer=2 if on else 0
 var all:Array[Stop]=[]
@@ -50,6 +62,8 @@ func fill(district,trees,home:Vector3,yaw:float):
 		# Keep the narrow North Qing Lake footway free of roadside parking.
 		if sites[i+3]>.5 and Vector2(sites[i]-94.17,sites[i+1]-567.44).length_squared()<1.:continue
 		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5)
+	for pair in JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt")):
+		ring(Vector3(pair[0],0.,-pair[1]))
 	var count=all.filter(func(item):return item.is_bike).size()
 	print("Interactive parking and seating: ",all.size(),"  bicycles ",count,"  seats ",all.size()-count)
 func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
@@ -85,3 +99,25 @@ func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
 	s.active(true)
 	all.append(s)
 	return s
+
+func ring(center:Vector3):
+	var s=Stop.new()
+	s.is_ring=true
+	s.visual=Node3D.new()
+	add_child(s.visual)
+	s.body=StaticBody3D.new()
+	s.body.collision_layer=2
+	s.body.collision_mask=0
+	s.body.name="WillowSeat"+str(all.size())
+	center.y=town.level(center)
+	s.body.position=center
+	var col=CollisionShape3D.new()
+	var shape=CylinderShape3D.new()
+	shape.height=.456
+	shape.radius=2.
+	col.shape=shape
+	col.position.y=.228
+	s.body.add_child(col)
+	add_child(s.body)
+	s.face_lawn(center+Vector3.FORWARD)
+	all.append(s)

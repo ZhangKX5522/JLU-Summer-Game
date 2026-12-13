@@ -66,7 +66,7 @@ def shallows(root,edge):
     rng=np.random.default_rng(858)
     for k,(pt,n) in enumerate(zip(bank,normals(bank))):
         density=.61+.27*sin(k*.117)+.23*cos(k*.421)
-        if rng.random()>density:continue
+        if rng.random()>density or (56.2<pt[0]<65.8 and pt[1]>614):continue
         width=rng.uniform(.17,.47)
         for i in range(rng.integers(2,5)):
             radius=width*rng.uniform(.38,1.03)
@@ -141,13 +141,13 @@ def promenade(root):
 
 def shore_clearance():
     # Remove whole mesh islands rather than clipping holes in the tops of
-    # individual stones. The platform is a cut into the old riprap line.
+    # individual stones where the stream opens into each basin.
     ob=next(o for o in bpy.context.scene.objects if o.name.startswith('清湖 · 环湖步道与岸线'))
     bm=bmesh.new()
     bm.from_mesh(ob.data)
     remove=[]
     for v in bm.verts:
-        if v.tag or not (49.6<v.co.x<72.4 and 645.8<v.co.y<651.44):continue
+        if v.tag or not (55.8<v.co.x<66.2 and 614<v.co.y<656):continue
         if not v.link_faces:continue
         material=ob.data.materials[v.link_faces[0].material_index].name
         if not material.startswith(('灰白花岗岩','灰石压顶')):continue
@@ -163,7 +163,7 @@ def shore_clearance():
     if remove:bmesh.ops.delete(bm,geom=remove,context='VERTS')
     bm.to_mesh(ob.data)
     bm.free()
-    print('Cleared riprap vertices from the landing',len(remove))
+    print('Cleared riprap vertices from the stream',len(remove))
 
 def south(root):
     # The southern shoreline has a red paved path and reeds.
@@ -172,7 +172,7 @@ def south(root):
     edge=boundary('清湖南岸')
     path=edge+normals(edge)*3.61
     b=Batch('南清湖 · 透水红道与浅色收边')
-    # The red path curves behind the lookout and meets its landward ramp.
+    # Approach the level timber span tangentially from each bank.
     # Ease into the existing shoreline tangent at both ends.
     x,y=path.T
     u=np.clip((np.abs(x-61.)-10.5)/15.5,0.,1.)
@@ -196,39 +196,68 @@ def south(root):
         b.flat(9.03*s,0,.165,.128,5.78,foot)
         b.flat(s*9.73,0,.113,1.83,4.4,stone)
     b.finish()
-    # The short timber lookout sits on the isthmus, just east of the white canopy.
-    # Its rail rises at each end, unlike the knee-high rails around the north basin.
-    b=Batch('双湖之间 · 亲水台面')
+    bridge()
+
+def bridge():
+    # Span both banks, with a shallow camber. The old platform and the
+    # transverse rail at the abutments would block the path.
+    b=Batch('清湖桥 · 横铺木板')
+    c=Batch('清湖桥 · 箱梁、竖向栏杆与端灯')
     uv=[]
-    for x0,x1,y0,y1,z0,z1 in [(-10,10,646.6,650.52,.24,.24),(-2.1,2.1,643.24,646.6,.14,.24)]:
-        b.face([(61+x0,y0,z0),(61+x1,y0,z0),(61+x1,y1,z1),(61+x0,y1,z1)],deck)
-        uv.append([(0,0),(0,(x1-x0)*6),(y1-y0,(x1-x0)*6),(y1-y0,0)])
+    def height(x):return .176+.132*(1.-(x/10.)**2)
+    for j in range(20):
+        x=j-10
+        h=height(x)
+        k=height(x+1.)
+        b.face([(61+x,641.05,h),(62+x,641.05,k),(62+x,645.05,k),(61+x,645.05,h)],deck)
+        uv.append([(0,j*6),(0,j*6+6),(4.,j*6+6),(4.,j*6)])
+        for s in (-1,1):
+            y=643.05+1.92*s
+            for z,r,m in [(-.115,.118,foot),(.144,.042,honey),(1.035,.066,honey)]:
+                c.tube((61+x,y,h+z),(62+x,y,k+z),r,m,8)
+            for i in range(6):
+                t=i/6.
+                c.box(61+x+t,y,.54+h*(1-t)+k*t,.043,.044,.908,honey if i%3 else gold)
+            if j%2==0 or j==19:
+                u=0 if j!=19 else 1
+                z=height(x+u)
+                c.box(61+x+u,y,.55+z,.146,.146,1.11,honey)
+                c.box(61+x+u,y,1.124+z,.168,.168,.061,gold)
+        c.box(61.5+x,643.05,(h+k)*.5-.087,1.01,3.9,.131,foot)
     wood_surface(b,uv)
-    b=Batch('双湖之间 · 观景台、木栏与缓坡')
-    b.box(61,648.56,.061,20,3.92,.304,foot)
-    b.flat(61,641.7,.135,4.27,3.35,sidewalk)
-    # Stone abutments at the ends of the short landing.
-    for x in (50.1,71.9):
-        b.box(x,648.53,.085,1.82,3.81,.18,plinth)
-    b.path([(61.,641.7),(66.35,635.72),(66.2,626.77)],.115,2.18,paving)
-    b.path([(66.35,635.72),(76.,639.),(87.7,646.4)],.118,1.97,sidewalk)
-    for x in (51.38,70.62):
-        b.tube((x,650.48,.232),(x,650.48,3.124),.086,silver,10)
-        b.tube((x,650.48,2.45),(x,650.48,3.04),.117,warm,12)
-        b.tube((x,650.48,3.04),(x,650.48,3.143),.132,steel,12)
-    for p,q in [((51,650.46),(71,650.46)),((51,646.6),(51,650.46)),((71,646.6),(71,650.46))]:
-        beam(b,p,q,.22,.164,.099,honey)
-        beam(b,p,q,.39,.077,.09,honey)
-        beam(b,p,q,1.22,.137,.093,honey)
-        count=round(math.dist(p,q)/.151)
-        for j in range(count+1):
-            x,y=np.array(p)+(np.array(q)-p)*j/count
-            w=.121 if j%13==0 else .049
-            b.box(x,y,.76,w,w,1.02 if j%13==0 else .83,honey if j%13==0 else gold)
-    for s in (-1,1):
-        for j in range(3):
-            b.box(61+s*2.066,644.57+1.01*j,.69+.038*j,.108,.118,1.04,honey)
-        b.tube((61+s*2.066,644.57,1.18),(61+s*2.066,646.6,1.255),.065,gold,8)
+    for s in [-1,1]:
+        c.box(61+8.05*s,643.05,-.16,2.77,3.87,.56,plinth)
+        for t in [-1,1]:
+            x=61+s*9.83
+            y=643.05+1.92*t
+            c.tube((x,y,.15),(x,y,2.73),.081,silver,10)
+            c.tube((x,y,2.34),(x,y,2.92),.126,warm,12)
+            c.tube((x,y,2.92),(x,y,3.),.134,steel,12)
+    c.path([(73.,643.1),(79.,642.1),(88.,647.)],.126,2.17,sidewalk)
+    c.path([(69.9,642.),(71.,636.5),(66.6,625.8)],.113,2.27,paving)
+    c.path([(43.,645.7),(48.1,636.9),(51.,620.6)],.111,2.08,paving)
+    c.finish()
+    # Revetment courses at irregular intervals. The painted surface and the
+    # physics water mask are separate so the bridge can pass above the stream.
+    b=Batch('清湖 · 环湖步道 · 叠水护岸')
+    rng=np.random.default_rng(832)
+    for side in (-1,1):
+        for j in range(48):
+            y=619+j*.702
+            if 621<y<626 or 640.6<y<645.5:continue
+            for tier in range(3):
+                u=61+side*(4.66-.29*tier+.27*sin(y*1.41))
+                b.ball(u,y+.21*tier,.09+.083*tier,rng.uniform(.41,.78),rng.uniform(.39,.75),.24,stone,7,4,.17)
+    for j in range(18):
+        x=56.66+.502*j
+        for y in (631.7,635.82):
+            b.ball(x,y+rng.uniform(-.16,.16),.049,rng.uniform(.31,.63),.49,rng.uniform(.13,.24),stone,7,4,.14)
+    b.finish()
+    # A flat shelf below the falling sheet gives it a dark, wet backing.
+    b=Batch('清湖桥 · 叠石堰与桥下水道')
+    for s in [-1,1]:
+        for j in range(30):
+            b.box(61+4.43*s,620.5+j,.025,.67,1.01,.44,foot)
     b.finish()
 
 def canopy():

@@ -13,7 +13,12 @@ func _init() -> void:
 	var aging:=ShaderMaterial.new()
 	aging.shader=preload("res://heritage/repairs.gdshader")
 	aging.set_shader_parameter("grain",preload("res://heritage/stone.res"))
+	var grade=preload("res://world/grade.gd")
+	grade.prepare()
+	for mat in [surface,aging]:mat.set_shader_parameter("grade",grade.chart)
+	extra_cull_margin=4.5
 	var streets:=preload("res://heritage/streets.scn").instantiate()
 	for patch in streets.get_children():
+		patch.extra_cull_margin=4.5
 		patch.material_override=aging if String(patch.name).begins_with("Seal_") else surface
 	add_child(streets)

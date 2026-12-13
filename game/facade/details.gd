@@ -18,6 +18,7 @@ func _ready() -> void:
 	]:
 		var model:=MeshInstance3D.new()
 		model.mesh=batch
+		model.position.y=preload("res://world/grade.gd").at(batch.get_aabb().get_center())
 		model.name=batch.resource_path.get_file().get_basename()
 		model.material_override=trim
 		model.visibility_range_end=176.
@@ -27,7 +28,7 @@ func _ready() -> void:
 	for pos in [Vector3(-4.18,4.32,-182.93),Vector3(4.18,4.32,-182.93),
 			Vector3(113.18,2.63,-825.477),Vector3(118.85,2.63,-821.462)]:
 		var halo:=OmniLight3D.new()
-		halo.position=pos
+		halo.position=pos+Vector3.UP*preload("res://world/grade.gd").at(pos)
 		halo.light_color=Color("ffc279")
 		halo.light_energy=.81
 		halo.omni_range=2.28

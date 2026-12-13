@@ -23,11 +23,13 @@ def apply(root):
     bmesh.ops.delete(bm,geom=verts,context="VERTS")
     bm.to_mesh(original.data)
     bm.free()
-    b = Batch("李四光楼 · 两院、入口灰廊与跨层竖窗").at(178,466,0,-pi/2)
+    b = Batch("李四光楼 · 修缮后的陶红翼楼、浅色收边与跨层竖窗").at(178,466,0,-pi/2)
     rng = Random(20240516)
-    granite = mat("李四光 · 珍珠灰石材","c0bbb4",.61)
-    offwhite = mat("李四光 · 浅灰外墙","d6d3c9",.65)
-    coping = mat("李四光 · 暖灰石板","aaa69e",.62)
+    granite = mat("李四光 · 奶油色干挂板","e6d6be",.61)
+    brick = mat("李四光 · 暗红陶砖","a4503d",.72)
+    russet = mat("李四光 · 陶土红棕肋板","874236",.58)
+    offwhite = mat("李四光 · 浅色檐口","f3e1c6",.65)
+    coping = mat("李四光 · 暖灰石板","b8a893",.62)
     roof = mat("李四光 · 屋面水泥","777977",.83)
     frame = mat("李四光 · 深灰金属","414344",.34,.46)
     brass = mat("李四光 · 铜字","ffc653",.29,.62)
@@ -65,16 +67,22 @@ def apply(root):
                 z=start+(j+.5)*step
                 panes(f,x,z,pitch*.78,step*.558,rng.choice(glass),j<2)
         for j in range(1,levels):
-            f.sheet(offset,.013,start+j*step,span,.042,joint)
+            f.sheet(offset,.022,start+j*step,span,.081,russet)
         for k in range(count+1):
-            f.sheet(offset+pitch*(k-count/2),.016,start+levels*step/2,
-                    .034,levels*step,joint)
+            if k%5==0 or k==count:
+                f.box(offset+pitch*(k-count/2),.068,start+levels*step/2,
+                      .383,.249,levels*step,granite)
 
     def block(x0,x1,y0,y1,step,exposed,m=granite):
         x,y=(x1+x0)/2,(y0+y1)/2
         w,d=x1-x0,y1-y0
         h=step*4+1.09
-        b.box(x,y,h*.5,w,d,h,m)
+        b.box(x,y,h*.5,w,d,h,brick)
+        # A continuous pale top storey and stone plinth wrap around red bays.
+        b.box(x,y,h-step*.5-.49,w+.024,d+.024,step+1.05,granite)
+        b.box(x,y,h-step-1.01,w+.314,d+.314,.154,offwhite)
+        b.box(x,y,1.937,w+.023,d+.023,3.85,granite)
+        b.box(x,y,3.84,w+.25,d+.25,.166,offwhite)
         b.box(x,y,.348,w+.17,d+.18,.71,coping)
         b.box(x,y,h-.218,w+.27,d+.27,.39,offwhite)
         b.flat(x,y,h+.012,w-.25,d-.25,roof)
@@ -106,7 +114,7 @@ def apply(root):
     block(12.2,27.7,14,19.2,4.41,[2])
     # Stairs and raised ventilation kiosks in the courtyards.
     for x,y in [(-11,68.6),(15.8,66.7),(69.9,86.2),(116.3,24.8)]:
-        b.box(x,y,10.84,6.2,9.94,21.68,coping)
+        b.box(x,y,10.84,6.2,9.94,21.68,brick)
         b.box(x,y,21.79,6.52,10.28,.26,offwhite)
         b.flat(x,y,21.95,6,9.6,roof)
         f=Side(b,x,y-4.971)
@@ -139,18 +147,18 @@ def apply(root):
         if x>0:
             run(f,12.36,4,levels=3,step=4.47)
         f.box(0,.075,17.52,14.6,.147,.15,offwhite)
-    b.box(26.61,2.605,7.13,4.78,5.21,14.24,granite)
-    b.box(-7.14,2.59,7.11,4.5,5.17,14.22,granite)
-    b.box(-25.67,1.4,7.14,6.66,2.8,14.28,granite)
-    b.box(-20.63,1.427,7.09,3.49,2.84,14.18,granite)
+    b.box(26.61,2.605,7.13,4.78,5.21,14.24,brick)
+    b.box(-7.14,2.59,7.11,4.5,5.17,14.22,brick)
+    b.box(-25.67,1.4,7.14,6.66,2.8,14.28,brick)
+    b.box(-20.63,1.427,7.09,3.49,2.84,14.18,brick)
     b.box(-26.85,4,1.21,4.01,2.37,2.39,ink)
     front = Side(b,0,0)
     for x in [-25.18,-7.14,26.61]:
         w = 6.88 if x<-10 else 4.5
         for j in range(1,19):
-            front.sheet(x,.019,1.011*j,w,.022,joint)
+            front.sheet(x,.019,1.011*j,w,.022,russet if j<14 else joint)
         for k in (-1,0,1):
-            front.sheet(x+k*1.32,.022,9.31,.022,18.57,joint)
+            front.sheet(x+k*1.32,.022,9.31,.022,18.57,russet)
     lettering(front,"李四光楼",-25.83,.136,11.15,1.62,2.64,brass,True)
     for x in (-22.22,-20.95,-19.68,-9.88):
         front.box(x,.058,9.65,.56,.19,16.43,glass[1])
@@ -179,10 +187,11 @@ def apply(root):
         x=-2.45+j*4.836
         front.curtain(x,3.78,.81,12.89,3,6,glass[j%4],.159,frame)
         for z in (4.63,9.06):
-            front.box(x,.222,z,3.84,.14,.49,frame)
+            front.box(x,.222,z,3.84,.14,.69,russet)
     for j in range(7):
         x=-4.87+j*4.836
-        front.box(x,.32,7.02,.978,1.01,14.04,granite)
+        front.box(x,.32,7.02,.978,1.01,14.04,brick)
+        for side in [-1,1]:front.box(x+side*.461,.841,7.02,.075,.112,14.06,russet)
         front.box(x,.36,.416,1.04,1.18,.822,coping)
         for z in (3.82,7.62,11.42):
             front.sheet(x,.834,z,.982,.036,joint)
@@ -207,6 +216,14 @@ def apply(root):
     for i in (-1,1):
         x=-14.14+i*4.89
         b.box(x,2.62,14,.25,4.6,.44,frame)
+    # Corner returns, parapet and a red ceramic spandrel under each attic window.
+    for s in (-1,1):
+        front.box(s*28.72,.313,9.47,.544,.71,18.97,granite)
+    front.box(0,.13,14.048,58.37,.485,.254,offwhite)
+    for j in range(6):
+        front.box(-2.45+4.836*j,.16,14.393,3.91,.314,.28,brick)
+    for j in range(13):
+        front.box(-27.42+j*4.56,.25,19.43,.096,.51,.49,coping)
     # Door-side paving and scoring. Keep the existing road and tree row.
     for x in range(-28,29,2):
         b.flat(x,-5.13,.07,.022,10.53,joint)

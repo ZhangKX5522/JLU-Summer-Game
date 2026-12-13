@@ -9,6 +9,7 @@ float hash(vec2 p) {
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.11369,.13787));
  a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);
 }
+#include "res://world/grade.gdshaderinc"
 void vertex(){
  vec2 base=MODEL_MATRIX[3].xz;
  vec2 cell=round(base/pitch);
@@ -45,6 +46,9 @@ void vertex(){
   mat2 rotation=mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
   a.xz=rotation*a.xz*sqrt(density);
   a.y*=density*(.81+t*.31+.136*meadow+.29*seed);
+  // Keep the two open lawns near the willows closely mown.
+  float mown=(1.-smoothstep(131.,139.,abs(root.x-4.)))*(1.-smoothstep(51.,55.,abs(root.y+380.)));
+  a.y*=1.-.58*mown;
   a.xz+=vec2(.056,-.032)*f*f*(wave+.27)*density;
   // Sample the foot of each blade on slopes rather than a single point
   // at the centre of a half-metre-wide tuft.
@@ -56,6 +60,7 @@ void vertex(){
        +(verge?-.053:(root.y< -110.?.262:.237));
    a.xz*=.87;
   }
+  a.y+=datum(foot);
   a.xz+=root-base;
   VERTEX=a;
   NORMAL=normalize(vec3((r-.5)*.84+.26*wave*f,1.,(t-.5)*.74+(COLOR.r-.5)*.48));

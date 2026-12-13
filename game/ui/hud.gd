@@ -13,9 +13,9 @@ const GLASS=Color(.024,.054,.074,.82)
 const SHADE=Color(0.,.024,.045,.8)
 const ZONES=[
 	[1,20,"西北门","Northwest Gate"],[0,117,"鼎新楼","Dingxin Hall"],
-	[0,290,"鼎新广场","Dingxin Square"],[8,440,"鼎新花园","South Gardens"],
+	[0,290,"鼎新广场","Dingxin Square"],[70,416,"鼎新南广场","South Lawn"],[-87,385,"鼎新南广场","South Lawn"],[8,440,"鼎新花园","South Gardens"],
 	[207,412,"李四光楼","Li Siguang Hall"],[-283,223,"北苑","North Village"],
-	[71,697,"清湖","Qing Lake"],[78,599,"清湖","Qing Lake"],
+	[71,710,"南清湖","South Qing Lake"],[78,599,"北清湖","North Qing Lake"],[61,643,"清湖桥","Qing Lake Bridge"],
 	[157,690,"宋治平体育馆","Sports Center"],[152,877,"敬信楼","Jingxin Hall"],
 	[-293,704,"中心体育场","Athletics Field"],[-103,655,"运动场","Playing Fields"],
 	[-325,908,"日新楼","Rixin Hall"],[-210,1086,"南苑","South Village"],
@@ -25,6 +25,11 @@ const ZONES=[
 	[-606,954,"法学楼","School of Law"],[-630,864,"吕振羽楼","Lü Zhenyu Hall"],
 	[-570,1151,"匡亚明楼","Kuang Yaming Hall"],[-703,1172,"王湘浩楼","Wang Xianghao Hall"],
 	[-940,1204,"第三教学楼","Lecture Hall III"],[-1056,1236,"东荣大厦","Dongrong Tower"],
+	[-341,263,"基础园餐厅","Jichuyuan"],[-461,710,"鸿鹄餐厅","Honghu"],
+	[-418,791,"翔远餐厅","Xiangyuan"],[-454,765,"鹏程餐厅","Pengcheng"],
+	[-89,900,"湖畔餐厅","Hupan"],[-445,932,"中心体育馆","Gymnasium"],
+	[-828,602,"北门","North Gate"],[-819,697,"外语楼","Foreign Languages"],
+	[-544,628,"晨园","Chen Garden"],[-769,761,"萃文教学楼","Cuiwen Hall"],
 	[203,993,"西南门","Southwest Gate"]]
 var game
 var chart:=TextureRect.new()
@@ -131,6 +136,8 @@ func _draw():
 	var h=size.y
 	var right=w-69.
 	var ride=game.mode=="ride"
+	box(Vector2(133,h-46),Vector2(103,33),GLASS,9)
+	txt(Vector2(184,h-22),"M  地图",CN,19,PAPER,1,false)
 	draw_circle(base,119.,Color(0,0,0,.21),true,-1,true)
 	draw_circle(base,113.,GLASS,true,-1,true)
 	# Dusk dial and weather. Decorative gauges have no gameplay state.

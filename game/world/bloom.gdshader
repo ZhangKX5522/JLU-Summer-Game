@@ -10,6 +10,7 @@ float seed_at(vec2 cell){
  p+=dot(p,p.zyx+17.31);
  return fract((p.x+p.z)*p.y);
 }
+#include "res://world/grade.gdshaderinc"
 void vertex(){
  vec2 base=MODEL_MATRIX[3].xz;
  vec2 cell=round(base/pitch);
@@ -20,6 +21,7 @@ void vertex(){
  float group=sin(root.x*1.28+cos(root.y*1.73))+cos(root.y*.89+.72*sin(root.x*.85));
  float mixin=smoothstep(.94,1.64,group+seed*.67);
  float visible=mixin*smoothstep(.84,.99,soil.b)*smoothstep(.018,.091,soil.r)*(1.-smoothstep(reach*.56,reach,distance(root,CAMERA_POSITION_WORLD.xz)));
+ if(abs(root.x-4.)<137. && abs(root.y+380.)<55.)visible*=.28;
  if(visible<.006){
   VERTEX=vec3(0.);
   NORMAL=vec3(0.,1.,0.);
@@ -33,7 +35,7 @@ void vertex(){
   VERTEX.xz+=vec2(.15,-.086)*(sway*.75+.27)*VERTEX.y;
   VERTEX*=visible*(.74+.41*r);
   VERTEX.xz+=root-base;
-  VERTEX.y+=soil.r*2.55+(soil.g*255.-23.)*.0025-.022;
+  VERTEX.y+=datum(root)+soil.r*2.55+(soil.g*255.-23.)*.0025-.022;
   dye=mix(vec3(.99,.871,.632),vec3(.934,.469,.068),step(.66,seed_at(floor(root*.63))));
  }
 }

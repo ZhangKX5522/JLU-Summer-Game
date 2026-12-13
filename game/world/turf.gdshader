@@ -16,6 +16,7 @@ float ground(vec2 p){
  vec4 a=textureLod(survey,campus(p),0.);
  return a.r*2.55+(a.g*255.-23.)*.0025-.006;
 }
+#include "res://world/grade.gdshaderinc"
 void vertex(){
   vec2 g=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
   float d=distance(g,CAMERA_POSITION_WORLD.xz);
@@ -24,6 +25,7 @@ void vertex(){
   VERTEX.y=mix(y,-.41,smoothstep(227.,298.,d));
   // The hidden part of each tile is below the flat terrain and roads.
   if(textureLod(survey,campus(g),0.).r<.001)VERTEX.y=-.115;
+  VERTEX.y+=datum(g);
   NORMAL=normalize(vec3(ground(g-dd)-ground(g+dd),2.,ground(g-dd.yx)-ground(g+dd.yx)));
   w=g;
 }

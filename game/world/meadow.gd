@@ -34,7 +34,7 @@ func build(ground:ShaderMaterial):
 	parcel.subdivide_depth=63
 	var surface=ShaderMaterial.new()
 	surface.shader=preload("res://world/turf.gdshader")
-	for key in ["t_grass","survey","crown"]:
+	for key in ["t_grass","survey","crown","grade"]:
 		surface.set_shader_parameter(key,ground.get_shader_parameter(key))
 	for x in range(-1536,384,64):
 		for z in range(-1408,64,64):
@@ -42,7 +42,7 @@ func build(ground:ShaderMaterial):
 			field.position=Vector3(x+32,0,z+32)
 			field.mesh=parcel
 			field.material_override=surface
-			field.extra_cull_margin=2.5
+			field.extra_cull_margin=6.8
 			field.visibility_range_end=355.
 			field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(field)
@@ -60,6 +60,7 @@ func build(ground:ShaderMaterial):
 			s.set_shader_parameter("flower",preload("res://nature/zinnia.png"))
 		else:s.shader=preload("res://world/blade.gdshader")
 		s.set_shader_parameter("survey",chart)
+		s.set_shader_parameter("grade",ground.get_shader_parameter("grade"))
 		s.set_shader_parameter("pitch",pitch)
 		s.set_shader_parameter("reach",pitch*float(count*GRID)*.477)
 		for x in count:
@@ -69,7 +70,7 @@ func build(ground:ShaderMaterial):
 		# One shared instance buffer, many small bounds. Tall grass behind
 		# the viewer should never pay a full grid of vertex shader work.
 		var span=pitch*float(count)
-		plants.custom_aabb=AABB(Vector3(-span*.5-.65,-.26,-span*.5-.65),Vector3(span+1.3,3.31,span+1.3))
+		plants.custom_aabb=AABB(Vector3(-span*.5-.65,-.26,-span*.5-.65),Vector3(span+1.3,7.61,span+1.3))
 		for x in GRID:
 			for z in GRID:
 				var patch=MultiMeshInstance3D.new()

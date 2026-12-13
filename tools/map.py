@@ -16,6 +16,24 @@ for poly,(_,_,_,_,_,_,s,h) in zip(pt,data):
    sl.polygon(xy,fill=int(s) if int(s) in [1,2,6] else 3)
    hl.polygon(xy,fill=min(254,round(400*float(h)+23)))
  elif h>3.4:sl.polygon(xy,fill=4)
+# Qing Lake channel. Retain two dry crossings and their colliders.
+for y0,y1 in [(626.,640.9),(645.25,653.65)]:
+ sl.rectangle((round(2*(1792+56.9)),round(2*(y0+256)),round(2*(1792+65.1)),round(2*(y1+256))),fill=6)
+# An arched deck is sampled along its full width including the two abutments.
+for i in range(-20,21):
+ x=2*(1792+61)+i
+ z=.176+.132*(1.-(i/20)**2)
+ hl.line((x,1794,x,1802),fill=round(400*z+23))
+ sl.line((x,1794,x,1802),fill=3)
+# Project the small triangles of both circular brick floors as one disc.
+for x,y in json.loads(Path('game/street/willows.txt').read_text()):
+ u=2*(x+1792)
+ v=2*(y+256)
+ for i in range(round(u)-7,round(u)+8):
+  for j in range(round(v)-7,round(v)+8):
+   if (i-u)**2+(j-v)**2<6.48**2:
+    sl.point((i,j),fill=3)
+    hl.point((i,j),fill=49)
 terrain=Image.merge('RGB',(height,surface,height))
 # 16 bit unfiltered data is read directly by the motion system.
 buf=np.stack([np.asarray(height),np.asarray(surface)],axis=-1).tobytes()

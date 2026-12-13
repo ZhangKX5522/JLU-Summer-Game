@@ -8,6 +8,12 @@ var sites:PackedFloat32Array
 var points=PackedVector2Array()
 var boardwalk=PackedVector2Array()
 var southpath=PackedVector2Array()
+var rings=PackedVector2Array()
+
+func tree_seats(p:Vector2)->bool:
+	for center in rings:
+		if p.distance_squared_to(center)<24.:return true
+	return false
 
 func surface(p:Vector2)->int:
 	return survey[2*(roundi((p.y+256)*2)*6144+roundi((p.x+1792)*2))+1]
@@ -32,6 +38,8 @@ func plaza(p:Vector2)->bool:
 	if near(sport,Vector2(0,-37),30,20) or near(sport,Vector2(0,9),61,16):return true
 	var cafe:=(p-Vector2(-99,862.2)).rotated(deg_to_rad(10.3))
 	if near(cafe,Vector2(0,32),13.5,14) or near(cafe,Vector2(62,0),11.3,26.8):return true
+	if near(p,Vector2(61,636),7.4,19.2):return true
+	if p.distance_to(Vector2(-1067.797,1023.844))<19.:return true
 	if near(p,Vector2(61,647.7),11.8,4.9) or p.distance_to(Vector2(95,649))<9.6:return true
 	if near(p,Vector2(-967.7,1159.3),3.,3.):return true
 	if near(p,Vector2(-835,608),18,12):return true
@@ -41,10 +49,16 @@ func in_area(p:Vector2)->bool:
 	return near(p,Vector2(-445,956),65,59) or near(p,Vector2(-99,862),77,44) \
 		or near(p,Vector2(85,599),60,62) or near(p,Vector2(-570,603),48,42) \
 		or near(p,Vector2(-813,658),50,85) or near(p,Vector2(-956,1175),33,29) \
-		or near(p,Vector2(222,418),53,88)
+		or near(p,Vector2(222,418),53,88) \
+		or near(p,Vector2(-250,682),290,143) or near(p,Vector2(-343,245),45,42) \
+		or near(p,Vector2(-1068,1024),62,62) or near(p,Vector2(-1376,1222),64,60)
+
+func south_lawn(p:Vector2)->bool:
+	return near(p,Vector2(0,317),50,11) or near(p,Vector2(4,330),131,5) or near(p,Vector2(5,432),130,5)
 
 func open_ground(p:Vector2)->bool:
-	if plaza(p) or surface(p)!=1:return false
+	if south_lawn(p) or near(p,Vector2(7,380),136,56):return false
+	if plaza(p) or tree_seats(p) or surface(p)!=1:return false
 	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		if surface(p+d*1.0)!=1:return false
 	if north_walk(p,2.4) or on_south_path(p,2.15):return false
@@ -69,7 +83,7 @@ func sedge_beds(bank:PackedVector2Array)->Array:
 		for j in range(2+roundi(fringe*4)):
 			var d=rng.randf_range(-.51,1.06)
 			var p=bank[i]+tangent*rng.randf_range(-.43,.43)+outward*d
-			if north_walk(p,1.68):continue
+			if north_walk(p,1.68) or near(p,Vector2(61,620),4.55,5.):continue
 			var anchor=Vector3(floorf(p.x/40.)*40.+20.,0.,floorf(-p.y/40.)*40.+20.)
 			if not cells.has(anchor):cells[anchor]=[]
 			var t=rng.randf_range(0,TAU)
@@ -100,9 +114,27 @@ func _initialize():
 	for i in range(0,sites.size(),8):
 		points.append(Vector2(sites[i],-sites[i+2]))
 	var changed=0
+	var willow_sites=JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt"))
+	for pair in willow_sites:rings.append(Vector2(pair[0],pair[1]))
+	# Preserve tree IDs so the same pass can be run on an updated grove.
+	var old=[Vector2(82,396),Vector2(-92,356),Vector2(-8,386)]
+	var beds_for_trees=[rings[0],rings[1],Vector2(-121.7,342.8)]
+	for j in old.size():
+		var i=points.find(old[j])
+		if i<0:continue
+		points[i]=beds_for_trees[j]
+		sites[i*8]=points[i].x
+		sites[i*8+2]=-points[i].y
+		if j<2:
+			sites[i*8+3]=1.72-.1*j
+			sites[i*8+4]=1.15+.13*j
+			sites[i*8+5]=1.67+.08*j
+			sites[i*8+7]=5.
+		changed+=1
 	for i in points.size():
 		var p=points[i]
-		if not (on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
+		if p in rings:continue
+		if not (south_lawn(p) or surface(p)==2 or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
 		var found=false
 		for dist in range(2,74):
 			for j in 34:
@@ -114,6 +146,18 @@ func _initialize():
 				found=true
 				break
 			if found:break
+		if not found:
+			# Large paved areas may only have an isolated planting bed.
+			for dist in range(40,89,2):
+				for j in 40:
+					var q=p+Vector2.from_angle(j*TAU/40.+i*2.399)*dist
+					if not open_ground(q) or not available(q,i):continue
+					points[i]=q
+					sites[i*8]=q.x
+					sites[i*8+2]=-q.y
+					found=true
+					break
+				if found:break
 		if not found:
 			push_error("No alternate tree bed at %s"%p)
 			quit(1)
@@ -132,7 +176,7 @@ func _initialize():
 		for j in range(0,buf.size(),16):
 			var p=Vector2(anchor.x+buf[j+3],-anchor.z-buf[j+11])
 			var r=1.19 if block[0]==0 else .37
-			if on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
+			if surface(p)==2 or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
 				removed+=1
 				continue
 			kept.append_array(buf.slice(j,j+16))

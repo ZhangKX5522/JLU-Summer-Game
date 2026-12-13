@@ -3,7 +3,9 @@ render_mode unshaded, depth_draw_never, fog_disabled;
 uniform sampler2D grain: filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 street;
 varying flat vec2 band;
+#include "res://world/grade.gdshaderinc"
 void vertex(){
+	VERTEX.y+=datum((MODEL_MATRIX*vec4(VERTEX,1.)).xz);
 	street=VERTEX.xz;
 	band=UV2;
 }

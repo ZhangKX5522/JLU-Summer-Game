@@ -30,6 +30,7 @@ void fragment(){
 	float cap=(1.-smoothstep(.004,.009,length(fastener)))*close;
 	float lip=(smoothstep(.012,.025,edge)-smoothstep(.025,.061,edge))*sign(.5-s);
 	vec3 base=mix(vec3(.242,.097,.035),vec3(.455,.226,.088),mix(.48,a,close));
+	if(UV.y < -50.)base*=vec3(.49,.49,.54);
 	float wear=.86+wood*1.73+close*(silk*.043-knot*.38);
 	ALBEDO=mix(base*wear,vec3(.068,.056,.046),cap)*mix(.961,.22+.78*gap,close);
 	AO=(1.-.57*texture(crown,campus).r)*(.78+.22*gap);

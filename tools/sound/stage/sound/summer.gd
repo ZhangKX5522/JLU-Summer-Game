@@ -76,8 +76,12 @@ func _ready() -> void:
 		add_child(sound)
 		_voices.append(sound)
 
+func pause_motion(paused: bool) -> void:
+	for source in [_tyre, _wind, _track, _hub]:
+		source.stream_paused = paused
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_B:
 		music_enabled = not music_enabled
 
 func _play(stream: AudioStream, db: float, pitch := 1.0) -> void:

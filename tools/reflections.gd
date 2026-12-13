@@ -22,7 +22,7 @@ func run():
 	var side=512
 	var page=Image.create(side*4,side*spots.size(),false,Image.FORMAT_RGB8)
 	for row in spots.size():
-		cam.position=spots[row]
+		cam.position=spots[row]+Vector3.UP*g.town.Grade.at(spots[row])
 		g.trees.update_view(cam.position)
 		g.town.meadow.follow(cam.position)
 		for col in 4:

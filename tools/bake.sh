@@ -13,3 +13,8 @@ python3 tools/landforms.py
 G="${G:-/Applications/Godot.app/Contents/MacOS/Godot}"
 "$G" --headless --path game --script "$PWD/tools/grounds.gd"
 python3 tools/treebase.py
+python3 tools/atlas.py
+mkdir -p tools/heritage/stage/heritage
+python3 tools/heritage/streets.py
+"$G" --headless --path tools/heritage/stage -s res://streets.gd
+cp tools/heritage/stage/heritage/streets.scn game/heritage/streets.scn

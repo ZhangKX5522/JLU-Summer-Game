@@ -4,7 +4,9 @@ uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D foundry : filter_linear_mipmap_anisotropic,repeat_disable;
 varying vec3 pos;
 varying flat vec2 kind;
+#include "res://world/grade.gdshaderinc"
 void vertex(){
+	VERTEX.y+=datum((MODEL_MATRIX*vec4(VERTEX,1.)).xz);
 	pos=VERTEX;
 	kind=UV2;
 }
