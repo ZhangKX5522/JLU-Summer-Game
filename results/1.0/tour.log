@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+Campus geometry ready: 406 batches in 327 ms
+Interactive parking and seating: 231
+Play ready 431ms
+hall fps 60.0 tris 2382157.0 calls 497.0
+gate fps 60.0 tris 2544176.0 calls 492.0
+stone fps 59.9 tris 2059365.0 calls 448.0
+pier fps 60.0 tris 1833376.0 calls 514.0
+water fps 60.0 tris 1714334.0 calls 501.0
+lake fps 59.9 tris 1364175.0 calls 436.0
+jx fps 60.0 tris 1353697.0 calls 329.0
+plaza fps 60.0 tris 2356324.0 calls 514.0
+fountain fps 60.0 tris 2015823.0 calls 419.0
+east fps 59.9 tris 1547690.0 calls 365.0
+road fps 60.0 tris 1243363.0 calls 284.0
+field fps 60.0 tris 1159416.0 calls 331.0
+lib fps 60.0 tris 1906386.0 calls 414.0

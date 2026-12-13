@@ -1,0 +1,38 @@
+00:00.196  blend            | Read blend: "../JLU-Campus-Blender/JLU.blend"
+MaShanZheng 敬信楼
+MaShanZheng 宋治平体育馆
+MaShanZheng 日新楼
+MaShanZheng 日新楼
+MaShanZheng 日新楼
+MaShanZheng 逸夫图书馆
+MaShanZheng 报告厅
+MaShanZheng 逸夫教学楼
+MaShanZheng 图书馆
+MaShanZheng 唐敖庆楼
+MaShanZheng 匡亚明楼
+MaShanZheng 王湘浩楼
+MaShanZheng 吉林大学法学院
+MaShanZheng 吕振羽楼
+MaShanZheng 第三教学楼
+MaShanZheng 吉林大学学术交流中心
+Updated 敬信楼 ｜ Jingxin Teaching Building 51636 -> 56334
+Updated 宋治平体育馆 · 双端入口阶梯与馆名石 14116 -> 25988
+Updated 日新楼 | 商业中心、立体折线格栅及屋面采光拱 26766 -> 41358
+Updated 逸夫图书馆 | 转角题字、报告厅及中庭 16448 -> 27180
+Updated 逸夫教学楼 | 北翼、庭院门厅及三段阶梯教室 30108 -> 37708
+Updated 中心图书馆 | 东立面桁架、玻璃门厅及西侧弧翼 19138 -> 23522
+Updated 唐敖庆楼 | 中央塔楼、弧形题字幕墙及双尖塔 34578 -> 41226
+Updated 匡亚明楼 29845 -> 35181
+Updated 王湘浩楼 34472 -> 40576
+Updated 法学楼 31472 -> 41280
+Updated 吕振羽楼 24916 -> 30932
+Updated 第三教学楼 24900 -> 32052
+Updated 东荣大厦 43394 -> 54538
+Jingxin bike replacement 4224
+Window returns 28410
+Chunks 704 Triangles 2522850 Collision faces 196575
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+qa/campus.raw        :  7.96%   (   358 MiB =>   28.5 MiB, qa/district.zst)
+Peak 1.1636307 m, grass 1561506 sqm, raised 1207219 sqm

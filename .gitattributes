@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.hdr binary
+*.jlu binary
+*.raw binary
+*.res binary
+*.scn binary
+*.ttf binary
+*.jpg binary
+*.png binary
+*.ogg binary

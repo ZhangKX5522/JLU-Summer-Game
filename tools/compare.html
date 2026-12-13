@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>向晚 · 吉林大学｜同机位画面对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcf90;--line:#ffffff2b;--rule:50%}
+body{margin:0;background:radial-gradient(ellipse at 65% -60%,#553a36,transparent 70%),#121319;color:#f7f2eb;font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(95vw,calc((100svh - 213px) * 16/9),1700px);min-width:min(95vw,680px);margin:20px auto}
+header,footer,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;gap:14px;margin:10px 0 15px}
+h1{font:normal 27px/1.4 "Songti SC","SimSun",serif;margin:0;letter-spacing:.12em}
+small{color:#c1b9b3;letter-spacing:.08em}
+b{font-size:14px;font-weight:500;color:var(--gold);letter-spacing:.08em}
+figure{margin:0;position:relative;aspect-ratio:16/9;width:100%;overflow:hidden;isolation:isolate;background:#201f26;border-radius:8px}
+figure img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;user-select:none}
+#old{clip-path:inset(0 calc(100% - var(--rule)) 0 0)}
+label{position:absolute;top:13px;left:15px;color:#fff;background:#101116af;padding:5px 11px;font-size:13px;letter-spacing:.1em;border-radius:5px}
+label.now{right:15px;left:auto;background:#ffe2b4e8;color:#26201a}
+#bar{position:absolute;top:0;bottom:0;left:var(--rule);width:2px;background:white;box-shadow:0 0 5px #0005;pointer-events:none}
+#bar:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);width:36px;line-height:36px;border-radius:50%;background:#fff;color:#422616;text-align:center;font-size:19px;box-shadow:0 2px 8px #2226}
+input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+nav{margin:15px 0;gap:6px}
+button,a{background:#ffffff05;border:1px solid var(--line);padding:5px 11px;font:inherit;font-size:13px;border-radius:5px;color:#dbd7d1;cursor:pointer;text-decoration:none}
+button:hover,a:hover{border-color:#ffcd9480}
+button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#291e15}
+footer{border-top:1px solid var(--line);padding-top:11px;justify-content:space-between}
+@media(max-width:680px){main{margin:10px auto}h1{font-size:21px}header{gap:5px}label{top:6px;left:6px;font-size:11px;padding:3px 6px}label.now{right:6px}nav{margin:12px 0}}
+</style>
+<main>
+<header><h1>向晚 · 吉林大学</h1><b id="scene"></b><small>GODOT　1920 × 1080</small></header>
+<figure>
+<img id="fresh" alt="1.2 版"><img id="old" alt="1.1 版">
+<label for="slider">1.1　原景</label><label for="slider" class="now">1.2　向晚</label>
+<div id="bar"></div><input id="slider" aria-label="左侧旧版画面占比" type="range" min="0" max="100" value="45" step=".1">
+</figure>
+<nav aria-label="场景"></nav>
+<footer><small>拖动分隔线对照同机位实机画面。树叶、飞鸟与行人随时间变化。</small><a id="full" target="_blank" rel="noopener">查看新版原图 ↗</a></footer>
+</main>
+<script>
+const scenes=[['cloud','清湖暮色'],['green','风吹草坡'],['lawn','林间步道'],['hill','落日草甸'],['north','西北门'],['steps','鼎新楼'],['jingxin','敬信楼'],['glazing','砖墙与窗'],['avenue','林荫路'],['east','东门'],['backlit','树下长椅'],['play','游戏开场']];
+const get=id=>document.getElementById(id);
+const buttons=scenes.map(([file,title],i)=>{
+ const node=document.createElement('button');
+ node.type='button';
+ node.textContent=title;
+ node.onclick=()=>{
+  get('old').src='previous/'+file+'.png';
+  get('fresh').src=get('full').href=file+'.png';
+  get('scene').textContent=String(i+1).padStart(2,'0')+' / 12　'+title;
+  buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===node)));
+ };
+ document.querySelector('nav').appendChild(node);
+ return node;
+});
+get('slider').oninput=()=>document.documentElement.style.setProperty('--rule',get('slider').value+'%');
+get('slider').oninput();
+buttons[0].click();
+</script>
+</html>

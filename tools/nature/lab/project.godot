@@ -1,0 +1,9 @@
+config_version=5
+[application]
+config/name="Jilu nature staging"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+[rendering]
+renderer/rendering_method="forward_plus"
+msaa_3d=0

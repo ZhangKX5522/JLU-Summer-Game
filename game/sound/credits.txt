@@ -1,0 +1,19 @@
+《夏日吉大》游戏音轨及采样署名
+
+钢琴与弦乐配乐源自独立的校园动画工程
+JLU-Campus-Blender/assets/score.wav
+原工程制作说明见 JLU-Campus-Blender/docs/Score.md 和 JLU-Campus-Blender/tools/score.py。
+保留原作 48 小节及混音中的合成环境声。游戏版对首尾 64 个采样点做淡变，转为 48 kHz 双声道 Ogg Vorbis 循环播放，默认降低音量。
+
+Piano samples by Alexander Holm, Salamander Grand Piano v3
+https://github.com/sfzinstruments/SalamanderGrandPiano
+Via the Tone.js sample library
+https://github.com/Tonejs/audio/tree/master/salamander
+Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+Samples were resampled, transposed, filtered, enveloped, reverberated, panned,
+mixed with synthesized ambience, faded and transcoded to Ogg Vorbis.
+
+游戏额外的交互与环境音由 tools/sound/design.py 程序合成。包括树冠风声、蝉鸣、鸟鸣、湖岸水声、三类路面的脚步、衣料窸窣、木椅受力、共享单车锁扣与提示音、脚架、踏板、滑行与刹车音效。这些声音没有使用校园实地录音。
+
+发布时请随作品保留上述钢琴采样署名、处理说明、来源与许可链接。

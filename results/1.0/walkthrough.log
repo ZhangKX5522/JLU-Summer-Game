@@ -1,0 +1,50 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+Requested V-Sync mode: Enabled - FPS will likely be capped to the monitor refresh rate.
+
+Campus geometry ready: 406 batches in 316 ms
+Interactive parking and seating: 240  bicycles 117  seats 123
+Play ready 392ms
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+riding ride 0.0 speed 0.0 heading -0.58700001239777 (17.14787, 0.047, -88.21566) t 405
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 0.0 heading -0.58700001239777 (17.14787, 0.047, -88.21566) t 421
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 3.20230151381852 heading -0.09214347805796 (17.59591, 0.047, -89.79299) t 481
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 6.03362290904741 heading -0.03866310453407 (17.84987, 0.047, -94.45623) t 541
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 8.53694147804808 heading -0.01604935626326 (18.02094, 0.051999, -101.7857) t 601
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 9.7 heading 0.04865874089445 (17.94573, 0.074463, -111.1984) t 661
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 9.7 heading 0.0504806721075 (17.45822, 0.0745, -120.8861) t 721
+Project FPS: 60 (16.66 mspf)
+cycling ride 0.0 speed 9.7 heading 0.05048108180016 (16.96876, 0.0745, -130.5737) t 781
+before stop ride 0.0 speed 9.7 heading 0.05048108186959 (16.88718, 0.075926, -132.1882) t 791
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+parked walk 0.0 speed 0.0 heading 0.05048108189013 (15.93192, 0.0745, -138.4118) t 959
+Project FPS: 60 (16.66 mspf)
+Project FPS: 59 (16.94 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+east walk 0.0 speed 1.78115598857403 heading -2.1150000104614 (-1096.963, 0.235965, -1044.708) t 1159
+Project FPS: 60 (16.66 mspf)
+beside pier walk 0.0 speed 0.0 heading 1.16 (55.63, 0.18, -785.74) t 1219
+selected (55.01281, 0.18, -788.0002)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+resting sit 1.0 speed 0.0 heading 2.73159265518188 (54.73777, 0.18, -787.3674) t 1381
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+Project FPS: 60 (16.66 mspf)
+stood walk 0.0 speed 0.0 heading 2.73159265518188 (54.73777, 0.18, -787.3674) t 1761
+Stats: 1761 frames  59.9 fps, median 16.6630001068115 ms, p95 17.6669998168945 ms

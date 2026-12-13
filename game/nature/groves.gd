@@ -1,0 +1,171 @@
+extends Node3D
+## Campus trees. Sector-level broadphase, then per-tree LOD selection.
+## Lightly animated close foliage, shared crowns, crossed proxies at distance.
+const TREE_BANK := preload("res://nature/grove.res")
+const LEAVES := preload("res://nature/spray.png")
+const WOOD := preload("res://nature/trunk.jpg")
+const CANOPY := preload("res://nature/canopy.gdshader")
+
+const EDGE := 80.0
+# Bands are shared with both the main and shadow shader passes.
+# Stream ahead by more than the maximum motion between CPU refreshes.
+const BANDS := Vector4(24.,38.,87.,117.)
+const VISIBILITY := 456.
+const UPDATE_STEP := 3.5
+const MARGIN := UPDATE_STEP + .75
+
+class Specimen:
+	var t: Transform3D
+	var hue: Color
+	var kind: int
+	var lod_mask: int = 0
+	var radius: float
+
+class Sector:
+	var origin: Vector3
+	var trees: Array[Specimen] = []
+	var batches := {}
+	var active := false
+
+var _library: Array
+var _sectors: Dictionary = {}
+var _material: ShaderMaterial
+var _last := Vector3.INF
+
+func _key(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x/EDGE), floori(p.z/EDGE))
+
+func _ready() -> void:
+	add_child(preload("res://nature/garden.gd").new())
+	_library = TREE_BANK.get_meta("templates")
+	_material = ShaderMaterial.new()
+	_material.shader = CANOPY
+	_material.set_shader_parameter("bands",BANDS)
+	_material.set_shader_parameter("leaf_atlas",LEAVES)
+	_material.set_shader_parameter("trunk_image",WOOD)
+	var host := get_parent()
+	var town = host.get("town") if "town" in host else null
+	if town != null and not town.has_method("rise"):town = null
+	var data: PackedFloat32Array = TREE_BANK.get_meta("sites")
+	for j in range(0,data.size(),8):
+		var p := Vector3(data[j],data[j+1],data[j+2])
+		if town != null:p.y += town.rise(p)
+		var key := _key(p)
+		if not _sectors.has(key):
+			var s := Sector.new()
+			s.origin = Vector3((key.x+.5)*EDGE,0,(key.y+.5)*EDGE)
+			_sectors[key] = s
+		var sector: Sector = _sectors[key]
+		var item := Specimen.new()
+		item.kind = int(data[j+7])
+		var axis := Basis(Vector3.UP,data[j+6]) * Basis.from_scale(Vector3(data[j+3],data[j+4],data[j+5]))
+		item.t = Transform3D(axis,p)
+		var bias := sin(data[j+6]*12.+p.z*.307)
+		item.hue = Color(.981+.192*bias, .96+.106*bias,.963-.134*bias,sin(p.x-p.z)*1.75)
+		item.radius = clampf(.184*maxf(data[j+3],data[j+5]),.115,.306)
+		sector.trees.append(item)
+	# A single static shape owner per sector avoids one physics node per tree.
+	# Keep tree colliders active when turning or crossing a sector boundary.
+	var trunks: Array[CylinderShape3D] = []
+	for j in 11:
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = .11 + j*.02
+		cylinder.height = 3.75
+		trunks.append(cylinder)
+	for sector: Sector in _sectors.values():
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		body.name = "SpecimenTrunks"
+		body.position = sector.origin
+		add_child(body)
+		for tree: Specimen in sector.trees:
+			var owner_id := body.create_shape_owner(body)
+			body.shape_owner_set_transform(owner_id,Transform3D(Basis.IDENTITY,tree.t.origin-sector.origin+Vector3.UP*1.77))
+			body.shape_owner_add_shape(owner_id,trunks[roundi((tree.radius-.11)*50.)])
+
+## Radius is clearance from the outside edge of the nearest trunk.
+func tree_clear(p: Vector3, radius: float) -> bool:
+	var a := _key(p-Vector3.ONE*(radius+.33))
+	var b := _key(p+Vector3.ONE*(radius+.33))
+	for x in range(a.x,b.x+1):
+		for z in range(a.y,b.y+1):
+			var sector := _sectors.get(Vector2i(x,z)) as Sector
+			if sector == null: continue
+			for tree: Specimen in sector.trees:
+				var d := tree.t.origin-p
+				if d.x*d.x + d.z*d.z < (tree.radius+radius+.011)**2:
+					return false
+	return true
+
+func _rebuild(s: Sector) -> void:
+	var sets := {}
+	for item in s.trees:
+		if not item.lod_mask:continue
+		for level in 3:
+			if (item.lod_mask & (1 << level)) == 0:continue
+			var ix := item.kind*3+level
+			if not sets.has(ix): sets[ix] = []
+			sets[ix].append(item)
+	for id: int in s.batches.keys():
+		if not sets.has(id):
+			var old := s.batches[id] as MultiMeshInstance3D
+			old.queue_free()
+			s.batches.erase(id)
+	for id: int in sets:
+		var batch := s.batches.get(id) as MultiMeshInstance3D
+		if not batch:
+			batch = MultiMeshInstance3D.new()
+			batch.position = s.origin
+			var mm := MultiMesh.new()
+			mm.mesh = _library[id]
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			batch.multimesh = mm
+			batch.material_override = _material
+			batch.extra_cull_margin = .86
+			if id%3 == 2:batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(batch)
+			s.batches[id] = batch
+		var model := batch.multimesh
+		var set_size: int = sets[id].size()
+		model.instance_count = set_size
+		for j in set_size:
+			var tree: Specimen = sets[id][j]
+			var transform_local := tree.t
+			transform_local.origin -= s.origin
+			model.set_instance_transform(j,transform_local)
+			# Preserve seed and level in the same float. A phase is shared
+			# by both levels to keep movement coherent during the crossfade.
+			var variation := tree.hue
+			variation.a += 2. + (id % 3) * 4.
+			model.set_instance_custom_data(j,variation)
+
+func update_view(eye: Vector3) -> void:
+	if not is_node_ready():return
+	# The shader follows every frame even while the streaming grid stays put.
+	_material.set_shader_parameter("lod_eye",eye)
+	if eye.distance_squared_to(_last) < UPDATE_STEP * UPDATE_STEP:return
+	_last = eye
+	for sector: Sector in _sectors.values():
+		var off := eye-sector.origin
+		if off.x*off.x+off.z*off.z > (VISIBILITY+64.)**2:
+			if sector.active:
+				for batch: MultiMeshInstance3D in sector.batches.values():batch.queue_free()
+				sector.batches.clear()
+				for tree: Specimen in sector.trees:tree.lod_mask=0
+				sector.active = false
+			continue
+		sector.active = true
+		var dirty := false
+		for tree: Specimen in sector.trees:
+			var delta := eye-tree.t.origin
+			var d2 := delta.x*delta.x+delta.z*delta.z
+			var next := 0
+			if d2 <= (BANDS.y+MARGIN)**2:next |= 1
+			if d2 >= (BANDS.x-MARGIN)**2 and d2 <= (BANDS.w+MARGIN)**2:next |= 2
+			if d2 >= (BANDS.z-MARGIN)**2 and d2 <= (VISIBILITY+MARGIN)**2:next |= 4
+			if next!=tree.lod_mask:
+				tree.lod_mask = next
+				dirty = true
+		if dirty:_rebuild(sector)

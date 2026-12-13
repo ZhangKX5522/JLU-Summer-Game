@@ -1,0 +1,166 @@
+extends Node3D
+# Offline conversion retains object-space precision, then groups static triangles
+# into 112 m cells. No Blender, scripts or plug-ins required by the player.
+const Pier=preload("res://world/pier.gd")
+const SUN_DIR = Vector3(.82,.179,.523)
+var env: Environment
+var survey: PackedByteArray
+var data: PackedByteArray
+var cursor := 0
+var meadow=preload("res://world/meadow.gd").new()
+var city := ShaderMaterial.new()
+var lake := ShaderMaterial.new()
+var sun := DirectionalLight3D.new()
+var shafts=preload("res://world/shafts.gd").new()
+
+func _ready():
+	var then := Time.get_ticks_msec()
+	setup_light()
+	shafts.toward_sun=SUN_DIR.normalized()
+	add_child(shafts)
+	add_child(Pier.new())
+	add_child(preload("res://world/leaf_fall.gd").new())
+	add_child(preload("res://heritage/gates.gd").new())
+	add_child(preload("res://facade/details.gd").new())
+	add_child(preload("res://heritage/streetworks.gd").new())
+	survey = FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2, FileAccess.COMPRESSION_ZSTD)
+	add_child(meadow)
+	meadow.prepare()
+	city.shader=preload("res://world/city.gdshader")
+	city.set_shader_parameter("t_road",preload("res://world/aerial_asphalt_01_Diffuse.jpg"))
+	city.set_shader_parameter("t_stone",preload("res://world/concrete_pavement_02_Diffuse.jpg"))
+	city.set_shader_parameter("t_grass",preload("res://world/leafy_grass_Diffuse.jpg"))
+	city.set_shader_parameter("t_brick",preload("res://world/brick_wall_001_Diffuse.jpg"))
+	city.set_shader_parameter("inscription",preload("res://world/insc.jpg"))
+	city.set_shader_parameter("shade",preload("res://world/shade.png"))
+	city.set_shader_parameter("asphalt_n",preload("res://world/road_normal.png"))
+	city.set_shader_parameter("brick_n",preload("res://world/masonry_normal.png"))
+	city.set_shader_parameter("slabs_n",preload("res://world/paving_normal.png"))
+	city.set_shader_parameter("leaf_n",preload("res://world/lawn_normal.png"))
+	city.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
+	city.set_shader_parameter("sunshine",SUN_DIR)
+	city.set_shader_parameter("reflected_campus",preload("res://world/local_sky.jpg"))
+	var shade=FileAccess.get_file_as_bytes("res://world/crown.jlu").decompress(3072*2048,FileAccess.COMPRESSION_ZSTD)
+	var canopy=Image.create_from_data(3072,2048,false,Image.FORMAT_R8,shade)
+	canopy.generate_mipmaps()
+	city.set_shader_parameter("crown",ImageTexture.create_from_image(canopy))
+	meadow.build(city)
+	lake.shader=preload("res://world/lake.gdshader")
+	lake.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
+	lake.set_shader_parameter("sunshine",SUN_DIR)
+	lake.set_shader_parameter("banks",preload("res://world/waterline.jpg"))
+	var file=FileAccess.open("res://world/district.jlu",FileAccess.READ)
+	var size=file.get_32()
+	data=file.get_buffer(file.get_length()-4).decompress(size,FileAccess.COMPRESSION_ZSTD)
+	file.close()
+	var count=number()
+	for c in count:
+		var kind=number()
+		var total=number()
+		var arr=[]
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX]=slice_data(total*12).to_vector3_array()
+		arr[Mesh.ARRAY_NORMAL]=slice_data(total*12).to_vector3_array()
+		arr[Mesh.ARRAY_COLOR]=slice_data(total*16).to_color_array()
+		arr[Mesh.ARRAY_TEX_UV]=slice_data(total*8).to_vector2_array()
+		if kind in [3,5]: arr[Mesh.ARRAY_TEX_UV2]=slice_data(total*8).to_vector2_array()
+		var am=ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+		var node=MeshInstance3D.new()
+		node.mesh=am
+		node.material_override=lake if kind==2 else city
+		node.visibility_range_end=[860.,165.,640.,395.,220.,685.,94.][kind]
+		# The shared terrain plane spans the entire campus including the east gate.
+		if am.get_aabb().size.x>1500.:node.visibility_range_end=0.
+		node.visibility_range_end_margin=9.
+		if kind in [2,4,6]: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.name="Tile_%03d"%c
+		add_child(node)
+	var body=StaticBody3D.new()
+	var cs=CollisionShape3D.new()
+	var shape=ConcavePolygonShape3D.new()
+	shape.backface_collision=true
+	shape.set_faces(slice_data(number()*12).to_vector3_array())
+	cs.shape=shape
+	body.add_child(cs)
+	add_child(body)
+	assert(cursor==data.size())
+	data=PackedByteArray()
+	print("Campus geometry ready: ",count," batches in ",Time.get_ticks_msec()-then," ms")
+func slice_data(n:int) -> PackedByteArray:
+	cursor+=n
+	return data.slice(cursor-n,cursor)
+func number() -> int:
+	cursor+=4
+	return data.decode_u32(cursor-4)
+func lookup(p:Vector3) -> int:
+	var x=clampi(roundi((p.x+1792.)*2.),0,6143)
+	var y=clampi(roundi((-p.z+256.)*2.),0,4095)
+	return 2*(y*6144+x)
+func rise(p:Vector3)->float:
+	return meadow.rise(p)
+func level(p:Vector3) -> float:
+	var b=Pier.AXIS.transposed()*(p-Pier.CENTER)
+	if absf(b.x)<9.07 and absf(b.z)<3.07:return .18
+	return (float(survey[lookup(p)])-23.)*.0025+.012+rise(p)
+func surface(p:Vector3) -> int:
+	return survey[lookup(p)+1]
+
+func setup_light():
+	var world=WorldEnvironment.new()
+	env=Environment.new()
+	env.background_mode=Environment.BG_SKY
+	var sky=Sky.new()
+	var pano=ShaderMaterial.new()
+	pano.shader=preload("res://world/evening.gdshader")
+	pano.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
+	pano.set_shader_parameter("sunshine",SUN_DIR)
+	sky.process_mode=Sky.PROCESS_MODE_QUALITY
+	sky.sky_material=pano
+	sky.radiance_size=Sky.RADIANCE_SIZE_256
+	env.sky=sky
+	env.background_energy_multiplier=.816
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("d6d9ff")
+	env.ambient_light_energy=.471
+	env.ambient_light_sky_contribution=.23
+	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode=Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=.895
+	env.tonemap_white=6.9
+	env.ssao_enabled=true
+	env.ssao_radius=1.45
+	env.ssao_intensity=3.14
+	env.ssao_power=1.62
+	env.ssao_detail=.62
+	env.ssr_enabled=true
+	env.ssr_max_steps=48
+	env.ssr_depth_tolerance=.51
+	env.fog_enabled=true
+	env.fog_density=.00109
+	env.fog_light_color=Color("ffd0bd")
+	env.fog_light_energy=.412
+	env.fog_sun_scatter=.086
+	env.fog_sky_affect=.012
+	env.glow_enabled=true
+	env.glow_intensity=.421
+	env.glow_hdr_threshold=1.21
+	env.glow_bloom=.039
+	env.adjustment_enabled=true
+	env.adjustment_saturation=1.047
+	env.adjustment_contrast=1.032
+	world.environment=env
+	add_child(world)
+	sun.light_color=Color("ffca80")
+	sun.light_energy=2.64
+	sun.shadow_enabled=true
+	sun.shadow_bias=.036
+	sun.shadow_normal_bias=.84
+	sun.directional_shadow_max_distance=158.
+	sun.directional_shadow_blend_splits=true
+	sun.directional_shadow_split_1=.057
+	sun.directional_shadow_split_2=.169
+	sun.directional_shadow_split_3=.462
+	sun.light_angular_distance=.88
+	add_child(sun)
+	sun.look_at(-SUN_DIR,Vector3.UP)

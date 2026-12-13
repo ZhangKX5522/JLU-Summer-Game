@@ -1,0 +1,83 @@
+extends Node3D
+const Contact=preload("res://world/contact.gd")
+const Pier=preload("res://world/pier.gd")
+const Cycle=preload("res://street/bike.gd")
+const Seat=preload("res://street/bench.gd")
+class Stop:
+	var is_bike := false
+	var visual:Node3D
+	var body:StaticBody3D
+	var wheel:=0.
+	var crank:=PI
+	func pos() -> Vector3: return visual.position
+	func heading() -> float: return visual.rotation.y
+	func onto() -> Vector3:
+		return visual.position+visual.basis*(Vector3(-.64,0,.1) if is_bike else Vector3(0,0,-.69))
+	func active(on:bool):
+		body.transform=visual.transform
+		body.collision_layer=2 if on else 0
+var all:Array[Stop]=[]
+var town
+var forest
+var intro_bike:Stop
+var intro_seat:Stop
+var spot_shape:=CylinderShape3D.new()
+var check:=PhysicsShapeQueryParameters3D.new()
+func fill(district,trees,home:Vector3,yaw:float):
+	town=district
+	forest=trees
+	spot_shape.radius=1.24
+	spot_shape.height=1.49
+	check.shape=spot_shape
+	check.collision_mask=3
+	var axis=Basis(Vector3.UP,yaw)
+	intro_bike=place(home+axis*Vector3(1.59,0,-1.72),yaw-.72,true,true)
+	intro_seat=place(home+axis*Vector3(-2.54,0,-1.9),yaw-1.84,false,true)
+	for side in [-1,1]:
+		for y in [37.,78.]:place(Vector3(side*27.53,0,-y),side*PI*.5,false)
+	# Replace the decorative parked cycles at Jingxin with rideable ones.
+	var jx=Basis(Vector3.UP,deg_to_rad(-35.3))
+	for u in [-13.5,-10.,-6.5,5.7,9.2]:
+		place(Vector3(157.8,0,-881.7)+jx*Vector3(.85*u,0,80.4*.917),-.71,true)
+	for u in [-5.7,0.,5.7]:place(Pier.CENTER+Pier.AXIS*Vector3(u,0,-2.29),PI+Pier.ANGLE,false,true)
+	place(Pier.CENTER+Pier.AXIS*Vector3(3.22,0,-1.97),-1.91,true,true)
+	for e in [[71,775,-2.7,0],[81,771,-2.88,0],[97,767,-2.9,0],[128,749,2.42,0],[132,677,1.94,0],[46,790,-1.47,1],[54,792,-2.07,1],[101,770,-1.87,1],[88,642,-2.82,0],[102,642,2.78,0],[73,637,0,1],[-8,29,-.1,1],[7,29,.1,0],[-17,83,-.23,1],[-16,87,-.8,0],[25,121,.6,0],[20,124,-.14,1],[-21,124,.18,1],[-22,130,-1.,0],[30,275,.96,0],[30,279,.02,1],[-30,275,-.96,0],[-30,279,-.12,1],[20,348,1.45,0],[-20,348,-1.45,0],[40,410,1.31,0],[-32,390,-1.38,1],[53,458,1.35,1],[-51,461,-1.35,0]]:
+		place(Vector3(e[0],0,-e[1]),e[2],bool(e[3]))
+	var sites=FileAccess.get_file_as_bytes("res://street/stops.jlu").to_float32_array()
+	for i in range(0,sites.size(),4):
+		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5)
+	var count=all.filter(func(item):return item.is_bike).size()
+	print("Interactive parking and seating: ",all.size(),"  bicycles ",count,"  seats ",all.size()-count)
+func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
+	p.y=town.level(p)
+	if not force:
+		if not forest.tree_clear(p,1.35) or town.surface(p)==6:return null
+		check.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*.85)
+		if not get_world_3d().direct_space_state.intersect_shape(check,1).is_empty():return null
+		for other in all:
+			if p.distance_squared_to(other.pos())<6.25:return null
+	var s=Stop.new()
+	s.is_bike=bike
+	s.visual=Cycle.new() if bike else Seat.new()
+	add_child(s.visual)
+	s.visual.position=p
+	s.visual.rotation.y=ang
+	if bike:
+		s.visual.roll(0.,PI,0.,true)
+		for z in [-.54,.54]:
+			var tyre=Contact.new(.42,.76,.65)
+			tyre.position.z=z
+			s.visual.add_child(tyre)
+	else:s.visual.add_child(Contact.new(3.38,1.64,.4))
+	s.body=StaticBody3D.new()
+	s.body.collision_mask=0
+	var col=CollisionShape3D.new()
+	var shape=BoxShape3D.new()
+	shape.size=Vector3(.48,1.08,1.71) if bike else Vector3(2.34,.86,.581)
+	col.shape=shape
+	col.position=Vector3(0,.54,0) if bike else Vector3(0,.43,.055)
+	s.body.add_child(col)
+	add_child(s.body)
+	s.active(true)
+	all.append(s)
+	return s

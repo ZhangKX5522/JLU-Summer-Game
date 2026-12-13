@@ -1,0 +1,47 @@
+extends Node3D
+## Low understory, beds and shoreline. MultiMesh buffers are built offline.
+## Small 40/56 m blocks are culled independently in Godot's visibility pass.
+const SITE_BANK := preload("res://nature/garden.res")
+const CANOPY := preload("res://nature/groundcover.gdshader")
+const FLOWER := preload("res://nature/zinnia.png")
+const LEAVES := preload("res://nature/spray.png")
+
+func _ready() -> void:
+	var shapes: Array = SITE_BANK.get_meta("templates")
+	var blocks: Array = SITE_BANK.get_meta("sectors")
+	var host := get_parent().get_parent()
+	var town = host.get("town") if host and "town" in host else null
+	if town != null and not town.has_method("rise"):town = null
+	var foliage := ShaderMaterial.new()
+	foliage.shader = CANOPY
+	foliage.set_shader_parameter("sprays",LEAVES)
+	foliage.set_shader_parameter("blossom",FLOWER)
+	var reeds := ShaderMaterial.new()
+	reeds.shader = preload("res://nature/reeds.gdshader")
+	reeds.set_shader_parameter("spires",preload("res://nature/sedge.png"))
+	for row: Array in blocks:
+		var kind: int = row[0]
+		var data: PackedFloat32Array = row[2]
+		if town != null:
+			# Shared packed resources must remain immutable across scene reloads.
+			data = data.duplicate()
+			var anchor: Vector3 = row[1]
+			for j in range(0,data.size(),16):
+				var p := anchor+Vector3(data[j+3],data[j+7],data[j+11])
+				data[j+7] += town.rise(p)
+		var plants := MultiMesh.new()
+		plants.transform_format = MultiMesh.TRANSFORM_3D
+		plants.use_custom_data = true
+		plants.mesh = shapes[kind]
+		plants.instance_count = data.size() >> 4
+		plants.buffer = data
+		var bed := MultiMeshInstance3D.new()
+		bed.position = row[1]
+		bed.multimesh = plants
+		bed.material_override = reeds if kind == 4 else foliage
+		bed.extra_cull_margin = .25
+		bed.visibility_range_end = 153. if kind == 0 else (113. if kind == 3 else 86.)
+		bed.visibility_range_end_margin = 2.
+		if kind == 4:bed.visibility_range_end = 136.
+		if kind != 0:bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bed)

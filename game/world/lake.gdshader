@@ -1,0 +1,74 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
+#include "res://world/horizon.gdshaderinc"
+varying vec3 loc;
+uniform float bounce=1.;
+uniform sampler2D banks:source_color,filter_linear_mipmap,repeat_disable;
+// Reproject each reflected ray to a horizontal shoreline ellipse. The
+// captured tree line stays attached to the bank even at grazing angles.
+vec3 bank(vec3 ray,vec3 fallback){
+ float row=step(-648.,loc.z);
+ vec2 origin=mix(vec2(69.,-715.),vec2(84.,-599.),row);
+ vec2 radii=mix(vec2(65.,69.),vec2(53.,29.),row);
+ vec2 dp=(loc.xz-origin)/radii;
+ vec2 dr=ray.xz/radii;
+ float a=max(dot(dr,dr),.000001);
+ float b=dot(dr,dp);
+ float t=(sqrt(max(.00001,b*b-a*(dot(dp,dp)-1.)))-b)/a;
+ vec3 v=normalize(loc+max(3.,t)*ray-vec3(origin.x,.65,origin.y));
+ float side=0.;
+ vec2 uv;
+ if(abs(v.z)>abs(v.x)){
+  side=v.z>0.?0.:2.;
+  uv=vec2(-v.x/v.z,-v.y/abs(v.z));
+ }else{
+  side=v.x>0.?1.:3.;
+  uv=vec2(v.z/v.x,-v.y/abs(v.x));
+ }
+ vec2 coord=(vec2(side,row)+clamp(uv*.5+.5,vec2(.012),vec2(.988)))/vec2(4.,2.);
+ vec3 tree=textureLod(banks,coord,1.4).rgb;
+ float fade=(1.-smoothstep(.165,.46,abs(v.y)))*(1.-smoothstep(1.12,1.34,length(dp)));
+ return mix(fallback,tree*vec3(.82,.87,.94),fade*bounce);
+}
+void vertex(){
+ vec2 w=VERTEX.xz;
+ VERTEX.y+=.012*sin(dot(w,vec2(2.17,3.58))+TIME*2.2)+.009*sin(dot(w,vec2(1.18,-2.49))+TIME*1.93);
+ loc=VERTEX;
+}
+float rip(vec2 p,float t){
+ return sin(dot(p,vec2(.43,1.42))+t*1.27+.63*sin(p.x*.89+t))*.31+
+ sin(dot(p,vec2(.82,2.21))-t*1.93+.91*sin(p.x+p.y+t))*.28+
+ sin(dot(p,vec2(2.44,-3.01))+t*1.37+sin(p.y*2.+t))*.21+
+ sin(dot(p,vec2(4.21,5.49))+t*1.83+sin(p.x*2.43+t*2.))*.12;
+}
+void fragment(){
+ vec3 v=loc-CAMERA_POSITION_WORLD;
+ float dist=length(v);
+ vec3 wo=v/dist;
+ vec2 w=loc.xz;
+ vec3 s=normalize(sunshine);
+ vec2 drift=vec2(.23,.166)*TIME;
+ float current=.79+.21*cos(w.x*.29+sin(w.y*.34)+TIME*.4);
+ vec2 swell=vec2(rip(w.yx*1.13,TIME*.74),rip(w*1.61,TIME*.71));
+ vec2 rough=vec2(rip(w*6.13+drift,TIME*.89),rip(w.yx*5.37-drift,TIME*1.19));
+ vec2 slant=(swell*.064+rough*mix(.085,.023,smoothstep(10.,59.,dist)))*current;
+ vec3 n=normalize(vec3(slant.x,1.,slant.y));
+ vec3 r=reflect(wo,n);
+ float fres=pow(clamp(1.-dot(-wo,n),0.,1.),4.);
+ // A slightly directional lobe elongates glints along the setting sun.
+ vec3 halfway=normalize(s-wo);
+ vec2 tangent=vec2(-s.z,s.x);
+ vec2 delta=halfway.xz-n.xz;
+ float width=dot(delta,tangent);
+ float along=dot(delta,s.xz);
+ float spark=exp(-2860.*width*width-886.*along*along);
+ float broad=exp(-95.*width*width-31.*along*along);
+ vec3 sky=evening(r,mix(1.4,3.6,smoothstep(6.,75.,dist)));
+ if(r.y<.55)sky=bank(r,sky);
+ float scatter=.5+.5*sin(w.y*.106+sin(w.x*.14));
+ ALBEDO=mix(vec3(.017,.066,.086),vec3(.019,.116,.093),scatter);
+ METALLIC=.015;ROUGHNESS=.241+.088*scatter;
+ SPECULAR=.073;
+ NORMAL=normalize((VIEW_MATRIX*vec4(n,0.)).xyz);
+ EMISSION=sky*vec3(.76,.92,1.)*(.10+.34*fres)+vec3(1.,.62,.258)*(spark*3.6+broad*.32);
+}
