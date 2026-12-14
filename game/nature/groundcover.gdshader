@@ -1,9 +1,12 @@
 shader_type spatial;
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 uniform sampler2D sprays : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D blossom : source_color, filter_linear_mipmap, repeat_disable;
 varying flat float fade;
 varying float foot;
+varying float tip_snow;
 
 void vertex(){
 	vec3 p = MODEL_MATRIX[3].xyz;
@@ -15,9 +18,15 @@ void vertex(){
 	foot = 1.-smoothstep(.0,.34,VERTEX.y);
 	float tip = smoothstep(.12,1., VERTEX.y);
 	wind += .21*sin(TIME*4.6+dot(VERTEX,vec3(.64,2.2,1.93))+INSTANCE_CUSTOM.w);
+	wind*=.72+1.27*campus_air.w;
+	tip_snow=smoothstep(.38,.91,VERTEX.y+.29*NORMAL.y);
 	float s = tuft ? .32*VERTEX.y : .048*tip;
 	VERTEX += (vec3(-.87,0,.36)*mat3(MODEL_MATRIX)) * (tip*s*wind);
 	VERTEX.y *= 1.-.81*fade;
+	if(tuft || COLOR.a>.78){
+		float retreat=smoothstep(.14,.9,campus_season.w);
+		VERTEX*=1.-retreat;
+	}
 	if (COLOR.a < .78 || COLOR.a > .93) COLOR.rgb *= INSTANCE_CUSTOM.rgb;
 }
 
@@ -26,6 +35,8 @@ void fragment(){
 	if (COLOR.a > .93) {
 		vec4 m = texture(blossom,UV,-.46);
 		vec3 col = mix(vec3(1.),COLOR.rgb,smoothstep(.099,.142,length(UV-.5)));
+		vec3 spring=mix(vec3(.996,.46,.597),vec3(.972,.827,.778),COLOR.g);
+		col=mix(col,spring,campus_season.x*smoothstep(.09,.16,length(UV-.5)));
 		ALBEDO = m.rgb * col;
 		ALPHA = m.a+.13-.81*fade;
 		BACKLIGHT = ALBEDO * vec3(.54,.29,.19);
@@ -46,6 +57,11 @@ void fragment(){
 		BACKLIGHT = c * vec3(1.01,.84,.42)*(.67+.61*rib);
 		SPECULAR = .12+rib*.14;
 	}
-	ROUGHNESS = .82;
+	float coat=campus_season.w*tip_snow;
+	ALBEDO*=1.+campus_season.z*vec3(.68,-.16,-.32);
+	ALBEDO=mix(ALBEDO*(1.-.2*campus_air.x),vec3(.69,.748,.81),coat);
+	BACKLIGHT*=1.-coat;
+	SPECULAR+=.12*campus_air.x;
+	ROUGHNESS=.82-.28*campus_air.x;
 	ALPHA_SCISSOR_THRESHOLD = .5;
 }

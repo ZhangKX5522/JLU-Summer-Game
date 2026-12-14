@@ -21,11 +21,8 @@ func _ready():
 			mid=center
 	m.generate_normals()
 	m.commit(mesh)
-	var mat=StandardMaterial3D.new()
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo=true
-	mat.vertex_color_is_srgb=true
-	mat.roughness=.93
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://nature/windrows.gdshader")
 	mesh.surface_set_material(0,mat)
 	var stream=FileAccess.open("res://world/litter.jlu",FileAccess.READ)
 	for i in stream.get_32():

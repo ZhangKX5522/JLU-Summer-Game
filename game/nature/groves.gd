@@ -6,6 +6,10 @@ const LEAVES := preload("res://nature/spray.png")
 const WOOD := preload("res://nature/trunk.jpg")
 const CANOPY := preload("res://nature/canopy.gdshader")
 
+# Geometry kind and botanical behaviour are independent. New saplings share
+# two existing crowns, while both gate pines and flowering trees have their
+# own needles, shoots, autumn timing and scattering profiles.
+enum Form { ASH, ELM, POPLAR, MAPLE, PLUM, WILLOW, FRUIT, PINE }
 const EDGE := 80.0
 # Bands are shared with both the main and shadow shader passes.
 # Stream ahead by more than the maximum motion between CPU refreshes.
@@ -18,6 +22,7 @@ class Specimen:
 	var t: Transform3D
 	var hue: Color
 	var kind: int
+	var form: int
 	var lod_mask: int = 0
 	var radius: float
 
@@ -31,6 +36,29 @@ var _library: Array
 var _sectors: Dictionary = {}
 var _material: ShaderMaterial
 var _last := Vector3.INF
+var _sculptures := preload("res://nature/snowmen.gd").new()
+var _fall := preload("res://nature/leaves.gd").new()
+
+func set_climate(season:Vector4,_air:Vector4) -> void:
+	if _sculptures:_sculptures.set_winter(season.w)
+	_fall.visible=season.x+season.z>.002
+
+func _plant(p:Vector3,size:Vector3,angle:float,kind:int,form:int):
+	var key:=_key(p)
+	if not _sectors.has(key):
+		var s:=Sector.new()
+		s.origin=Vector3((key.x+.5)*EDGE,0,(key.y+.5)*EDGE)
+		_sectors[key]=s
+	var sector:Sector=_sectors[key]
+	var item:=Specimen.new()
+	item.kind=kind
+	item.form=form
+	item.t=Transform3D(Basis(Vector3.UP,angle)*Basis.from_scale(size),p)
+	var bias:=sin(angle*12.+p.z*.307)
+	# Store the form ID in the upper bits of the per-instance red gain.
+	item.hue=Color(2.*form+.981+.192*bias,.96+.106*bias,.963-.134*bias,sin(p.x-p.z)*1.75)
+	item.radius=clampf(.184*maxf(size.x,size.z),.115,.306)
+	sector.trees.append(item)
 
 func _key(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x/EDGE), floori(p.z/EDGE))
@@ -42,6 +70,7 @@ func _ready() -> void:
 	_material.shader = CANOPY
 	_material.set_shader_parameter("bands",BANDS)
 	_material.set_shader_parameter("leaf_atlas",LEAVES)
+	_material.set_shader_parameter("branches",preload("res://nature/branches.res"))
 	_material.set_shader_parameter("trunk_image",WOOD)
 	var host := get_parent()
 	var town = host.get("town") if "town" in host else null
@@ -50,20 +79,26 @@ func _ready() -> void:
 	for j in range(0,data.size(),8):
 		var p := Vector3(data[j],data[j+1],data[j+2])
 		if town != null:p.y += town.rise(p)
-		var key := _key(p)
-		if not _sectors.has(key):
-			var s := Sector.new()
-			s.origin = Vector3((key.x+.5)*EDGE,0,(key.y+.5)*EDGE)
-			_sectors[key] = s
-		var sector: Sector = _sectors[key]
-		var item := Specimen.new()
-		item.kind = int(data[j+7])
-		var axis := Basis(Vector3.UP,data[j+6]) * Basis.from_scale(Vector3(data[j+3],data[j+4],data[j+5]))
-		item.t = Transform3D(axis,p)
-		var bias := sin(data[j+6]*12.+p.z*.307)
-		item.hue = Color(.981+.192*bias, .96+.106*bias,.963-.134*bias,sin(p.x-p.z)*1.75)
-		item.radius = clampf(.184*maxf(data[j+3],data[j+5]),.115,.306)
-		sector.trees.append(item)
+		var kind:=int(data[j+7])
+		var form:=kind
+		if kind in [Form.ASH,Form.ELM,Form.MAPLE]:
+			if p.x>-851. and p.x< -799. and p.z< -580. and p.z> -621.:
+				form=Form.PINE
+			elif p.x> -264. and p.x< -239. and p.z< -958. and p.z> -990. and data[j+4]<1.:
+				form=Form.FRUIT
+		_plant(p,Vector3(data[j+3],data[j+4],data[j+5]),data[j+6],kind,form)
+	add_child(_fall)
+	if town and town.has_method("level"):
+		for site in preload("res://nature/orchard.gd").sites():
+			var p:=Vector3(site.x,0.,-site.y)
+			p.y=town.level(p)-.014
+			var size:=Vector3(.404+.047*cos(p.x),.411+.043*sin(p.z),.412+.02*sin(p.x))
+			_plant(p,size,p.x*2.39,int(absf(p.z))%2,Form.FRUIT)
+		_sculptures.town=town
+		add_child(_sculptures)
+	else:
+		_sculptures.free()
+		_sculptures=null
 	# A single static shape owner per sector avoids one physics node per tree.
 	# Keep tree colliders active when turning or crossing a sector boundary.
 	var trunks: Array[CylinderShape3D] = []
@@ -100,13 +135,17 @@ func tree_clear(p: Vector3, radius: float) -> bool:
 
 func _rebuild(s: Sector) -> void:
 	var sets := {}
+	var nearby := []
 	for item in s.trees:
 		if not item.lod_mask:continue
+		if item.lod_mask&1 and item.form!=Form.PINE:
+			nearby.append(item)
 		for level in 3:
 			if (item.lod_mask & (1 << level)) == 0:continue
 			var ix := item.kind*3+level
 			if not sets.has(ix): sets[ix] = []
 			sets[ix].append(item)
+	_fall.update_sector(s.origin,nearby)
 	for id: int in s.batches.keys():
 		if not sets.has(id):
 			var old := s.batches[id] as MultiMeshInstance3D
@@ -153,6 +192,7 @@ func update_view(eye: Vector3) -> void:
 			if sector.active:
 				for batch: MultiMeshInstance3D in sector.batches.values():batch.queue_free()
 				sector.batches.clear()
+				_fall.update_sector(sector.origin,[])
 				for tree: Specimen in sector.trees:tree.lod_mask=0
 				sector.active = false
 			continue

@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 godot="${G:-/Applications/Godot.app/Contents/MacOS/Godot}"
 mkdir -p lab/nature
-cp ../../game/nature/*.{gd,gdshader,uid,import} lab/nature/
+cp ../../game/nature/*.{gd,gdshader,uid,import} ../../game/nature/branches.res lab/nature/
 python3 grow.py
 cd lab
 "$godot" --headless --path . --script res://bake.gd --quit-after 1

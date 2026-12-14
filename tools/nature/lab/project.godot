@@ -7,3 +7,18 @@ window/size/viewport_height=720
 [rendering]
 renderer/rendering_method="forward_plus"
 msaa_3d=0
+
+[shader_globals]
+
+campus_season={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+campus_air={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.25)
+}
+campus_sun={
+"type": "vec4",
+"value": Vector4(0.82, 0.179, 0.523, 1)
+}

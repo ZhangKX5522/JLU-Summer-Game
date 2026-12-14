@@ -43,3 +43,19 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 ```
 
 若只需重新生成网格并保留独立工程的现有摆位，可在 `grow.py` 后使用 `"$G" --headless --path lab -s res://bake.gd -- --keep-sites`。
+
+## 2.0 四季植被与回归检查
+
+主游戏继续读取原有 6,590 个树位和 18 个树木模板。新增的 23 个小乔木树位由 `game/nature/orchard.gd` 依据 [植树记录](../../references/botany20.md)摆放，依赖完整游戏的地形与道路采样。独立的 lab 工程仍只检查原有树库。运行 `preview.sh` 时会先将当前脚本、着色器和枝条图集同步到 lab。若只需要运行现成游戏的植被检查，可直接在游戏仓库根目录运行以下命令。
+
+```sh
+G=/Applications/Godot.app/Contents/MacOS/Godot
+"$G" --headless --path game -s ../tools/nature/check20.gd -- --check
+"$G" --headless --path game -s ../tools/check_willows.gd -- --check
+```
+
+需要重绘枝条、五瓣花和针簇图集时，在仓库根目录执行下列命令。生成器读取当前 `grove.res` 内中景树干与侧枝的结构，将冬季投影与近景细梢写入 `game/nature/branches.res`。正常运行游戏无需重绘。
+
+```sh
+"$G" --headless --path game -s ../tools/nature/phenology.gd
+```

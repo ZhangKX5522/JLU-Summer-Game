@@ -1,4 +1,6 @@
 shader_type spatial;
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 render_mode cull_disabled,diffuse_lambert_wrap,specular_disabled;
 uniform sampler2D t_grass:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D survey:filter_linear,repeat_disable;
@@ -17,6 +19,7 @@ float ground(vec2 p){
  return a.r*2.55+(a.g*255.-23.)*.0025-.006;
 }
 #include "res://world/grade.gdshaderinc"
+#include "res://world/weathering.gdshaderinc"
 void vertex(){
   vec2 g=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
   float d=distance(g,CAMERA_POSITION_WORLD.xz);
@@ -39,5 +42,13 @@ void fragment(){
  float occlusion=texture(crown,campus(w)).r;
  float stubble=smoothstep(.22,.67,leaf.g*.93+herbs*.26);
  ALBEDO=field*(.644+.262*stubble+.22*herbs)*(1.-.72*occlusion);
- ROUGHNESS=1.;
+ ALBEDO*=1.+campus_season.z*vec3(.71,-.17,-.36)+campus_season.x*vec3(.07,.07,-.12);
+ ALBEDO*=1.-campus_air.x*.27;
+ if(campus_season.w>.001){
+  float shallow=clamp(occlusion*.46+.34*herbs+.2*patchy,0.,1.);
+  vec3 snow=powder20(w,herbs)*(1.-.29*occlusion);
+  float cover=smoothstep(.04+.18*shallow,.87+.12*shallow,campus_season.w);
+  ALBEDO=mix(ALBEDO,snow,cover);
+ }
+ ROUGHNESS=.924-.22*campus_air.x;
 }

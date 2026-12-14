@@ -1,4 +1,6 @@
 shader_type spatial;
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 render_mode cull_disabled,diffuse_lambert_wrap,specular_disabled;
 uniform sampler2D survey:filter_linear,repeat_disable;
 uniform sampler2D flower:source_color,filter_linear_mipmap,repeat_disable;
@@ -22,6 +24,7 @@ void vertex(){
  float mixin=smoothstep(.94,1.64,group+seed*.67);
  float visible=mixin*smoothstep(.84,.99,soil.b)*smoothstep(.018,.091,soil.r)*(1.-smoothstep(reach*.56,reach,distance(root,CAMERA_POSITION_WORLD.xz)));
  if(abs(root.x-4.)<137. && abs(root.y+380.)<55.)visible*=.28;
+ visible*=1.-campus_season.w-.61*campus_season.z;
  if(visible<.006){
   VERTEX=vec3(0.);
   NORMAL=vec3(0.,1.,0.);
@@ -32,11 +35,12 @@ void vertex(){
   VERTEX.xz=rotation*VERTEX.xz;
   NORMAL.xz=rotation*NORMAL.xz;
   float sway=sin(dot(root,vec2(.74,.31))+TIME*1.14+sin(root.y*.717-TIME*.61));
-  VERTEX.xz+=vec2(.15,-.086)*(sway*.75+.27)*VERTEX.y;
+  VERTEX.xz+=vec2(.15,-.086)*(sway*(.58+.88*campus_air.w)+.27)*VERTEX.y;
   VERTEX*=visible*(.74+.41*r);
   VERTEX.xz+=root-base;
   VERTEX.y+=datum(root)+soil.r*2.55+(soil.g*255.-23.)*.0025-.022;
   dye=mix(vec3(.99,.871,.632),vec3(.934,.469,.068),step(.66,seed_at(floor(root*.63))));
+  dye=mix(dye,vec3(.98,.57,.72),campus_season.x*.82);
  }
 }
 void fragment(){
@@ -50,5 +54,5 @@ void fragment(){
   BACKLIGHT=ALBEDO*vec3(.62,.49,.23);
  }
  ALPHA_SCISSOR_THRESHOLD=.45;
- ROUGHNESS=.915;
+ ROUGHNESS=.915-.22*campus_air.x;
 }
