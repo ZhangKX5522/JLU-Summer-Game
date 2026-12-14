@@ -488,6 +488,7 @@ void fragment(){
   float cover=smoothstep(.31,.76,n.y+.29*(dust-.5));
   if(kind==30. || kind==7.)cover=max(cover*.55,smoothstep(.38,.72,dust+.2*n.y));
   if(kind==3.)cover*=.74+.26*smoothstep(.22,.64,dust);
+  if(relative_y<.6 && col.g>1.13*col.r && col.b<col.g*.84)cover=max(cover,.58+.2*dust);
   cover*=campus_season.w;
   col=mix(col,powder20(w,dust),cover);
   dn*=1.-.82*cover;

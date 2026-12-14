@@ -14,6 +14,7 @@ var cam := Camera3D.new()
 var hud
 var atlas=preload("res://ui/atlas.gd").new()
 var audio
+var tracks=preload("res://world/tracks.gd").new()
 var climate=preload("res://world/climate.gd").new()
 var photo=preload("res://ui/photo.gd").new()
 var swifts=preload("res://world/swifts.gd").new()
@@ -133,6 +134,7 @@ func _ready():
 		add_child(audio)
 	photo.game=self
 	layer.add_child(photo)
+	add_child(tracks)
 	add_child(climate)
 	build_progress=1.
 	ready_to_play=true
@@ -221,6 +223,7 @@ func _physics_process(dt):
 				avatar.position=selected.onto()
 				resume_walk()
 	update_pose(dt)
+	tracks.record(town,avatar.position,heading,gait,mode)
 	follow(dt)
 	trees.update_view(cam.position)
 	town.meadow.follow(cam.position)

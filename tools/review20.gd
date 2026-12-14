@@ -2,6 +2,8 @@ extends SceneTree
 ## Render a reproducible selection of views through the game's live camera.
 ## Pose list uses Blender XYZ and degrees, matching tools/landmarks.gd.
 const VIEWS={
+	"trail":[3,10.4,0,[0.,297.,1.54,0.,291.,.08,34.]],
+	"pine":[3,15.,0,[16.5,277.,3.74,25.,248.,3.41,31.]],
 	"downpour":[1,17.,1,[15.,85.,.58,0.,172.,9.,43.]],
 	"sleet":[3,16.,2,[15.,85.,.58,0.,172.,9.,43.]],
 	"road":[3,10.,0,[120.,796.,2.,66.,800.,1.55,51.]],
@@ -75,6 +77,9 @@ func run():
 		game.climate.hour=take[1]
 		game.climate.weather=take[2]
 		game.climate.apply(0.,true)
+		if label=="trail":
+			for i in 16:
+				game.tracks.record(game.town,Vector3(.26,8.,-296.+i*.664),PI,(i%2)*PI,"walk")
 		for i in 13:await process_frame
 		var start:=Time.get_ticks_usec()
 		var n:=75 if args.has("--measure") else 8

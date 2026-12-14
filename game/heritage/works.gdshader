@@ -69,6 +69,8 @@ void fragment(){
 	}
 
  float coat=campus_season.w*smoothstep(.29,.82,(mat3(INV_VIEW_MATRIX)*NORMAL).y)*(.86+.13*(stone.r));
+ // Keep covers and drainage slots legible in the cleared carriageway.
+ if(kind.x>.5 && kind.x<2.5)coat*=.086;
  float wetness=campus_air.x*(1.-coat);
  ALBEDO=mix(ALBEDO*(1.-.28*wetness),vec3(.68,.758,.842),coat);
  ROUGHNESS=mix(ROUGHNESS*(1.-.47*wetness),.82,coat);

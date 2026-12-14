@@ -135,6 +135,7 @@ func apply(dt:float, snap:=false):
 	var eye:Vector3=_game.cam.global_position
 	_update_lights(eye,night)
 	town.doors.after_dark(night)
+	_game.tracks.thaw(weights.w,dt,snow)
 	_rain.visible=cloud>.002
 	_rain.position=eye
 	_game.swifts.visible=weights.w<.25 and night<.45 and cloud<.35
