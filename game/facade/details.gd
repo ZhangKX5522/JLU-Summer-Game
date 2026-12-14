@@ -45,9 +45,17 @@ func _ready() -> void:
 		halo.omni_attenuation=1.72
 		halo.light_specular=.14
 		halo.distance_fade_enabled=true
-		halo.distance_fade_begin=29.
+		halo.distance_fade_begin=46.
 		halo.distance_fade_length=21.
 		add_child(halo)
+		lanterns.append(halo)
+
+var lanterns:Array[OmniLight3D]=[]
+
+func after_dark(darkness:float):
+	for halo in lanterns:
+		halo.light_energy=.38+3.2*darkness
+		halo.omni_range=2.28+4.8*darkness
 
 func build_banners() -> void:
 	var fabric:=QuadMesh.new()

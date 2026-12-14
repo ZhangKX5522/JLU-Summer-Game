@@ -290,8 +290,8 @@ void fragment(){
   float plaster=step(3.44,depth)*.64+ceiling*.73+step(stop_at.x,stop_at.y)*.23;
   float pendant=ceiling*(1.-smoothstep(.11,.165,abs(rear.x-.51)))*(1.-smoothstep(.09,.28,abs(depth-1.65)));
   float occupied=campus_air.z+.24*campus_air.x;
-  float light_on=smoothstep(.866,.907,seed+.366*occupied)*smoothstep(.51,2.65,relative_y);
-  light_on*=.36+1.94*occupied;
+  float light_on=smoothstep(.846,.907,seed+.32*occupied)*smoothstep(.51,2.65,relative_y);
+  light_on*=.36+1.64*occupied;
   vec3 lamp_ink=mix(vec3(1.,.499,.183),vec3(1.,.799,.509),fract(seed*11.173));
   float ceiling_radiance=.047+.259*plaster+.11*rear.y+pendant*1.84;
   vec3 interior=lamp_ink*(ceiling_radiance*light_on*(1.-blinds*.739));
@@ -442,7 +442,7 @@ void fragment(){
   EMISSION=surroundings*(.059+.287*glass+.29*rim);
  }else if(kind==14.){
   // Pearl diffusers are warmest in the shaded base of each luminaire.
-  EMISSION=col*vec3(1.,.623,.28)*(.18+campus_air.z*5.76)*(.87+.46*(1.-n.y));
+  EMISSION=col*vec3(1.,.623,.28)*(.18+campus_air.z*3.91)*(.87+.46*(1.-n.y));
  }
  if(kind==11. && campus_season.w>.2) discard;
  if(bed>1.5 && campus_season.w>.63)discard;

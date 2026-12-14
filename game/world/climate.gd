@@ -40,9 +40,9 @@ func _ready():
 	for i in 36:
 		var lamp:=OmniLight3D.new()
 		lamp.visible=false
-		lamp.light_color=Color("ffcc8b")
-		lamp.light_specular=.49
-		lamp.omni_attenuation=1.48
+		lamp.light_color=Color("ffbf7f")
+		lamp.light_specular=.26
+		lamp.omni_attenuation=1.31
 		lamp.distance_fade_enabled=true
 		lamp.distance_fade_begin=62.
 		lamp.distance_fade_length=28.
@@ -116,9 +116,9 @@ func apply(dt:float, snap:=false):
 	town.shafts.toward_sun=sun_dir
 	town.shafts.enabled=direct>.12
 	town.shafts.strength=direct
-	var blue:=Color("a4bdf9").lerp(Color("d9e4ff"),day)
+	var blue:=Color("b0c5f3").lerp(Color("d9e4ff"),day)
 	env.ambient_light_color=blue.lerp(Color("cedff2"),cloud*.8)
-	env.ambient_light_energy=lerpf(.135,.494,day)+cloud*(.17*day+.041)
+	env.ambient_light_energy=lerpf(.191,.494,day)+cloud*(.17*day+.041)
 	env.background_energy_multiplier=lerpf(.92,.81,day)
 	env.tonemap_exposure=(.903-.061*high+.186*night-.105*weights.w*day)*pow(2.,ev)
 	var mist:=Color("95bce0").lerp(Color("ffd4bc"),warm)
@@ -128,11 +128,13 @@ func apply(dt:float, snap:=false):
 	env.fog_sun_scatter=.085*direct
 	var dawn:=(1.-smoothstep(.03,.33,absf(y)))*float(hour<12.)
 	env.fog_density=.00086+.00037*warm+.0013*dawn+.0039*rain+.0055*snow+.00053*night
-	env.glow_intensity=.395+.21*night
+	env.glow_intensity=.395+.155*night
+	env.adjustment_contrast=1.032-.049*night
 	env.glow_hdr_threshold=1.18-.48*night
 	env.adjustment_saturation=1.035-.086*cloud-.046*weights.w
 	var eye:Vector3=_game.cam.global_position
 	_update_lights(eye,night)
+	town.doors.after_dark(night)
 	_rain.visible=cloud>.002
 	_rain.position=eye
 	_game.swifts.visible=weights.w<.25 and night<.45 and cloud<.35
@@ -162,4 +164,4 @@ func _update_lights(eye:Vector3,night:float):
 			lamp.position=p-Vector3.UP*minf(.42,height*.23)
 			lamp.omni_range=2.1+height*1.84
 	for lamp in _pool:
-		if lamp.visible:lamp.light_energy=night*(.36+.128*lamp.omni_range)
+		if lamp.visible:lamp.light_energy=night*(.64+.44*lamp.omni_range)

@@ -5,6 +5,7 @@ const LibrarySteps=preload("res://world/library_steps.gd")
 const Grade=preload("res://world/grade.gd")
 const SUN_DIR = Vector3(.82,.179,.523)
 var gates=preload("res://heritage/gates.gd").new()
+var doors=preload("res://facade/details.gd").new()
 var lotus=preload("res://world/lotus.gd").new()
 var architecture=preload("res://facade/architect20.gd").new()
 var env: Environment
@@ -51,7 +52,7 @@ func _ready():
 		if gate is Node3D:gate.position.y+=Grade.at(gate.position)
 	add_child(gates)
 	add_child(architecture)
-	add_child(preload("res://facade/details.gd").new())
+	add_child(doors)
 	if staged:
 		build_progress=.06
 		await get_tree().process_frame
