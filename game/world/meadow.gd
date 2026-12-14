@@ -42,7 +42,7 @@ func build(ground:ShaderMaterial):
 			field.position=Vector3(x+32,0,z+32)
 			field.mesh=parcel
 			field.material_override=surface
-			field.extra_cull_margin=6.8
+			field.extra_cull_margin=10.5
 			field.visibility_range_end=355.
 			field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(field)
@@ -70,7 +70,7 @@ func build(ground:ShaderMaterial):
 		# One shared instance buffer, many small bounds. Tall grass behind
 		# the viewer should never pay a full grid of vertex shader work.
 		var span=pitch*float(count)
-		plants.custom_aabb=AABB(Vector3(-span*.5-.65,-.26,-span*.5-.65),Vector3(span+1.3,7.61,span+1.3))
+		plants.custom_aabb=AABB(Vector3(-span*.5-.65,-.26,-span*.5-.65),Vector3(span+1.3,11.5,span+1.3))
 		for x in GRID:
 			for z in GRID:
 				var patch=MultiMeshInstance3D.new()

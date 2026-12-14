@@ -16,9 +16,9 @@ func _init() -> void:
 	var grade=preload("res://world/grade.gd")
 	grade.prepare()
 	for mat in [surface,aging]:mat.set_shader_parameter("grade",grade.chart)
-	extra_cull_margin=4.5
+	extra_cull_margin=8.5
 	var streets:=preload("res://heritage/streets.scn").instantiate()
 	for patch in streets.get_children():
-		patch.extra_cull_margin=4.5
+		patch.extra_cull_margin=8.5
 		patch.material_override=aging if String(patch.name).begins_with("Seal_") else surface
 	add_child(streets)

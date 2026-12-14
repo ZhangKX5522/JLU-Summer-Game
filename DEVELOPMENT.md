@@ -26,7 +26,7 @@
 
 ## 从航拍模型到地面漫游
 
-世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 714 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,233,378 个外观三角形，242,411 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
+世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 719 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,656,290 个外观三角形，254,905 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
 
 校园内 6,590 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、暖色方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
@@ -34,13 +34,30 @@
 
 ## 地图、地形与地标
 
-[场景依据与检查方法](references/atlas.md)记录地图操作、北苑高程、树下环凳与各地块的实景资料。游戏仓库中的离线脚本在内存里调整 Blender 模型，独立的航拍工程不受影响。地形、树位或建筑改动后，重新烘焙并以 768 × 768 的方形窗口运行 tools/reflections.gd，再重新导入资源。
+[场景依据与检查方法](references/atlas.md)记录地图操作、北苑高程、树下环凳与各地块的实景资料。离线脚本在内存里调整原始 Blender 模型，游戏和航拍工程分别导出。地形、树位或建筑改动后，重新烘焙并以 768 × 768 的方形窗口运行 tools/reflections.gd，再重新导入资源。
 
-## 1.6 启动、场景与发布
+## 1.7 路面与楼梯
+
+游戏与[航拍工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/master/docs/Revision17.md)共用 `tools/scene17.py` 的场景生成步骤。车道和人行道使用同一组弯道采样点。人行面在平面上扣除车道、出入口与栈道后再生成路缘。四米见方的稀疏索引 `world/footways.jlu` 保存 93,194 个实际可走三角面，补充半米地表。角色按脚下三角面和地势求高，踏步的竖直封边退出横向阻挡，门框、围栏和扶手仍参与碰撞。
+
+[分区实拍、误差和本版测试](references/review17.md)记录 64 条道路、两侧人行道及 83 段矩形楼梯的通行情况。完成文末的离线重建并导入 Godot 资源后，在仓库根目录执行以下命令。根据安装位置设置 `C`，并将 `blender` 和 `godot` 换成对应可执行文件。
+
+```sh
+blender --factory-startup -b "$C/JLU.blend" --disable-autoexec --python-exit-code 1 -P "$PWD/tools/check_roads.py"
+python3 tools/check_flights.py
+for test in network sidewalks flights entrances grade fields lakes library jingxin willows map; do
+  godot --headless --path game -s "$PWD/tools/check_$test.gd" -- --check || exit 1
+done
+godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
+```
+
+公开仓库的 `tools/publish_17.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_17.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.7.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_17.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.7.md](references/release-1.7.md)。
+
+## 1.6 启动与设置
 
 启动图与首屏使用同一张鼎新南广场游戏截图，标题和印章由 `tools/title_font.py` 从仓库内的马善政字体生成。启动场景不预加载校园。选择开始后，工作线程读取资源，主线程实例化场景。地形数据由独立线程解压，主线程分帧创建网格，首帧绘制完成后淡出封面。暂停菜单复用主菜单的设置与键位逻辑，配置分别存在 `user://presentation.cfg` 和 `user://bindings.cfg`。
 
-按[本轮场景核对记录](references/review16.md)检查模型、通行与脚下高度。地图落点和人物共用地表高度查询，中心馆、敬信楼入口按踏步补充半米网格无法表达的高差。普通运行走启动页，检查脚本加 `-- --check` 可直达校园。下列命令从仓库根目录执行，交互界面检查需要图形窗口，场景脚本中使用的离线坐标应先按文末步骤生成。
+按[1.6 场景核对记录](references/review16.md)检查模型、通行与脚下高度。地图落点和人物共用地表高度查询，中心馆、敬信楼入口按踏步补充半米网格无法表达的高差。普通运行走启动页，检查脚本加 `-- --check` 可直达校园。下列命令从仓库根目录执行，交互界面检查需要图形窗口，场景脚本中使用的离线坐标应先按文末步骤生成。
 
 ```sh
 godot --path game --windowed --resolution 1920x1080 --script "$PWD/tools/check_arrival.gd" -- --check --menu-test
@@ -48,8 +65,6 @@ for test in check_bindings check_map check_fields check_library check_lakes chec
   godot --headless --path game --script "$PWD/tools/$test.gd" -- --check || exit 1
 done
 ```
-
-公开仓库的 `tools/publish_16.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_16.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.6.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_16.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.6.md](references/release-1.6.md)。
 
 ## 1.5 鼎新楼与旗台
 
@@ -128,6 +143,16 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-原始 Blender 工程独立存放在同级目录 `../JLU-Campus-Blender/`，其根目录应包含 `JLU.blend`、`assets/` 和 `source/`。仅变更原始建筑或路网时才需要重新处理。安装 Blender 5.3、Python、NumPy、Pillow 和 zstd 后，准备 qa 目录，执行 bash tools/bake.sh。tools/furniture.py 仅用于重新生成停车与长椅候选点，会覆盖经过人工避障调整的 stops.jlu。可以通过 B 和 C 环境变量指定 Blender 和原工程根目录。主角、植被、单车、长椅和声音分别见 tools 下的说明。添加新中文文案时要重新生成 ui/han.ttf 字形子集，tools/subset.py 使用 fontTools 和 qa/noto.ttf 中的完整 Noto Sans SC。游戏运行和日常代码调试无需这些构建步骤。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.7 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
-如果替换贴图或重建反射，设置 C 为Blender 仓库根目录的绝对路径后，用 Godot 从 game 运行 tools/normals.gd 生成法线，再以方形窗口运行 tools/reflections.gd 捕捉反射。tools/nature/trees.raw 保存树木初始位置供 tools/treebase.py 离线计算树下明暗和地面散落物。校名石与排水设施见 tools/heritage/README.md 。
+```sh
+export C="$(mktemp -d)"
+git -C ../JLU-Campus-Blender archive 3dbeddd928273eebe1508e1c208535146ab0057a JLU.blend assets source | tar -xf - -C "$C"
+godot --headless --path game --import
+B="$(command -v blender)" G="$(command -v godot)" bash tools/bake.sh
+godot --headless --path game --import
+```
+
+脚本会更新本仓库中的场景、植被、地图和街道资源。停车候选点由 `tools/relocate17.py` 避开车行道和两湖环路。tools/furniture.py 仅用于重新生成停车与长椅候选点，会覆盖经过人工避障调整的 stops.jlu。可以通过 B 和 C 环境变量指定 Blender 和原工程根目录。主角、植被、单车、长椅和声音分别见 tools 下的说明。添加新中文文案时要重新生成 ui/han.ttf 字形子集，tools/subset.py 使用 fontTools 和 qa/noto.ttf 中的完整 Noto Sans SC。游戏运行和日常代码调试无需这些构建步骤。
+
+如果替换贴图或重建反射，设置 C 为上文解压的基底目录后，用 Godot 从 game 运行 tools/normals.gd 生成法线，再以方形窗口运行 tools/reflections.gd 捕捉反射。tools/nature/trees.raw 保存树木初始位置供 tools/treebase.py 离线计算树下明暗和地面散落物。校名石与排水设施见 tools/heritage/README.md 。

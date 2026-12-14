@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '1.6.0'
+VERSION = '1.7.0'
 TAG = 'v' + VERSION
-TITLE = f'向晚 · 吉林大学 {TAG} ｜ 夏日入校'
-NOTES = Path('references/release-1.6.md')
+TITLE = f'向晚 · 吉林大学 {TAG} ｜ 拾级而上'
+NOTES = Path('references/release-1.7.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)

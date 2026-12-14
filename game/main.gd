@@ -345,8 +345,16 @@ func advance(dt:float)->float:
 	if town.surface(avatar.position)==6 and town.surface(old)!=6:
 		avatar.position=old
 		avatar.velocity=Vector3.ZERO
+	# Feet follow the top of a riser quickly. Keep the camera damped
+	# independently, and never snap from the ground onto a balcony edge.
+	var floor_y:float=town.level(avatar.position)
+	if absf(floor_y-old.y)>.36 and absf(floor_y-town.level(old))>.32:
+		avatar.position=old
+		avatar.velocity=Vector3.ZERO
+		return 0.
 	var d=avatar.position-old
-	avatar.position.y=lerpf(old.y,town.level(avatar.position),1.-exp(-24.*dt))
+	var rate:=69. if absf(floor_y-old.y)>.045 else 36.
+	avatar.position.y=lerpf(old.y,floor_y,1.-exp(-rate*dt))
 	return Vector2(d.x,d.z).length()
 
 func ride(input:Vector2,dt:float):

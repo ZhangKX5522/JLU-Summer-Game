@@ -8,6 +8,7 @@ var env: Environment
 var survey: PackedByteArray
 var data: PackedByteArray
 var cursor := 0
+var paths=preload("res://world/footways.gd").new()
 var meadow=preload("res://world/meadow.gd").new()
 var city := ShaderMaterial.new()
 var lake := ShaderMaterial.new()
@@ -38,6 +39,7 @@ func _ready():
 	var then := Time.get_ticks_msec()
 	if staged:reader.start(unpack_geometry)
 	Grade.prepare()
+	paths.prepare()
 	setup_light()
 	shafts.toward_sun=SUN_DIR.normalized()
 	add_child(shafts)
@@ -169,11 +171,15 @@ func step_level(p:Vector3) -> float:
 func level(p:Vector3) -> float:
 	var step_height:=step_level(p)
 	if step_height>0.:return step_height
+	var path:Vector2=paths.sample(p)
+	if path.y>0.:return path.x
 	return (float(survey[lookup(p)])-23.)*.0025+.012+rise(p)
 func surface(p:Vector3) -> int:
 	var h:=step_level(p)
 	if h>0.:return 3
 	if h<0.:return 4
+	var path:Vector2=paths.sample(p)
+	if path.y>0.:return int(path.y)
 	return survey[lookup(p)+1]
 
 func setup_light():

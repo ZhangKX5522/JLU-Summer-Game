@@ -1,0 +1,93 @@
+"""Offline planar overlay. Run using system Python with Shapely >= 2.1.
+Every kerb, including the return at a T junction, is outside the union of
+carriageways. Crossings lower the whole sidewalk section, including its lip.
+"""
+from pathlib import Path
+import json, sys
+import numpy as np
+import shapely as sh
+from shapely.geometry import Polygon, LineString, box
+from shapely.ops import unary_union
+
+def polygons(g):
+    if g.geom_type=='Polygon':
+        if g.area>1e-5:yield g
+    elif hasattr(g,'geoms'):
+        for child in g.geoms:yield from polygons(child)
+
+def triangles(surface):
+    for p in polygons(surface):
+        for t in sh.constrained_delaunay_triangles(p).geoms:
+            if t.area>1e-6:
+                a=list(t.exterior.coords)[:3]
+                yield a if t.exterior.is_ccw else a[::-1]
+
+def run(q):
+    layers,walks=json.loads((q/'ribbons17.json').read_text())
+    attached,extras=json.loads((q/'aprons17.json').read_text())
+    # Coordinates of the actual meshed quad corners, including mitres.
+    def clean(p):return sh.set_precision(Polygon(p).buffer(0),.001)
+    road=unary_union([clean(l[2]) for l in layers])
+    # The existing gate drive, courts with parked cars, stadium service
+    # roads and the two off-campus boulevards cut openings in these walks.
+    apron=unary_union([clean(p) for p in attached]+[box(-27,-30,27,99),box(-30,98,30,111)])
+    gap=road.union(apron).buffer(.003,quad_segs=1,join_style='mitre')
+    pavement=unary_union([clean(l[3]) for l in layers]).difference(gap)
+    # Pole openings at driveways stay level. Bevel/edging follows the bend.
+    lip=road.buffer(.167,quad_segs=3).intersection(pavement)
+    red=unary_union([clean(l[3]) for l in layers if l[4]])
+    walk=pavement.difference(lip)
+    crossing=sh.STRtree([LineString(w) for w in walks])
+    stations=[]
+    outputs=[]
+    def emit(poly,kind):
+        # The maximum edge length here bounds the crossfall error near zebra
+        # crossings. The later terrain pass handles longitudinal changes.
+        for tri in triangles(sh.segmentize(poly,2.2)):
+            outputs.append((len(stations),kind))
+            stations.extend(tri)
+    emit(walk.intersection(red),0)
+    emit(walk.difference(red),1)
+    emit(lip,2)
+    caps=[]
+    for poly in polygons(pavement):
+        for ring in [poly.exterior,*poly.interiors]:
+            line=list(sh.segmentize(ring,2.2).coords)
+            for a,b in zip(line,line[1:]):
+                if (a[0]-b[0])**2+(a[1]-b[1])**2<.000001:continue
+                caps.append(len(stations))
+                stations.extend((a,b))
+    p=np.array(stations)
+    nodes=sh.points(p)
+    k,d=crossing.query_nearest(nodes,return_distance=True,all_matches=False)
+    blend=np.clip((d-1.57)/1.52,0,1)
+    h=np.empty(len(p))
+    h[k]=.062+.12*blend**2*(3.-2.*blend)
+    v=np.column_stack((p,h))
+    faces=[]
+    for i,kind in outputs:
+        t=v[i:i+3].copy()
+        if kind==2:t[:,2]+=.0035
+        faces.append([kind,t.round(5).tolist()])
+    for i in caps:
+        a,b=v[i:i+2].tolist()
+        faces.append([3,[a,b,[*b[:2],-.075],[*a[:2],-.075]]])
+    # Clip old decorative paths, flat grassy aprons and field connections
+    # against the very same road polygon, preserving the original material.
+    records=[]
+    zone=road.buffer(.004,quad_segs=1,join_style='mitre')
+    sh.prepare(zone)
+    for oid,idx,points in extras:
+        poly=clean(points)
+        if poly.is_empty or not zone.intersects(poly):continue
+        cut=poly.difference(zone)
+        if poly.area-cut.area<.0001:continue
+        records.append((oid,idx,list(triangles(cut))))
+    (q/'cut17.json').write_text(json.dumps(records))
+    (q/'walk17.json').write_text(json.dumps(faces))
+    (q/'roads17.wkb').write_bytes(sh.to_wkb(road))
+    print('Footways:',round(pavement.area,1),'m2, stone edge',round(lip.area/.164,1),
+          'm, ramps',len(walks),'clipped faces',len(records),'road overlap',pavement.intersection(road).area)
+    assert pavement.intersection(road).area<.002
+
+if __name__=='__main__':run(Path(sys.argv[1]))

@@ -118,7 +118,10 @@ func check_mingzhi()->int:
 				var expected=3 if sidewalk and not crossing else 2
 				var height=b.y-game.town.rise(b)
 				var paved=kind==expected or (sidewalk and crossing and kind==3)
-				if not paved or absf(height-(.057 if kind==2 else .022))>.008:
+				# The granite lip and the dropped kerb at a crossing have
+				# different profiles. On ordinary spans test the full rise.
+				var correct:bool=absf(height-.057)<.01 if kind==2 else height>=.073 and height<=.202
+				if not paved or not correct:
 					bad+=1
 					if bad==1:print("Mingzhi surface ",pt," kind ",kind," height ",height)
 				if not game.clear_segment(a,b):

@@ -20,36 +20,115 @@ def ramp(y,a,b):
     w=.14
     return np.where(t<w,t*t/(2*w),np.where(t>1-w,1-w-(1-t)**2/(2*w),t-w/2))/(1-w)
 
+# Site levels estimated from the sequence of banks, stair flights and courts
+# visible in the campus plan.  All dimensions use local metres, not GPS height.
+CREST=7.8
+COURT=.8
+WING=1.68
+DECK=COURT+.074
+COUNT=5
+
+
+def flights():
+    """Origin at fence gate, outward axis, first riser, tread, toe, outer edge."""
+    from court_layout import position, SMALL, BASKETBALL
+    from math import sin, cos
+    # The west entrance runs across the slope from Tuqiang Road. A separate
+    # path curves around the stair on the southern side for two-wheel traffic.
+    x,y=position(SMALL,SMALL[2],0)
+    yield (x,y),(1.,0.),-265.-x,.56,.127,-254.8-x
+    for court,u,toe,end in [(SMALL,0.,5.55,6.56),
+                            (BASKETBALL,-20.,2.54,3.00),
+                            (BASKETBALL,20.,2.81,3.34)]:
+        g=position(court,u,court[3])
+        n=(-sin(court[-1]),cos(court[-1]))
+        yield g,n,toe,.315 if u<0 else .338,.182,end
+
+
+def shape_bank(south,x,y):
+    # Recess the soil below each flight. The fixed starts and ends on the
+    # verge stay level. Keep a shallow sub-base under the stone toe lands.
+    for g,n,d,tread,h,end in flights():
+        if n[1]==0:continue
+        a=(x-g[0])*n[0]+(y-g[1])*n[1]
+        u=(x-g[0])*n[1]-(y-g[1])*n[0]
+        inner=d-4*tread
+        rise=(DECK-h)/COUNT
+        base=np.clip(h+.50*rise+(d-a)*rise/tread-.175,0.,COURT)
+        base=np.where(a<inner-.30,COURT,base)
+        base*=smooth((end-.57-a)/.51)
+        mask=smooth((3.6-abs(u))/1.3)*smooth((a+1.5))
+        mask*=smooth((end+.34-a)/.65)
+        south+=mask*(base-south)
+    return south
+
+
+def court_shelf(x,y):
+    """Upper court apron bounded on the south by the Mingzhi road verge.
+
+    Keep road formation independent of the fence angle: the separation
+    between the two varies from 2 to 10 m along this frontage.
+    """
+    road=np.interp(-x,[265.4,427.3,483.,534.],[594.3,623.5,632.,642.])
+    setback=(road-y)*.985
+    south=np.clip((setback-7.88)/1.26,0.,1.)
+    # Western steps, with a parallel graded approach on their south side.
+    track=smooth((y-570.)/3.)
+    west=np.clip((-265.-x+8.*track)/(3.+11.*track),0.,1.)
+    east=1.-ramp(-x,509.,561.)
+    return COURT*south*west*east
+
+
 def relief(x,y):
-    # Sections run from the upper academic court to the stadium. Interpolate
-    # across the streets between pads so the roofs and entrance steps stay level.
-    z=4.2-1.05*smooth((y-290)/162)-3.15*ramp(y,436,561)
-    dorm=4.2-.86*ramp(y,269,299)
-    west=dorm-2.31*ramp(y,436,489)-1.03*ramp(y,529,554)
-    east=dorm-1.23*ramp(y,436,458)-2.11*ramp(y,510,552)
-    housing=dorm-3.34*ramp(y,436,553)
-    housing=housing+(west-housing)*smooth((-x-277)/25)
-    housing+=(east-housing)*smooth((x+295)/20)*smooth((-x-210)/23)
-    z=z+(housing-z)*smooth((-x-149)/44)
-    lisi=4.2-1.08*ramp(y,265,318)-2.30*ramp(y,503,561)-.82*ramp(y,561,597)
-    z+=(lisi-z)*smooth((x-128)/35)
-    garden=4.2-1.05*smooth((y-290)/162)-.57*ramp(y,423,456)-2.58*ramp(y,492,561)
-    z+=(garden-z)*smooth((x+114)/46)*smooth((110-x)/46)
-    # Put the lakeside approach on the upper water datum before the turn.
-    z+=.82*ramp(y,501,561)*smooth((x+19)/43)*smooth((163-x)/35)
+    # Upper lawn and the pond at its far end.  The transverse slope eases
+    # away from the pool before the path reaches the road beside Qing Lake.
+    garden=CREST-2.28*ramp(y,309,451)-5.52*ramp(y,500,561)
+    avenue=CREST-1.61*ramp(y,313,430)-6.19*ramp(y,430,561)
+    z=garden+(avenue-garden)*smooth((np.abs(x)-89)/46)
+    # Li Siguang is a single pad, as are the two blocks immediately north.
+    # Keep the foundations at each end of a long building at the same level.
+    lisi=CREST-.55*ramp(y,314,332)-7.25*ramp(y,501,564)
+    z+=(lisi-z)*smooth((x-124)/44)
+    z+=.82*ramp(y,501,561)*smooth((x+19)/43)*smooth((167-x)/23)
     for u,v in WILLOWS:
-        h=4.2-1.05*smooth((v-290)/162)
-        z+=(h-z)*(1.-smooth((np.hypot(x-u,y-v)-3.5)/4.))
-    # Keep the courts and stadium horizontal. The broad flank eases out
-    # before Chenyuan. North Qing Lake is a second, shallow terrace.
-    z*=smooth((x+624)/203)*smooth((448-x)/120)*smooth((y+128)/65)
-    # Ease the last metres of the Beiyuan slope into the level court aprons.
+        h=CREST-2.28*ramp(v,309,451)
+        z+=(h-z)*(1.-smooth((np.hypot(x-u,y-v)-3.7)/4.8))
+
+    # The full northern dormitory block sits on the crest. The teaching
+    # wing and the smaller annex interrupt the grassy slope at different
+    # heights. Use the gaps between those buildings to make the transition.
+    teaching=CREST-(CREST-WING)*ramp(y,439,488)
+    annex=CREST-3.05*ramp(y,439,458)
+    north=teaching+(annex-teaching)*smooth((x+301.)/24.)
+    # The dorm service lane runs diagonally across the bank between these
+    # two buildings. Give it its own descending profile so the turn never
+    # sends a rider down into a dip and then back up out of it.
+    axis=np.interp(y,[466.,495.,516.],[-299.,-291.,-281.])
+    road=np.interp(y,[449.,466.,495.,516.],[6.95,4.49,4.21,3.99])
+    branch=teaching+(road-teaching)*smooth((x+304.)/(axis+304.))
+    branch+=(annex-road)*smooth((x-axis)/(-274.-axis))
+    north+=(branch-north)*smooth((y-447.)/19.)
+    # Flatten the adjoining low wings east of the teaching block. Taper
+    # towards the outer edge of the model in the gap between roof rows.
+    north+=(WING-north)*ramp(-x,396.,455.)
+    boundary=np.minimum(619.,619.-.17*(y-409.))
+    north*=1.-ramp(-x,boundary,boundary+7.)
+    apron=court_shelf(x,y)
+    bottom=531.-18.*smooth((x+301.)/24.)+8.*smooth((-x-516.)/26.)
+    foot=555.-17.*smooth((-x-349.)/81.)+14.*smooth((-x-516.)/26.)
+    south=north+(apron-north)*ramp(y,bottom,foot)
+    south=shape_bank(south,x,y)
+    # The one-metre border beyond each fence is part of its fixed footing.
+    # Include all grid neighbours of the outline for bilinear floor queries.
     from court_layout import BASKETBALL,SMALL
     for cx,cy,w,d,a in (BASKETBALL,SMALL):
         u=(x-cx)*np.cos(a)+(y-cy)*np.sin(a)
         v=(y-cy)*np.cos(a)-(x-cx)*np.sin(a)
-        z*=1-bench(u,v,-w-1,w+1,-d-1,d+1,11.,13.)
-    shore=bench(x,y,24,146,561,630,43,31)
+        south=np.where((abs(u)<w+1.28)&(abs(v)<d+1.16),COURT,south)
+    z+=(south-z)*smooth((-x-149)/42)
+    # Soften the shoulders outside the north and west campus boundaries.
+    z*=smooth((448.-x)/146.)*smooth((y+128.)/86.)
+    shore=bench(x,y,24,146,561,630,43,31)*smooth((170.-x)/18.)
     z+=shore*ramp(y,544,561)*(.82-z)
     # Return to the southern datum in the gap between the last boardwalk
     # and the first south-lake path. Clamping a nonzero last row would
@@ -85,7 +164,10 @@ def lift(p):
 def ground():
     # Replace the two 11.5 km ground triangles by a local mesh. Keep the
     # horizon skirt flat and keep the original stable material coordinates.
-    x,y=np.meshgrid(np.r_[-5910,-704:449:6,5590],np.r_[-4980,-128:705:4,6520])
+    # One-metre cells through the change of level at the sports courts.
+    # A 6 x 4 m cell here would let the grass plane cut through the sidewalk.
+    x,y=np.meshgrid(np.r_[-5910,-704:-634:6,-634:-592,-592:-550:6,-550:-238,-238:449:6,448,5590],
+                    np.r_[-4980,-128:436:4,436:468:2,468:492:4,492:496,496:512:4,512:524:2,524:636,636:705:4,6520])
     p=np.stack((x,np.full_like(x,-.055,dtype=float),-y),-1).astype('f')
     idx=np.arange(x.size).reshape(x.shape)[:-1,:-1].ravel()
     w=x.shape[1]

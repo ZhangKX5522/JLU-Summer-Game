@@ -10,13 +10,12 @@ sys.dont_write_bytecode=True
 sys.path.insert(0,str(root/'tools'))
 import signs,reveals,riprap,terrace
 terrace.write(root)
+import steps17
+walking=steps17.Walking()
 windows=0
-signs.regenerate(root)
-# Run after regenerating lettering. These modules use the source project's
-# Batch routines and replace geometry only in this in-memory Blender scene.
-import align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin, align_central, align_jingxin
-for revision in (align_teaching, align_north, align_legacy, align_sports, align_east, align_lisiguang, align_qing, align_routes, align_may, align_dining, align_lawn, align_dingxin, align_central, align_jingxin):
- revision.apply(root)
+import scene17
+scene17.apply(root)
+import align_central,align_ding17,align_law17,align_grade17
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
 def params(m):
@@ -84,9 +83,26 @@ for ob in bpy.context.scene.objects:
   coll.extend([np.stack([lo,hi,a],1),np.stack([hi,b,a],1)])
  y=vs[:,:,1];bot=y.min(1);top=y.max(1);cen=vs.mean(1)
  solid=(top>.37)&(bot<3.6)&(top-bot>.32)&(area>.018)&(abs(norm[:,1])<.72)&~np.isin(ids,[6,7,9,10,11,13])
- if name.startswith('中心图书馆 · 北侧'):
+ # Exact silhouettes for motion, including the full kerb and ramp profile.
+ treads=None
+ entry=next((mod for mod in (align_ding17,align_law17) if mod.is_entry(name)),None)
+ if entry:
+  treads=entry.walkable(name,vs,norm,mi,mesh)
+  walking.add(name,vs[treads],5)
+  solid=entry.solid(name,vs,norm,mi,mesh,solid)
+ elif name.startswith(('北清湖 · 环湖木栈道面层','球场 · 曲线木栈道','北清湖 · 接驳步阶')):
+  walking.add(name,vs[norm[:,1]>.8],3)
+ elif name==align_grade17.STONE:
+  walking.add(name,vs[norm[:,1]>.6],6)
+  solid[:]=False
+ elif name.startswith('校园路网 · 人行道'):
+  walking.add(name,vs[norm[:,1]>.55],3)
+ elif name.startswith('校园路网 · 变宽'):
+  walking.add(name,vs[(ids==2)&(norm[:,1]>.7)],2)
+ elif name.startswith('中心图书馆 · 北侧'):
   solid[:]=False
   coll.append(align_central.collision())
+ else:treads=walking.standard(name,vs,norm,mi,mesh,f,solid)
  # Remove the aerial bicycle silhouettes embedded in Jingxin's building mesh.
  old_bikes=np.zeros(len(f),dtype=bool)
  if name.startswith('敬信楼 ｜'):
@@ -101,6 +117,14 @@ for ob in bpy.context.scene.objects:
  # The ground sampling mask also drives minimap, AO and prop placement.
  wall=(top>3.45)&(top<81)&(area>.6)&(abs(norm[:,1])>.57)&(ids!=7)&(ids!=11)
  ground=(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
+ if name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场')):
+  ground|=(top<.36)&(area>.003)&(norm[:,1]>.57)&np.isin(ids,[2,3,12])
+ if treads is not None:
+  # Keep the walking footprint clear of turf but do not extend the first
+  # two risers by the half-metre survey's rounding error.
+  ground[treads]=False
+  floor=vs[treads][:,:,[0,2]].reshape(-1,6)
+  if len(floor):mapdata.append(np.column_stack((floor,np.full(len(floor),3),np.full(len(floor),.054))))
  l=wall|ground
  if l.any():
   mapdata.append(np.column_stack((vs[l][:,:,[0,2]].reshape((-1,6)),ids[l],top[l])))
@@ -152,6 +176,7 @@ for ob in bpy.context.scene.objects:
   if keep.any():
    kind=int(v)%8
    chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1),uv[keep][:,::-1] if kind in (3,5) else None))
+walking.write(root)
 # Local ground replaces the full-campus plane after it has populated the survey.
 ground=terrace.ground()
 part=0

@@ -1,0 +1,18 @@
+"""Single scene recipe used by both the flight and game geometry builds."""
+from importlib import import_module
+
+REVISIONS=(
+    'teaching','north','legacy','sports','east','lisiguang','qing',
+    'routes','may','dining','lawn','dingxin','central','jingxin',
+    'ding17','law17','grade17','walk17',
+)
+
+def apply(root):
+    import signs,bpy
+    if bpy.context.scene.get('jlu_revision'):
+        raise RuntimeError('Use the unmodified JLU.blend at commit 3dbeddd (see DEVELOPMENT.md)')
+    signs.regenerate(root)
+    # Resolve the full material palette before geometry creation.
+    revisions=[import_module('align_'+key) for key in REVISIONS]
+    for mod in revisions:mod.apply(root)
+    bpy.context.view_layer.update()

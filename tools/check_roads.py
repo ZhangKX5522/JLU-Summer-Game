@@ -1,7 +1,7 @@
 """Blender CLI regression check for the baked road network and ground survey.
 
 Run on the source JLU.blend with --disable-autoexec --python-exit-code 1.
-The source .blend is never saved. See references/review16.md.
+The source .blend is never saved. See references/review17.md.
 """
 from pathlib import Path
 import subprocess
@@ -45,14 +45,14 @@ def main():
         if not ((pixel>=0)&(pixel<[6144,4096])).all():
             raise ValueError(f'{name} leaves the survey')
         h=surface[pixel[:,:,1],pixel[:,:,0]]
-        hits=(h==4)|(h==6)
+        hits=(h==4)|(h==6)|(h==1)
         if hits.any():
-            print(name,'roof/water',int(hits.sum()),'samples at',grid[hits][0].round(2),
+            print(name,'roof/water/grass',int(hits.sum()),'samples at',grid[hits][0].round(2),
                   '…',grid[hits][-1].round(2))
         length+=metres
         tests+=hits.size
         blocked+=int(hits.sum())
-    print(f'{len(roads)} roads, {length:.1f} m, {tests} samples, {blocked} roof/water hits')
+    print(f'{len(roads)} roads, {length:.1f} m, {tests} samples, {blocked} roof/water/grass hits')
     if blocked:
         raise RuntimeError('Inspect the affected cross sections and rebuild the survey')
 

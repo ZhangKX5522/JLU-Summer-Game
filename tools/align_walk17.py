@@ -1,0 +1,69 @@
+"""Material-preserving ground cuts in world XY, followed by the raised walk."""
+import json, os, subprocess
+from collections import defaultdict
+import bpy, bmesh, numpy as np
+from mathutils import Vector
+from core import Batch, sidewalk, paving, mat
+
+def apply(root):
+    q=root/'qa'
+    attached=[]
+    extras=[]
+    for ob in bpy.context.scene.objects:
+        if ob.type!='MESH' or ob.name.startswith(('校园路网 · 变宽','树 ·','草叶','校园人物','长椅','篮球 ·','足球 ·')):continue
+        m=ob.data
+        if not m or not m.polygons:continue
+        # Read planar, near-ground faces only. No roofs or riser normals.
+        t=np.asarray(ob.matrix_world)
+        v=np.empty((len(m.vertices),3),'f')
+        m.vertices.foreach_get('co',v.ravel())
+        v=v@t[:3,:3].T+t[:3,3]
+        if len(v)==0 or v[:,2].min()>.35:continue
+        xyz=np.empty((len(m.polygons),3),'f')
+        m.polygons.foreach_get('center',xyz.ravel())
+        z=xyz@t[2,:3]+t[2,3]
+        for i in np.flatnonzero((z>.001)&(z<.35)):
+            f=m.polygons[int(i)]
+            if abs(f.normal.z)<.88 or f.area<.001:continue
+            surf=m.materials[f.material_index].name
+            p=v[list(f.vertices)]
+            if np.ptp(p[:,2])>.0001:continue
+            if (surf.startswith(('柏油','沥青路')) and f.area>10) or surf.startswith('北清湖 · 横铺防腐木'):
+                attached.append(p[:,:2].tolist())
+            if z[i]<.028 or f.area<.004 or z[i]>.205:continue
+            if not surf.startswith(('火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','五月花 · 红色石材','门墙 · 砂岩接缝','北门 · 暖灰花岗岩','陶土铺装','修剪的草地','草甸','灰石压顶','鼎新南广场','法学楼 · 铺','逸夫 · 铺')):continue
+            # Exclude foundations, stair faces and the original gate island.
+            if ob.name.startswith(('西北门','明志路 · 球场石阶','中心图书馆 · 北侧')):continue
+            extras.append((ob.name,int(i),p[:,:2].tolist()))
+    (q/'aprons17.json').write_text(json.dumps([attached,extras]))
+    subprocess.run([os.getenv('JLU_PYTHON','python3'),str(root/'tools/paving17.py'),str(q)],check=True)
+    groups=defaultdict(list)
+    for ob,i,poly in json.loads((q/'cut17.json').read_text()):groups[ob].append((i,poly))
+    for name,parts in groups.items():
+        ob=bpy.data.objects[name]
+        mesh=ob.data
+        bm=bmesh.new()
+        bm.from_mesh(mesh)
+        bm.faces.ensure_lookup_table()
+        inv=ob.matrix_world.inverted()
+        old=[]
+        items=[]
+        for i,triangles in parts:
+            f=bm.faces[i]
+            old.append(f)
+            h=(ob.matrix_world @ f.verts[0].co).z
+            items.extend((tri,h,f.material_index) for tri in triangles)
+        bmesh.ops.delete(bm,geom=old,context='FACES')
+        for tri,h,material in items:
+            f=bm.faces.new([bm.verts.new(inv @ Vector((x,y,h))) for x,y in tri])
+            f.material_index=material
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.update()
+    stone=mat('路缘 · 细凿花岗岩','b2aea4',.79,noise='dbd7c9',scale=7,bump=.004)
+    side=mat('路缘 · 灰石立面','928f87',.82,noise='aca89e',scale=4,bump=.006)
+    b=Batch('校园路网 · 人行道与下沉式过街口')
+    materials=(sidewalk,paving,stone,side)
+    for k,t in json.loads((q/'walk17.json').read_text()):b.face(t,materials[k])
+    b.finish()
+    bpy.context.view_layer.update()

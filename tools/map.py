@@ -16,6 +16,25 @@ for poly,(_,_,_,_,_,_,s,h) in zip(pt,data):
    sl.polygon(xy,fill=int(s) if int(s) in [1,2,6] else 3)
    hl.polygon(xy,fill=min(254,round(400*float(h)+23)))
  elif h>3.4:sl.polygon(xy,fill=4)
+# A triangle-by-triangle raster can omit a corner where subpixel vertices
+# round in opposite directions. Include every half-metre cell intersecting
+# the continuous road surface in the no-grass mask. Preserve buildings,
+# water, painted lines and already classified kerbs / pedestrian surfaces.
+import shapely as sh
+road=sh.from_wkb(Path('qa/roads17.wkb').read_bytes())
+edge=road.buffer(.354)
+sh.prepare(edge)
+near=surface.point(lambda v:255 if v==2 else 0).filter(ImageFilter.MaxFilter(5))
+row,col=np.where((np.asarray(surface)==1)&(np.asarray(near)>0))
+# Avoid allocating a full-campus vector for the geometric check.
+for start in range(0,len(row),262144):
+ j=row[start:start+262144]
+ i=col[start:start+262144]
+ inside=sh.contains_xy(edge,i*.5-1792,j*.5-256)
+ for u,v in zip(i[inside].tolist(),j[inside].tolist()):
+  sl.point((u,v),fill=2)
+  hl.point((u,v),fill=42)
+del row,col
 # Qing Lake channel. Retain two dry crossings and their colliders.
 for y0,y1 in [(626.,640.9),(645.25,653.65)]:
  sl.rectangle((round(2*(1792+56.9)),round(2*(y0+256)),round(2*(1792+65.1)),round(2*(y1+256))),fill=6)

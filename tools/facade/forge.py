@@ -169,7 +169,7 @@ def sconce(x,t,h,scale=1.):
         box(x,t+.098,h+s*.424*scale,.31*scale,.231,.032*scale,brass,False)
         box(x,t+.21,h+s*.224*scale,.225*scale,.026,.023,brass,False)
 
-# North portico. The landing and each flight follow the as-built step locations.
+# Column and door details common to the north and south porticos.
 for x in (-3.75,0,3.75):
     doors(x,22.063,3.304,3.38,2.814)
     box(x,22.558,6.22,3.49,.089,.128,bronze)
@@ -196,28 +196,7 @@ for i in range(-5,5):
 for z,t,w,d,h,m in [(11.51,30.475,25.15,.07,.086,sand),(11.61,30.50,25.21,.12,.058,cream),
                      (11.91,30.705,26.13,.08,.064,bronze),(12.57,31.05,26.72,.051,.062,sand)]:
     box(0,t,z,w,d,h,m)
-# Narrow tread reveals and inset side lighting. No obstruction in the walking line.
-for i in range(22):
-    t=39.33-.38*i-(.94 if i>=11 else 0)
-    z=(i+1)*.15
-    minor=True
-    for b in (.061,.103):
-        flat(0,t+b,z+.004,12.96,.015,seam)
-    for j in range(-4,5):
-        x=1.517*(j if i%2 else j+.5)
-        if abs(x)<6.5:flat(x,t,z+.003,.009,.37,seam)
-    minor=False
-    if i%4==1:
-        for s in (-1,1):
-            box(6.52*s,t,z+.268,.085,.31,.155,jamb,False)
-            box(6.48*s,t,z+.249,.04,.228,.049,light,False)
-for x in (-13.2,-6.9,6.9,13.2):
-    box(x,39.67,.912,.916,.984,.066,sand,False)
-    box(x,39.67,.17,.911,.982,.161,granite,False)
-    for t in [39.67,36.47,33.27,30.32]:
-        h=.94+3.14*(39.83-t)/9.65
-        box(x,t,h+.082,.161,.144,.23,bronze,False)
-    rod((x,39.67,1.203),(x,30.32,4.241),.052,steel)
+# The flights differ in width. Their nosings and lights are now in align_ding17.
 flush("portico")
 
 # Side blocks. Drain heads, ventilation and the stone base detail of the reading rooms.
@@ -356,7 +335,7 @@ def entry(u,v,angle,width,h,steps,depth,x,n,canopy='standard'):
     # Landings end at the near edge of existing walkways. Match the
     # corresponding turf cut-outs in landforms.py.
     front=depth+.34*steps
-    if base[0]==-902.6 and angle==0:front=0.
+    if base[0]==-902.6 and angle==0:return
     runway=3.2
     if base[0]==-912.3 and angle==90:runway=2.26
     elif base[0]==-326.7 and angle==0:runway=1.58

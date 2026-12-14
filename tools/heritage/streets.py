@@ -139,8 +139,8 @@ def northerly():
             curb((x*side,-z0),(x*side,-z1),top,bottom,w,3.,colour)
         # Outer asphalt edge and lowered sidewalk reveals. Stop before the junction.
         lane(23.036,22.79,98.83,.121,-.125,.187,.84)
-        lane(24.041,9.15,98.67,.101,-.122,.195,.79)
-        lane(27.96,9.1,98.71,.099,-.117,.168,.83)
+        lane(24.041,15.55,98.67,.101,-.122,.195,.79)
+        lane(27.96,15.55,98.71,.099,-.117,.168,.83)
         for x in (14.062,22.917):
             dust((side*x,-23.13),(side*x,-98.88),.036,.244,.56)
             dust((side*x,-23.14),(side*x,-98.83),.036,.84,.17)
@@ -167,7 +167,7 @@ def northerly():
             for d in [-.211,.211]:
                 seam(a+Z*d,b+Z*d,.036,.014,.39)
         # Concrete and dark metal feet anchor the original avenue lamp poles.
-        for z in (12,32,52,72,92):
+        for z in (20,32,52,72,92):
             pole=np.array([side*25.,-z])
             curb(pole-Z*.287,pole+Z*.287,.132,.058,.574,3.,.85)
             curb(pole-Z*.208,pole+Z*.208,.153,.124,.416,4.,.86)
@@ -223,7 +223,7 @@ def bends():
         if np.min(np.sum((parking-mid)**2,axis=1))<2.4**2:continue
         edge=roadway(mid-n*.83)
         if edge[1] not in [1,3]:continue
-        curb(a-n*.067,b-n*.067,h+.068,-.083,.144,3.,rng.uniform(.75,.915))
+        # The district now owns the full-height granite edge.
         dust(a+n*.082,b+n*.082,h,.281,.42)
         dust(a+n*.26,b+n*.26,h,.73,.135)
         if rng.random()<length/32.:casting(mid+n*.598,h,v,True)
@@ -315,6 +315,6 @@ def save():
 
 if __name__=="__main__":
     northerly()
-    routes()
+    # The four-sided legacy curb detector would duplicate the new paving.
     bends()
     save()

@@ -150,7 +150,7 @@ def network():
             path=[(-521.,899.5),(-520.,914.),(-518.,958.),(-509.,1007.),(-493.,1036.)]
         roads.append(('中区'+str(i),w,path))
     strip_mesh(mid,lambda f,m:m.startswith(('柏油','红陶步道','交通黄','道路标线')) or
-               (m.startswith(('铸铁','拉丝铝')) and f.calc_center_median().y<1245))
+               (m.startswith(('铸铁','拉丝铝')) and (f.calc_center_median().y<1245 or f.calc_center_median().z>2.50 or not (-856.<f.calc_center_median().x<-770.))))
     south=bpy.data.objects['南苑 · 楼间街巷与中央花径']
     for i,(w,path) in enumerate(imported_lanes(south,lambda w:w*.1)):
         if i==1:
@@ -182,10 +182,36 @@ def network():
             ribbon(b,p,n,-w-.12,w+.12,.061,paving)
             ribbon(b,p,n,-w,w,.065,sidewalk)
     b.finish()
-    return roads
+    # Replace the old east loop including its buried, full-width walk.
+    # The boulevard outside the gates and the gate platform stay intact.
+    strip_mesh(bpy.data.objects['前进大街 · 东门环路'],
+               lambda f,m: m.startswith(('柏油','火烧花岗岩','红陶步道','交通黄','道路标线'))
+               and .0098<f.calc_center_median().z<.047)
+    strip_mesh(bpy.data.objects['西北门 · 硅谷大街'],lambda f,m:
+               (m.startswith('柏油') and .039<f.calc_center_median().z<.042)
+               or (m.startswith(('道路标线','交通黄')) and abs(f.calc_center_median().x)>25 and f.calc_center_median().y<9))
+    # The old cross streets had a lamp placed on both axes of the ring
+    # road. Move the entire lamp, head and pedestal onto the outer verge.
+    def relocate(name,points,radius):
+        ob=bpy.data.objects[name]
+        mesh=ob.data
+        xyz=np.empty((len(mesh.vertices),3),'f')
+        mesh.vertices.foreach_get('co',xyz.ravel())
+        for x,y,dx,dy in points:
+            at=np.sum((xyz[:,:2]-[x,y])**2,axis=1)<radius**2
+            xyz[at,:2]+=[dx,dy]
+        mesh.vertices.foreach_set('co',xyz.ravel())
+        mesh.update()
+    relocate('西北门 · 硅谷大街',[(x,12.,0.,8.) for x in [-25.,25.]],1.07)
+    from east import world,A
+    relocate('前进大街 · 东门环路',[(*world(181,s*60.3)[:2],7*cos(A),7*sin(A)) for s in [-1,1]],.86)
+    from streets17 import amend
+    return amend(roads)
 
 def streets(routes,root):
     edges=[]
+    layers=[]
+    crossings=[]
     b=Batch('校园路网 · 变宽沥青路与退让路口')
     curves=[]
     starts=[];ends=[];owner=[];radii=[]
@@ -200,13 +226,15 @@ def streets(routes,root):
     starts=np.array(starts);extent=np.array(ends)-starts
     inv=1/(extent**2).sum(axis=1)
     for i,((name,w,_),(p,n,d)) in enumerate(zip(routes,curves)):
-        z=.039+i*.00046
+        z=.039+i*.00046 if i<52 else .042+(i-52)*.00039
         r=w/2
         sidewalk_width=1.87 if w>=7.4 else 1.34
         if name=='体育场北侧':
             np.column_stack((p,n)).astype('<f4').tofile(root/'qa'/'mingzhi.xy')
-        sh=sidewalk if w>=7.4 else paving
-        ribbon(b,p,n,-r-sidewalk_width,r+sidewalk_width,z-.035,sh)
+        def contour(width):
+            return np.concatenate([p-n*width,(p+n*width)[::-1]]).round(5).tolist()
+        layers.append([name,z,contour(r),contour(r+sidewalk_width),w>=7.4])
+
         ribbon(b,p,n,-r,r,z,asphalt)
         # Remove markings and curbs inside crossing lanes, including T junctions.
         candidates=np.flatnonzero((owner!=i)&((starts>p.min(0)-22)&(starts<p.max(0)+22)).all(1))
@@ -224,8 +252,6 @@ def streets(routes,root):
             pieces=np.column_stack((edge[:-1],edge[1:],-sign*(n[1:]+n[:-1])*.5*[1,-1],
                                     np.full(len(free),z),np.full(len(free),w)))
             edges.append(pieces[open_lane])
-            k=sign*(r+.067)
-            ribbon(b,p,n,k-.08,k+.08,z+.015,plinth,open_lane)
             if w>=6.2:
                 k=sign*(r-.225)
                 ribbon(b,p,n,k-.055,k+.055,z+.01,line,open_lane)
@@ -245,18 +271,22 @@ def streets(routes,root):
                 if not free[j-1]<=4.<free[j]:continue
                 if d[j]<5. or d[j]>d[-1]-5.:continue
                 pose(d[j])
+                crossings.append([b.tr(0,-r-2)[:2],b.tr(0,r+2)[:2]])
                 count=int((w-.87)/.75)
                 for k in range(count):
                     b.flat(0,(k-(count-1)*.5)*.75,z+.016,2.93,.397,line)
         for u in np.arange(16.,d[-1]-5.,32.):
             if free[pose(u)]<6.8:continue
             h=7.54 if w>=7 else 5.78
-            s=r+.63
+            s=r+.245
             b.tube((0,s,0),(0,s,h),.083,steel,6,.046)
             b.tube((0,s,h),(0,s-1.31,h+.4),.043,steel,5)
             b.box(0,s-1.46,h+.39,.31,.93,.11,silver)
             b.box(0,s-1.46,h+.327,.25,.81,.034,bulb)
         b.at()
+    crossings.append([(101.5,790.),(102.45,803.)])
+    (root/'qa'/'ribbons17.json').write_text(json.dumps([layers,crossings],ensure_ascii=False))
+    (root/'qa'/'routes17.json').write_text(json.dumps(routes,default=lambda a:a.tolist(),ensure_ascii=False))
     np.save(root/'qa'/'edges.npy',np.concatenate(edges))
     print("Updated roads",len(curves),"length",int(sum(c[2][-1] for c in curves)))
     b.finish()

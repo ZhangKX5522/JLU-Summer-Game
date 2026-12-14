@@ -86,7 +86,8 @@ func plaza(p:Vector2)->bool:
 	return false
 
 func in_area(p:Vector2)->bool:
-	if jingxin(p):return true
+	if jingxin(p) or near(p,Vector2(0,230),140,90):return true
+	if near(p,Vector2(-880,800),104,97) or near(p,Vector2(-674,720),67,68) or near(p,Vector2(-617,976),78,83):return true
 	if near(p,Vector2(-166.478,196.301),3.,3.):return true
 	return near(p,Vector2(-445,956),65,59) or near(p,Vector2(-99,862),77,44) \
 		or near(p,Vector2(85,599),60,62) or near(p,Vector2(-570,603),48,42) \
@@ -198,7 +199,8 @@ func _initialize():
 	for i in points.size():
 		var p=points[i]
 		if p in rings or jingxin_bed(p):continue
-		if not (south_lawn(p) or surface(p)==2 or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
+		if absf(absf(p.y-223.9)-3.72)<.05 and p.x>=-133.1 and p.x<=-108.9:continue
+		if not (south_lawn(p) or surface(p) in [2,3] or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
 		var found=false
 		for dist in range(2,74):
 			for j in 34:
@@ -243,7 +245,7 @@ func _initialize():
 			if jingxin(p) and (jingxin_bed(p) or block[0]==4):
 				kept.append_array(buf.slice(j,j+16))
 				continue
-			if surface(p)==2 or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
+			if surface(p) in [2,3] or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
 				removed+=1
 				continue
 			kept.append_array(buf.slice(j,j+16))
