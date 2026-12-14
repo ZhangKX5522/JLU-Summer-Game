@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rebuild", action="store_true", help="Generate and shade the skinned mesh")
     parser.add_argument("--preview", action="store_true", help="Save Godot preview frames in test/")
+    parser.add_argument("--weather", action="store_true", help="Render winter and rain outfits")
     parser.add_argument("--details", action="store_true", help="Render two isolated character studies")
     parser.add_argument("--install", action="store_true", help="Install the rebuilt resource after testing")
     options = parser.parse_args()
@@ -51,6 +52,11 @@ def main():
             for scene, size, name in [("detail", "1510x682", "detail"), ("poses", "1450x660", "final")]:
                 run("--resolution", size, "--script", "res://" + scene + ".gd")
                 shutil.copy2(stage / (name + ".png"), TEST)
+        if options.weather:
+            for name in ("winter", "rain"):
+                run("--resolution", "1180x536", "--audio-driver", "Dummy",
+                    "--script", "res://poses.gd", "--", "--" + name)
+                shutil.copy2(stage / "final.png", TEST / (name + ".png"))
         if options.preview:
             run("--headless", "--import")
             for scene, size in [("preview", "1030x730"), ("contact", "1300x662")]:

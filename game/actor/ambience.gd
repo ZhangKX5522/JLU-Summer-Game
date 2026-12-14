@@ -53,7 +53,7 @@ func _light_mesh(cap:bool,bag:bool)->Mesh:
 	for block in parts:
 		keep.append_array(indices.slice(block[0]*3,block[1]*3))
 	a[Mesh.ARRAY_INDEX]=keep
-	a[Mesh.ARRAY_TEX_UV2]=null
+	# Bind-space Z distinguishes sleeves from the backpack in winter.
 	var model:=ArrayMesh.new()
 	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	return model

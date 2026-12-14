@@ -1,9 +1,19 @@
 config_version=5
 [application]
-config/name="Summer Actor Preview"
+config/name="JLU Campus Actor Preview"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=900
 [rendering]
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+campus_season={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+campus_air={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.25)
+}

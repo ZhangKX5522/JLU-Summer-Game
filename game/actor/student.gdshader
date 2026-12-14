@@ -4,6 +4,10 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Four baked channels: yarn structure, dye variation, scuff mask, fine grain.
 // Coordinates are interpolated from the original bind surface after skinning.
 uniform sampler2D threadmap : filter_linear_mipmap,repeat_enable;
+#include "res://actor/outerwear.gdshaderinc"
+void vertex() {
+	jacket=dress_student(vec3(UV,UV2.x), COLOR, vec3(1.), NORMAL, VERTEX);
+}
 void fragment() {
 	float channel = floor(COLOR.a*8.+.5);
 	vec3 base = COLOR.rgb;
@@ -86,5 +90,15 @@ void fragment() {
 		SPECULAR=.64;
 		METALLIC=.27;
 		NORMAL=n;
+	}
+	if (jacket.a>0.) {
+		float zip=p.z<-.065 ? 1.-smoothstep(.003,.006,abs(p.x)) : 0.;
+		float cuff=1.-smoothstep(.001,.003,abs(p.y-.941));
+		vec3 cloth=shell_color(jacket.rgb,p,COLOR.a)*(1.+.15*tissue+.1*dye+.08*grain);
+		cloth=mix(cloth,vec3(.042,.051,.064),zip*.76);
+		cloth=mix(cloth,vec3(.77,.55,.25),cuff*.65);
+		ALBEDO=mix(ALBEDO,cloth,jacket.a);
+		BACKLIGHT*=1.-jacket.a;
+		ROUGHNESS=mix(ROUGHNESS,.82-.25*campus_air.x,jacket.a);
 	}
 }

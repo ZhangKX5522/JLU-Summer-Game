@@ -3,7 +3,9 @@ render_mode diffuse_burley;
 uniform vec3 shirt : source_color;
 uniform vec3 jeans : source_color;
 uniform vec3 pack : source_color;
+#include "res://actor/outerwear.gdshaderinc"
 void vertex() {
+	jacket=dress_student(vec3(UV,UV2.x), COLOR, vec3(.48,.60,.84)+shirt*.58, NORMAL, VERTEX);
 	// UV.y is bind-space height. Preserve baked shadows and piping.
 	vec3 c = COLOR.rgb;
 	if (COLOR.a < .04) {
@@ -19,6 +21,9 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = COLOR.rgb;
+	if (jacket.a>0.) {
+		ALBEDO = mix(COLOR.rgb,shell_color(jacket.rgb,vec3(UV,UV2.x),COLOR.a),jacket.a);
+	}
 	ROUGHNESS = .77;
 	SPECULAR = .26;
 }
