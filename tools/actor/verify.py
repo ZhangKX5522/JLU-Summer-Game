@@ -36,6 +36,9 @@ def main():
         for folder in ["actor", "street"]:
             shutil.copytree(GAME / folder, stage / folder)
 
+        (stage / "world").mkdir()
+        shutil.copy2(GAME / "world/contact.gd", stage / "world")
+
         def run(*args):
             subprocess.run([godot, "--path", root, *args], check=True)
 
