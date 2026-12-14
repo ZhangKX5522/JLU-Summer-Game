@@ -32,6 +32,7 @@ varying vec3 wp;
 varying float relative_y;
 varying vec3 wn;
 varying flat float kind;
+varying flat float bed;
 float h(vec2 p){
  vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);
 }
@@ -45,6 +46,21 @@ vec2 campus(vec2 p){return (vec2(p.x,-p.y)+vec2(1792.5,256.5))/vec2(3072,2048);}
 #include "res://world/grade.gdshaderinc"
 void vertex(){
  kind=round(COLOR.a*255.);
+ // The old Mayflower flower heads and box plants share the static
+ // geometry. Fold only these plants into the bed when the fountain is off.
+ bed=0.;
+ if(abs(VERTEX.x+1067.797)<17. && abs(VERTEX.z+1023.844)<17.){
+  float r=length(VERTEX.xz-vec2(-1067.797,-1023.844));
+  if(r>14.44 && r<16.25 && VERTEX.y>.17 && VERTEX.y<.68){
+   bool petal=COLOR.r>.74 && COLOR.g<.90 && COLOR.b<.55;
+   bool bush=COLOR.g>COLOR.r*1.1 && COLOR.b<COLOR.g*.71;
+   if(petal || bush){
+    bed=petal?2.:1.;
+    float trim=petal?.28:.149;
+    VERTEX.y-=trim*smoothstep(.0,.67,campus_season.w);
+   }
+  }
+ }
  if(kind==9. || kind==10.)drape(VERTEX,NORMAL,UV2,kind,TIME);
  if(kind==11.){VERTEX.y=.68+(VERTEX.y-.68)*(.98+.095*sin(TIME*1.44+VERTEX.x*.12));}
  wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -429,6 +445,13 @@ void fragment(){
   EMISSION=col*vec3(1.,.623,.28)*(.18+campus_air.z*5.76)*(.87+.46*(1.-n.y));
  }
  if(kind==11. && campus_season.w>.2) discard;
+ if(bed>1.5 && campus_season.w>.63)discard;
+ if(bed>.5){
+  float sprig=noise2(w*24.);
+  col*=.65+.55*sprig;
+  detail+=.31*sprig;
+  col=mix(col,vec3(.125,.092,.043),campus_season.w);
+ }
  if(kind==9. || kind==10. || kind==30.)EMISSION*=.09+.91*campus_sun.w;
  if(kind!=5. && kind!=9. && kind!=10. && kind!=11.){
   float ao=texture(shade,(vec2(w.x,-w.y)+vec2(1792,256))/vec2(3072.,2048.)).r;

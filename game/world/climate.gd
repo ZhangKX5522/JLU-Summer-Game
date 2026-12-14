@@ -136,7 +136,7 @@ func apply(dt:float, snap:=false):
 	_rain.visible=cloud>.002
 	_rain.position=eye
 	_game.swifts.visible=weights.w<.25 and night<.45 and cloud<.35
-	town.gates.fountain.visible=weights.w<.999
+	town.gates.fountain.visible=weights.w<.76
 	town.lotus.visible=weights.y+weights.z>.05
 	if _game.trees.has_method("set_climate"):_game.trees.set_climate(weights,air)
 	if _game.audio:_game.audio.atmosphere(weights,air,eye,dt)

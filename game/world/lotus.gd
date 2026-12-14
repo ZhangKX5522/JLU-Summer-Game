@@ -30,7 +30,8 @@ func _ready():
 			positions.append(base)
 			var kind:=2 if _rng.randf()<.116 else int(_rng.randf()<.43)
 			var rot:=Basis(Vector3.UP,_rng.randf()*TAU)
-			var tr:=Transform3D(rot.scaled(Vector3(size,_rng.randf_range(.72,1.38),size)),Vector3(offset.rotated(-.59).x,0,offset.rotated(-.59).y))
+			var local:Vector2=base-site
+			var tr:=Transform3D(rot.scaled(Vector3(size,_rng.randf_range(.72,1.38),size)),Vector3(local.x,0,local.y))
 			groups[kind].append(tr)
 		for kind in 3:
 			var mm:=MultiMesh.new()
