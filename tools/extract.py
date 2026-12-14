@@ -15,11 +15,15 @@ walking=steps17.Walking()
 windows=0
 import scene17
 scene17.apply(root)
-# Keep the original 1.8 scene recipe replayable. Only the game needs the
-# 2.3 facade here. The flight runs this same upgrade on its 2.2 master.
+# Share the north facade and the two blocks on Qiushi Road with the flight.
 sys.path.insert(0,str(Path(os.environ.get('JLU_MODELS',root.parent/'JLU-Campus-Blender'))/'source'))
 import rixin23
 rixin23.replace(root)
+import rixin24,lv24,stadium24,bank24
+rixin24.apply(root)
+bank24.apply(root)
+lv24.apply(root)
+stadium24.apply(root)
 import align_central,align_ding17,align_law17,align_grade17,align_portals18
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
@@ -108,6 +112,10 @@ for ob in bpy.context.scene.objects:
   walking.add(name,vs[norm[:,1]>.55],3)
  elif name.startswith('校园路网 · 变宽'):
   walking.add(name,vs[(ids==2)&(norm[:,1]>.7)],2)
+ elif name.startswith('中心运动场 · 上台步阶'):
+  treads=norm[:,1]>.995
+  walking.add(name,vs[treads],5)
+  solid[:]=False
  elif name.startswith('中心图书馆 · 北侧'):
   solid[:]=False
   coll.append(align_central.collision())

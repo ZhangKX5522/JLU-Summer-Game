@@ -113,8 +113,8 @@ func check_mingzhi()->int:
 				var pt=path[j].lerp(path[j+1],float(i)/count)
 				var b=ground(pt)
 				var kind=game.town.surface(b)
-				# The southern sidewalk crosses the side road to the stands.
-				var crossing=offset<0 and pt.distance_to(Vector2(-427.3,623.5))<10.
+				# The south sidewalk crosses the stadium entrance and Wen Yuan Road.
+				var crossing=offset<0 and (pt.distance_to(Vector2(-418.,624.5))<10. or pt.distance_to(Vector2(-504.,641.8))<10.)
 				var expected=3 if sidewalk and not crossing else 2
 				var height=b.y-game.town.rise(b)
 				var paved=kind==expected or (sidewalk and crossing and kind==3)
@@ -138,7 +138,7 @@ func check_mingzhi()->int:
 
 # Run the live CharacterBody3D through each carriageway and both sidewalks.
 # The curve provides steering targets, never position corrections during transit.
-func traverse(path:PackedVector2Array,cycling:bool)->int:
+func traverse(path:PackedVector2Array,cycling:bool,label:="Mingzhi")->int:
 	if cycling and game.mode!="ride":
 		game.selected=game.street.intro_bike
 		game.selected.active(false)
@@ -146,7 +146,7 @@ func traverse(path:PackedVector2Array,cycling:bool)->int:
 	var d=path[1]-path[0]
 	var landing=game.travel_to(path[0],atan2(-d.x,d.y))
 	if landing<0 or landing>.05 or game.front_wheel.disabled==cycling:
-		print("Mingzhi failed start ",path[0]," landing=",landing)
+		print(label," failed start ",path[0]," landing=",landing)
 		return 1
 	var dt=1./Engine.physics_ticks_per_second
 	var distance=0.
@@ -165,10 +165,10 @@ func traverse(path:PackedVector2Array,cycling:bool)->int:
 				game.walk(delta.normalized()*1.78,dt,true)
 			ticks+=1
 			if game.avatar.get_slide_collision_count()>0 or ticks>500:
-				print("Mingzhi blocked ",game.mode," ",a," target ",target)
+				print(label," blocked ",game.mode," ",a," target ",target)
 				return 1
 			distance+=a.distance_to(game.avatar.position)
 		game.yaw=game.heading
 		game.follow(1.)
-	print("Mingzhi ",game.mode," ",path[0]," to ",path[-1]," travelled=",snappedf(distance,.01)," m")
+	print(label," ",game.mode," ",path[0]," to ",path[-1]," travelled=",snappedf(distance,.01)," m")
 	return 0 if distance>265. else 1

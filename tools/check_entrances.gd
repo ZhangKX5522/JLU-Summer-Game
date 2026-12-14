@@ -167,8 +167,8 @@ func yifu():
 	# Follow the actual tiled approaches from the sidewalks past the lawns.
 	for line in [
 		[Vector2(-63.,50.), Vector2(-63.,-6.12), Vector2(-22.,-6.12)],
-		[Vector2(-66.,-91.),Vector2(-66.,-59.),Vector2(-15.7,-59.),Vector2(-15.7,-51.)],
-		[Vector2(-1.1,-90.3),Vector2(-1.1,-51.)],
+		[Vector2(-66.,-55.),Vector2(-66.,-51.),Vector2(-15.7,-51.),Vector2(-15.7,-56.)],
+		[Vector2(-1.1,-56.),Vector2(-1.1,-51.)],
 		[Vector2(63.,-16.91),Vector2(34.,-16.91)]
 	]:
 		for j in range(1,line.size()):

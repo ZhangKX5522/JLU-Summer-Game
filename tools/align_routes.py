@@ -206,7 +206,8 @@ def network():
     from east import world,A
     relocate('前进大街 · 东门环路',[(*world(181,s*60.3)[:2],7*cos(A),7*sin(A)) for s in [-1,1]],.86)
     from streets17 import amend
-    return amend(roads)
+    from streets24 import correct
+    return correct(amend(roads))
 
 def streets(routes,root):
     edges=[]
@@ -227,6 +228,7 @@ def streets(routes,root):
     inv=1/(extent**2).sum(axis=1)
     for i,((name,w,_),(p,n,d)) in enumerate(zip(routes,curves)):
         z=.039+i*.00046 if i<52 else .042+(i-52)*.00039
+        if name=='文苑路':z=.0472  # level crossing on Mingzhi Road
         r=w/2
         sidewalk_width=1.87 if w>=7.4 else 1.34
         if name=='体育场北侧':

@@ -215,7 +215,7 @@ def existing(group,idx,ob,style):
         if f.normal.z<.98 or abs(f.center.z-z)>.012 or abs(f.area-target)>.05:continue
         x,y,_=f.center
         if not south and idx==9 and y<840:continue
-        num=idx if south or idx==9 or x< -527 else idx+4
+        num=idx if south or idx==9 or x < -548 else idx+4  # between the two realigned rows
         label=group+'苑'+NUM[num]+'公寓'
         q,r=[m.vertices[j].co for j in f.vertices[:2]]
         a=atan2(r.y-q.y,r.x-q.x)

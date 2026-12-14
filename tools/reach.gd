@@ -15,7 +15,10 @@ func run():
 		j+=1
 		if s.is_bike:bikes+=1
 		var a=s.onto()
-		var exclude:Array[RID]=[s.body.get_rid()]
+		# The stepped seats share the district collider. Always test that
+		# collider, even when bypassing a freestanding bench's own body.
+		var exclude:Array[RID]=[]
+		if s.body:exclude.append(s.body.get_rid())
 		if not g.clear_segment(a,a,exclude):
 			print("BLOCKED ",j," ",s.is_bike," ",s.pos())
 			bad+=1

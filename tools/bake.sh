@@ -16,6 +16,7 @@ mkdir -p qa
 "$B" --factory-startup -b "$C/JLU.blend" --disable-autoexec --python-exit-code 1 -P tools/extract.py
 zstd -f -7 -T4 qa/campus.raw -o qa/district.zst
 python3 -c "from pathlib import Path as P; P('game/world/district.jlu').write_bytes(P('qa/campus.raw').stat().st_size.to_bytes(4,'little')+P('qa/district.zst').read_bytes())"
+python3 tools/lanterns.py
 python3 tools/map.py
 python3 tools/relocate17.py
 python3 tools/landforms.py

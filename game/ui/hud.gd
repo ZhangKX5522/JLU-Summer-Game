@@ -12,13 +12,14 @@ const MINT=Color("71e5cf")
 const INK=Color("101b22")
 const GLASS=Color(.024,.054,.074,.82)
 const SHADE=Color(0.,.024,.045,.8)
+const FIELD=[-325.4,717.,"中心运动场","Athletics Field"]
 const ZONES=[
 	[1,20,"西北门","Northwest Gate"],[0,117,"鼎新楼","Dingxin Hall"],
 	[0,290,"鼎新广场","Dingxin Square"],[70,416,"鼎新南广场","South Lawn"],[-87,385,"鼎新南广场","South Lawn"],[8,440,"鼎新花园","South Gardens"],
 	[207,412,"李四光楼","Li Siguang Hall"],[-283,223,"北苑","North Village"],
 	[71,710,"南清湖","South Qing Lake"],[78,599,"北清湖","North Qing Lake"],[61,643,"清湖桥","Qing Lake Bridge"],
 	[157,690,"宋治平体育馆","Sports Center"],[152,877,"敬信楼","Jingxin Hall"],
-	[-293,704,"中心体育场","Athletics Field"],[-103,655,"运动场","Playing Fields"],
+	FIELD,[-103,655,"运动场","Playing Fields"],
 	[-325,908,"日新楼","Rixin Hall"],[-210,1086,"南苑","South Village"],
 	[-1068,1024,"五月花广场","Mayflower Plaza"],[-1360,1216,"东门","East Gate"],
 	[-1162,875,"唐敖庆楼","Tang Aoqing Hall"],[-913,1081,"中心图书馆","Central Library"],
@@ -45,6 +46,7 @@ var east:Vector2
 var back:Vector2
 var point:Vector2
 var zones:=ZONES.duplicate()
+var residence_end:=ZONES.size()
 var zone:=1
 var zone_timer:=0.
 var prompt:=0.
@@ -61,6 +63,10 @@ func _ready():
 		var num="一二三四五六七八九".find(name_cn[2])+1
 		var label="%s %d"%[gardens[name_cn.left(2)],num]
 		zones.append([entry[3],entry[4],name_cn,label])
+	# Append after the mapped residences to preserve every existing zone ID.
+	residence_end=zones.size()
+	zones.append([-229,883,"莘子园餐厅","Shenziyuan"])
+	zones.append([-411,839,"中国银行","Bank of China"])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	chart.texture=preload("res://ui/plan.png")
@@ -98,12 +104,18 @@ func _process(dt):
 	dial.queue_redraw()
 
 func zone_at(p:Vector2)->int:
+	# Use the fenced footprint, including its four 12 m corner cuts. The
+	# dining halls across the road are closer than midfield to the east seats.
+	var offset:=(p-Vector2(FIELD[0],FIELD[1])).rotated(deg_to_rad(10.4))
+	var field:=(offset-Vector2(4.,0.)).abs()
+	if field.x<=64. and field.y<=93. and field.x+field.y<=145.:
+		return ZONES.find(FIELD)
 	var closest:=252.
 	var found:=-1
 	for i in zones.size():
 		var a=zones[i]
 		var dist=p.distance_to(Vector2(a[0],a[1]))-(6. if zone==i else 0.)
-		if i>=ZONES.size():
+		if i>=ZONES.size() and i<residence_end:
 			if dist>33.:continue
 			dist-=34.
 		if dist<closest:

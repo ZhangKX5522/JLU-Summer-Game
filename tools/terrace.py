@@ -103,7 +103,7 @@ def relief(x,y):
     # The dorm service lane runs diagonally across the bank between these
     # two buildings. Give it its own descending profile so the turn never
     # sends a rider down into a dip and then back up out of it.
-    axis=np.interp(y,[466.,495.,516.],[-299.,-291.,-281.])
+    axis=np.interp(y,[466.,495.,516.],[-292.,-291.,-281.])
     road=np.interp(y,[449.,466.,495.,516.],[6.95,4.49,4.21,3.99])
     branch=teaching+(road-teaching)*smooth((x+304.)/(axis+304.))
     branch+=(annex-road)*smooth((x-axis)/(-274.-axis))

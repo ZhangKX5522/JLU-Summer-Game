@@ -6,6 +6,7 @@ const Seat=preload("res://street/bench.gd")
 class Stop:
 	var is_bike := false
 	var is_ring := false
+	var is_tier := false
 	# The mesh is part of the district. Only the seating pivot follows the
 	# approach direction. The circular collision remains fixed at the trunk.
 	func face_lawn(player:Vector3):
@@ -25,7 +26,7 @@ class Stop:
 	func onto() -> Vector3:
 		return visual.position+visual.basis*(Vector3(-.64,0,.1) if is_bike else Vector3(0,0,-.69))
 	func active(on:bool):
-		if is_ring:return
+		if is_ring or is_tier:return
 		body.transform=visual.transform
 		body.collision_layer=2 if on else 0
 var all:Array[Stop]=[]
@@ -67,8 +68,29 @@ func fill(district,trees,home:Vector3,yaw:float):
 	# South residence 7. Rear wheels line up with the field-documented rack.
 	for e in [[-58.9540,994.1449],[-56.1384,993.1094],[-53.3227,992.0740]]:
 		place(Vector3(e[0],0,-e[1]),2.789204,true)
+	# Stone steps by the east net, plus the front row of the raised west
+	# stand. All share their permanent mesh and collider with the district.
+	for i in range(-12,13):
+		terrace_seat(-58.59,i*4.8,-1.)
+	for side in [-1.,1.]:
+		for i in range(11):
+			terrace_seat(53.2,side*(14.+5.*i),1.)
 	var count=all.filter(func(item):return item.is_bike).size()
 	print("Interactive parking and seating: ",all.size(),"  bicycles ",count,"  seats ",all.size()-count)
+
+func terrace_seat(x:float,y:float,side:float):
+	var s=Stop.new()
+	s.is_tier=true
+	s.visual=Node3D.new()
+	add_child(s.visual)
+	var azimuth=deg_to_rad(-10.4)
+	s.visual.rotation.y=azimuth+side*PI*.5
+	s.visual.position=Vector3(-325.4,0.,-717.)+Vector3(x,0,-y).rotated(Vector3.UP,azimuth)
+	# Sample the surface under the player's shoes. The seat itself lies
+	# behind the leading edge and above the walkable aisle.
+	s.visual.position.y=town.level(s.onto())
+	all.append(s)
+
 func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
 	p.y=town.level(p)
 	if not force:

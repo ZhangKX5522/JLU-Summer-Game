@@ -38,7 +38,7 @@ func levels():
 	# Verify the forest path continues climbing from the west gate.
 	var last:=.8
 	for p in [Vector2(-271.2,547.),Vector2(-280.,534.),Vector2(-282.2,523.35),
-			Vector2(-291.,495.),Vector2(-299.,466.),Vector2(-299.,445.),Vector2(-299.,430.)]:
+			Vector2(-291.,495.),Vector2(-292.,466.),Vector2(-292.,445.),Vector2(-292.,430.)]:
 		var here:=floor_at(p)
 		var h:=Grade.at(here)
 		check(h>=last-.015,"grade reversal",here)
@@ -116,7 +116,7 @@ func climb_bank():
 		Vector2(-271.58,546.4),Vector2(-272.8,544.4), Vector2(-279.,535.4),
 		Vector2(-279.83,533.35),
 		Vector2(-282.2,523.35),Vector2(-281.,516.),Vector2(-282.,514.),
-		Vector2(-291.,495.),Vector2(-299.,466.),Vector2(-299.,445.),Vector2(-299.,430.)]
+		Vector2(-291.,495.),Vector2(-292.,466.),Vector2(-292.,445.),Vector2(-292.,430.)]
 	var landing:float=game.travel_to(path[0],PI)
 	check(landing>=0. and landing<.01,"western landing",floor_at(path[0]))
 	var distance:=0.

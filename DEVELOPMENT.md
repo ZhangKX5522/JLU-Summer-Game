@@ -33,6 +33,26 @@
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
 
+## 2.4 道路与建筑复核
+
+把两个仓库放在同级目录。地面、道路和公寓在 `scene17.apply` 中按模型米生成。校正必须发生在生成门牌、泛水和裁切地砖之前。银行、日新楼、吕振羽楼与运动场用建模仓的同一套脚本生成，游戏流程见 `tools/extract.py`。模型重建和游戏重烘分别需要 Blender 5.3.1 和 Godot 4.7.2。另需 Python 3、NumPy、Pillow、Shapely 2.1 以上与 zstd。
+
+```sh
+export B=/Applications/Blender.app/Contents/MacOS/Blender
+export G=/Applications/Godot.app/Contents/MacOS/Godot
+export JLU_PYTHON="$(command -v python3)"
+bash tools/bake.sh
+"$G" --headless --path game --import
+for c in network sidewalks qiushi24 fields grade stadium24 dorms entrances portals rixin23 lv24 map lakes swans23
+do
+  "$G" --headless --path game --script "$PWD/tools/check_$c.gd" -- --check || exit 1
+done
+"$G" --headless --path game --script "$PWD/tools/actor/check21.gd" -- --check
+"$G" --path game --windowed --resolution 1440x810 --script "$PWD/tools/views24.gd" -- "$PWD/qa/views24"
+```
+
+地表分类、旧版对比和校图采样见[逐段说明](references/geo24.md)。更改道路后，先用 `qa/aligned-trees.raw` 更新建模仓的 `assets/trees17.raw`，再按建模仓的 `docs/Revision24.md` 重建。请勿把已做过高度校正的成品再作为未校正底模。
+
 ## 2.3 校园往事
 
 本版使用[建模仓 2ef6346](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/2ef6346a54d8ab187f44ebc2868369ca87f532b5)。参见[实拍与日新楼烘焙](references/rixin23.md)、[天鹅的路径、声音和互动](references/swans23.md)、[十轮复核与限制](references/review23.md)和[插图资料表（剧透）](references/art23.md)。
@@ -71,7 +91,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.3。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 2.4。
 
 ## 2.0 实时环境和摄影
 
@@ -117,7 +137,7 @@ done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
 
-公开仓库的 `tools/publish_23.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_23.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.3.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_23.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.3.md](references/release-2.3.md)。
+公开仓库的 `tools/publish_24.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_24.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.4.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_24.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.4.md](references/release-2.4.md)。
 
 ## 1.6 启动与设置
 
@@ -209,7 +229,7 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1 与 2.3 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1、2.3 与 2.4 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 export C="$(mktemp -d)"

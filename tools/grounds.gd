@@ -85,7 +85,19 @@ func plaza(p:Vector2)->bool:
 	if near(p,Vector2(-835,608),18,12):return true
 	return false
 
+func stadium(p:Vector2)->bool:
+	var q=(p-Vector2(-325.4,717.)).rotated(deg_to_rad(10.4))
+	return q.x>=(-66.5 if absf(q.y)<48. else -60.) and q.x<=68. and absf(q.y)<=93.
+
+func clear_verge(p:Vector2)->bool:
+	if stadium(p):return false
+	if not near(p,Vector2(-343.,742.),165.,158.):return true
+	for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		if surface(p+offset*.76) in [2,3]:return false
+	return true
+
 func in_area(p:Vector2)->bool:
+	if near(p,Vector2(-416.,800.),228.,187.):return true
 	if jingxin(p) or near(p,Vector2(0,230),140,90):return true
 	if near(p,Vector2(-880,800),104,97) or near(p,Vector2(-674,720),67,68) or near(p,Vector2(-617,976),78,83):return true
 	if near(p,Vector2(-166.478,196.301),3.,3.):return true
@@ -100,7 +112,7 @@ func south_lawn(p:Vector2)->bool:
 	return near(p,Vector2(0,317),50,11) or near(p,Vector2(4,330),131,5) or near(p,Vector2(5,432),130,5)
 
 func open_ground(p:Vector2)->bool:
-	if south_lawn(p) or near(p,Vector2(7,380),136,56):return false
+	if not clear_verge(p) or south_lawn(p) or near(p,Vector2(7,380),136,56):return false
 	if plaza(p) or tree_seats(p) or surface(p)!=1:return false
 	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		if surface(p+d*1.0)!=1:return false
@@ -200,7 +212,7 @@ func _initialize():
 		var p=points[i]
 		if p in rings or jingxin_bed(p):continue
 		if absf(absf(p.y-223.9)-3.72)<.05 and p.x>=-133.1 and p.x<=-108.9:continue
-		if not (south_lawn(p) or surface(p) in [2,3] or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
+		if not (not clear_verge(p) or south_lawn(p) or surface(p) in [2,3] or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
 		var found=false
 		for dist in range(2,74):
 			for j in 34:
@@ -245,7 +257,7 @@ func _initialize():
 			if jingxin(p) and (jingxin_bed(p) or block[0]==4):
 				kept.append_array(buf.slice(j,j+16))
 				continue
-			if surface(p) in [2,3] or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
+			if stadium(p) or surface(p) in [2,3] or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
 				removed+=1
 				continue
 			kept.append_array(buf.slice(j,j+16))

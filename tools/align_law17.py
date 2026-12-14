@@ -119,12 +119,12 @@ def yifu(palette):
             b.flat(u, y0+(y1-y0)*i/n, .021, w, .24, dark)
 
     path(-63., 16., 51.2, 9.7)
-    path(-66., -92.7, -19.4, 9.4)
+    path(-66., -59.9, -19.4, 9.4)
     # South court and the paired short connections to Chuangxin Road.
-    field(-25.3, 6.7, -66.1, -47.6, 7, 4)
-    path(-15.7, -92.7, -66.1, 6.4)
-    path(-1.1, -92.7, -66.1, 5.6)
-    b.flat(-44., -59.1, .007, 37.5, 3.81, rose)
+    field(-25.3, 6.7, -54.5, -47.6, 7, 2)
+    path(-15.7, -59.9, -54.5, 6.4)
+    path(-1.1, -59.9, -54.5, 5.6)
+    b.flat(-44., -51.1, .007, 37.5, 3.81, rose)
     # Connect the north auxiliary lobby and the side of the tiered halls.
     path(-3.4, 44.93, 51.2, 9.6)
     b.flat(49.45, -16.91, .012, 33.52, 4.2, rose)
