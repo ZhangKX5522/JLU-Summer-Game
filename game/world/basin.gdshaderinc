@@ -5,15 +5,24 @@ uniform sampler2D banks:source_color,filter_linear_mipmap,repeat_disable;
 // Reproject each reflected ray to a horizontal shoreline ellipse. The
 // captured tree line stays attached to the bank even at grazing angles.
 vec3 bank(vec3 ray,vec3 fallback){
- float row=step(-648.,loc.z);
+ bool yan=loc.x< -1200.;
+ float row=yan?2.:step(-648.,loc.z);
  vec2 origin=mix(vec2(69.,-715.),vec2(84.,-599.),row);
  vec2 radii=mix(vec2(65.,69.),vec2(53.,29.),row);
- vec2 dp=(loc.xz-origin)/radii;
- vec2 dr=ray.xz/radii;
+ // Yan Lake shares Mayflower's rotated axes. Intersect in that frame,
+ // then sample sky directions in the original world orientation.
+ mat2 basis=mat2(1.);
+ if(yan){
+  origin=vec2(-1365.8,-1070.9);
+  radii=vec2(74.,49.);
+  basis=mat2(vec2(-.8364,-.5481),vec2(-.5481,.8364));
+ }
+ vec2 dp=(basis*(loc.xz-origin))/radii;
+ vec2 dr=(basis*ray.xz)/radii;
  float a=max(dot(dr,dr),.000001);
  float b=dot(dr,dp);
  float t=(sqrt(max(.00001,b*b-a*(dot(dp,dp)-1.)))-b)/a;
- vec3 v=normalize(loc+max(3.,t)*ray-vec3(origin.x,.65+.82*row,origin.y));
+ vec3 v=normalize(loc+max(3.,t)*ray-vec3(origin.x,row==1.?1.47:.65,origin.y));
  float side=0.;
  vec2 uv;
  if(abs(v.z)>abs(v.x)){
@@ -23,7 +32,7 @@ vec3 bank(vec3 ray,vec3 fallback){
   side=v.x>0.?1.:3.;
   uv=vec2(v.z/v.x,-v.y/abs(v.x));
  }
- vec2 coord=(vec2(side,row)+clamp(uv*.5+.5,vec2(.012),vec2(.988)))/vec2(4.,2.);
+ vec2 coord=(vec2(side,row)+clamp(uv*.5+.5,vec2(.012),vec2(.988)))/vec2(4.,3.);
  vec3 tree=textureLod(banks,coord,1.4).rgb;
  float fade=(1.-smoothstep(.165,.46,abs(v.y)))*(1.-smoothstep(1.12,1.34,length(dp)));
  return mix(fallback,tree*vec3(.82,.87,.94),fade*bounce);

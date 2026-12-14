@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '1.7.0'
+VERSION = '1.8.0'
 TAG = 'v' + VERSION
-TITLE = f'向晚 · 吉林大学 {TAG} ｜ 拾级而上'
-NOTES = Path('references/release-1.7.md')
+TITLE = f'向晚 · 吉林大学 {TAG} ｜ 楼下见'
+NOTES = Path('references/release-1.8.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -97,7 +97,7 @@ def package(src, dist, name, source, licenses):
 WASD 移动，Shift 跑步，鼠标环视，滚轮缩放。
 靠近单车或座椅按 E 交互，再按 E 下车或起身。
 骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
-M 打开地图。点击地图或选取地标，按 Enter 确认传送。
+M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
 B 切换配乐，H 显示或隐藏界面，F11 切换全屏。
 
 游戏说明和问题反馈

@@ -8,14 +8,14 @@ bpy.context.scene.frame_set(1)
 import sys
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(root/'tools'))
-import signs,reveals,riprap,terrace
+import signs,reveals,riprap,terrace,finishes18
 terrace.write(root)
 import steps17
 walking=steps17.Walking()
 windows=0
 import scene17
 scene17.apply(root)
-import align_central,align_ding17,align_law17,align_grade17
+import align_central,align_ding17,align_law17,align_grade17,align_portals18
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]
 def params(m):
@@ -51,6 +51,8 @@ def params(m):
  elif any(a in s for a in ['黄石','挑檐','花岗岩','墙','砂岩','暖灰','板岩','外墙','曲面石','石材','水泥','混凝土','灰石','涂料','石灰','石子','陶板','勒脚','细凿基座','灰白','白灰','灰色磨光石','檐口','压顶','石板']):t=12
  elif any(a in s for a in ['标线','交通黄']):t=13
  elif any(a in s for a in ['乳白玻璃','灯管','灯罩','门灯']):t=14
+ scan=finishes18.finish(s)
+ if scan and t in (0,4,7,12,17,24):t=scan
  return [*rgb,t,rough,met]
 def fetch(col,field,n,dtype='f'):
  out=np.empty(len(col)*n,dtype=dtype);col.foreach_get(field,out);return out.reshape(-1,n)
@@ -82,10 +84,12 @@ for ob in bpy.context.scene.objects:
   lo[:,1]=a[:,1]=-.6;hi[:,1]=b[:,1]=1.6
   coll.extend([np.stack([lo,hi,a],1),np.stack([hi,b,a],1)])
  y=vs[:,:,1];bot=y.min(1);top=y.max(1);cen=vs.mean(1)
- solid=(top>.37)&(bot<3.6)&(top-bot>.32)&(area>.018)&(abs(norm[:,1])<.72)&~np.isin(ids,[6,7,9,10,11,13])
+ solid=(top>.37)&(bot<3.6)&(top-bot>.32)&(area>.018)&(abs(norm[:,1])<.72)&~np.isin(ids,[6,7,9,10,11,13,30])
+ if name.startswith(('南清湖 · 清湖题石','晏湖 · 晏湖题石')):
+  solid=(top>.03)&(area>.0000001)
  # Exact silhouettes for motion, including the full kerb and ramp profile.
  treads=None
- entry=next((mod for mod in (align_ding17,align_law17) if mod.is_entry(name)),None)
+ entry=next((mod for mod in (align_ding17,align_law17,align_portals18) if mod.is_entry(name)),None)
  if entry:
   treads=entry.walkable(name,vs,norm,mi,mesh)
   walking.add(name,vs[treads],5)
@@ -115,8 +119,8 @@ for ob in bpy.context.scene.objects:
  if not name.startswith(('湖岸 ·','西北门 · 细叶','五月花 · 水柱','老行政楼前')):
   coll.append(vs[solid][:,::-1])
  # The ground sampling mask also drives minimap, AO and prop placement.
- wall=(top>3.45)&(top<81)&(area>.6)&(abs(norm[:,1])>.57)&(ids!=7)&(ids!=11)
- ground=(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
+ wall=(top>3.45)&(top<81)&(area>.6)&(abs(norm[:,1])>.57)&(ids!=7)&(ids!=30)&(ids!=11)
+ ground=(ids!=30)&(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
  if name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场')):
   ground|=(top<.36)&(area>.003)&(norm[:,1]>.57)&np.isin(ids,[2,3,12])
  if treads is not None:
@@ -137,8 +141,11 @@ for ob in bpy.context.scene.objects:
   ids[np.array([m.name.startswith('覆盖木屑') for m in mesh.materials])[mi]]=19.
   print('Shore rock faces',int(rocks.sum()))
  # Single layer ground, no sides. Stream high and low detail separately.
- small=(ids==18)|(area<.016)|(ids==7)|(ids==11)
- if name.startswith("鼎新 · 魏碑"):small[:]=False
+ small=(ids==30)|(ids==18)|(area<.016)|(ids==7)|(ids==11)
+ if name.startswith(("鼎新 · 魏碑","清湖题石")):small[:]=False
+ small[ids==29]=False
+ if '公寓' in name:
+  small[ids==16]=False
  if name.startswith(('草叶','西北门 · 细叶','湖岸 ·','老行政楼前')):small[:]=True
  if name.startswith(('五月花 · 水柱',)):small[:]=True
  special=np.select([ids==22,ids==5,ids==6,np.isin(ids,[8,9,10]),ids==11,small],[7,5,2,3,4,1],default=0)
@@ -155,6 +162,13 @@ for ob in bpy.context.scene.objects:
  if name.startswith('清湖 · 环湖步道'):
   smooth=fetch(mesh.vertices,'normal',3)[f][:,:,[0,2,1]].copy();smooth[:,:,2]*=-1
   norm3[rocks]=smooth[rocks]
+ if (ids==29).any():
+  smooth=fetch(mesh.vertices,'normal',3)[f][:,:,[0,2,1]].copy()
+  smooth[:,:,2]*=-1
+  # Keep the cut inscription planar. Sharing normals with the walls of the
+  # recessed strokes would send dark fans across the polished face.
+  rim=(ids==29)&np.asarray([m.name.startswith('清湖题石 · 风化侧棱') for m in mesh.materials])[mi]
+  norm3[rim]=smooth[rim]
  if name.startswith(('五星红旗','蓝旗')):
   # Store local drape reference, then animate in the wind shader.
   width=3.8 if '五星' in name else 3.18
@@ -175,7 +189,11 @@ for ob in bpy.context.scene.objects:
    keep &= ~rocks
   if keep.any():
    kind=int(v)%8
-   chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1),uv[keep][:,::-1] if kind in (3,5) else None))
+   surface_uv=uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1)
+   if (ids[keep]==30).any():
+    leaf=ids[keep]==30
+    surface_uv[leaf]=uv[keep][:,::-1][leaf]
+   chunks[int(v)].append((vs[keep][:,::-1],norm3[keep][:,::-1],np.repeat(colors[keep,None,:],3,1),surface_uv,uv[keep][:,::-1] if kind in (3,5) else None))
 walking.write(root)
 # Local ground replaces the full-campus plane after it has populated the survey.
 ground=terrace.ground()

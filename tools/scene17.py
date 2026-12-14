@@ -4,7 +4,7 @@ from importlib import import_module
 REVISIONS=(
     'teaching','north','legacy','sports','east','lisiguang','qing',
     'routes','may','dining','lawn','dingxin','central','jingxin',
-    'ding17','law17','grade17','walk17',
+    'ding17','law17','grade17','portals18','dorm18','garden18','fabric18','walk17',
 )
 
 def apply(root):

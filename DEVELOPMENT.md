@@ -36,22 +36,28 @@
 
 [场景依据与检查方法](references/atlas.md)记录地图操作、北苑高程、树下环凳与各地块的实景资料。离线脚本在内存里调整原始 Blender 模型，游戏和航拍工程分别导出。地形、树位或建筑改动后，重新烘焙并以 768 × 768 的方形窗口运行 tools/reflections.gd，再重新导入资源。
 
-## 1.7 路面与楼梯
+## 1.8 建筑、题名与地图
 
-游戏与[航拍工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/master/docs/Revision17.md)共用 `tools/scene17.py` 的场景生成步骤。车道和人行道使用同一组弯道采样点。人行面在平面上扣除车道、出入口与栈道后再生成路缘。四米见方的稀疏索引 `world/footways.jlu` 保存 93,194 个实际可走三角面，补充半米地表。角色按脚下三角面和地势求高，踏步的竖直封边退出横向阻挡，门框、围栏和扶手仍参与碰撞。
+[照片与实机核对](references/review18.md)记录入口、湖石与材质来源。场景生成顺序由 `tools/scene17.py` 管理，`align_portals18.py`、`align_dorm18.py`、`align_garden18.py` 与 `align_fabric18.py` 在人行道裁切前执行。公寓楼名字形随模型导出，地图界面的中文用 `tools/subset.py` 生成。地图选点由稳定的编号和坐标关联，新增地标时追加到 `game/ui/atlas.gd` 的 NAMES，检查分类与默认朝向。缩放后被隐藏的点仍可从分类列表进入。
 
-[分区实拍、误差和本版测试](references/review17.md)记录 64 条道路、两侧人行道及 83 段矩形楼梯的通行情况。完成文末的离线重建并导入 Godot 资源后，在仓库根目录执行以下命令。根据安装位置设置 `C`，并将 `blender` 和 `godot` 换成对应可执行文件。
+图像资源位于 `game/world/materials/`，每组包括颜色、OpenGL 法线和粗糙度。Blender 端按同名材质使用同一批影像。离线反射工具用 16 个建筑机位与 3 个湖面机位采集四向视图，生成 `local_sky.jpg` 与 `waterline.jpg`。换过模型后按文末步骤重新烘焙。地图检查工具加 `--snapshot` 并在窗口模式下运行，会额外保存总览、宿舍、晏湖与清湖桥截图。
+
+## 路面与楼梯
+
+游戏与[航拍工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/0b7d666/docs/Revision18.md)共用 `tools/scene17.py` 的场景生成步骤。车道和人行道使用同一组弯道采样点。人行面在平面上扣除车道、出入口与栈道后再生成路缘。四米见方的稀疏索引 `world/footways.jlu` 保存 93,210 个实际可走三角面，补充半米地表。角色按脚下三角面和地势求高，踏步的竖直封边退出横向阻挡，门框、围栏和扶手仍参与碰撞。
+
+[分区实拍、误差和本版测试](references/review18.md)记录 64 条道路、两侧人行道及 85 段矩形楼梯的通行情况。完成文末的离线重建并导入 Godot 资源后，在仓库根目录执行以下命令。根据安装位置设置 `C`，并将 `blender` 和 `godot` 换成对应可执行文件。
 
 ```sh
 blender --factory-startup -b "$C/JLU.blend" --disable-autoexec --python-exit-code 1 -P "$PWD/tools/check_roads.py"
 python3 tools/check_flights.py
-for test in network sidewalks flights entrances grade fields lakes library jingxin willows map; do
+for test in network sidewalks flights entrances portals dorms grade fields lakes library jingxin willows map; do
   godot --headless --path game -s "$PWD/tools/check_$test.gd" -- --check || exit 1
 done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
 
-公开仓库的 `tools/publish_17.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_17.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.7.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_17.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.7.md](references/release-1.7.md)。
+公开仓库的 `tools/publish_18.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_18.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.8.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_18.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.8.md](references/release-1.8.md)。
 
 ## 1.6 启动与设置
 
@@ -143,7 +149,7 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.7 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 export C="$(mktemp -d)"

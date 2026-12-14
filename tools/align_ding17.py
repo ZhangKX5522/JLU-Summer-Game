@@ -4,12 +4,11 @@ Keep direct, named walk surfaces. The same triangles used for rendering
 are the source for the two flights, kerb-level landings and driving arcs.
 """
 from math import sin, cos, pi, hypot
-from random import Random
 import zlib
 from base64 import b64decode
 import bpy
 import numpy as np
-from core import Batch, mat, line, asphalt, plinth, paving, soil, bark, leaves
+from core import Batch, mat, line, asphalt, plinth, paving, soil, bark
 from align_routes import strip_mesh
 
 MAIN=('鼎新 · 北门入口','鼎新 · 南门入口')
@@ -270,42 +269,8 @@ def forecourts():
     finish(b)
 
 def gardens_south(guards):
-    """A clipped low hedge and distinct, layered evergreen crowns."""
-    rng=Random(17716)
-    b=Batch('鼎新南广场 · 弧道间松柏和绿篱')
-    leaf=[mat('鼎新 · 常绿乔木'+str(i),c,.86,0,d,6,.038)
-          for i,(c,d) in enumerate([('252f1c','52653a'),('344827','657e42'),('40512a','758649')])]
-    def spray(x,y,z,r,h,a,m):
-        # Irregular tapered clusters of needles. The broken silhouette
-        # keeps gaps between the boughs in oblique backlight.
-        ring=[]
-        tips=[]
-        for j in range(9):
-            angle=a+j*2*pi/9
-            radius=r*rng.uniform(.53,1.23)
-            ring.append((x+radius*cos(angle),y+radius*sin(angle),z+h*rng.uniform(-.35,.19)))
-            tips.append((x+.54*radius*cos(angle+.26),y+.54*radius*sin(angle+.26),z+h*rng.uniform(.24,.82)))
-        verts=ring+tips+[(x+r*.12,y-r*.18,z+h*.86),(x,y,z-.46*h)]
-        b.geom(verts,[(i,(i+1)%9,(i+1)%9+9,i+9) for i in range(9)]+
-               [(i+9,(i+1)%9+9,18) for i in range(9)]+[((i+1)%9,i,19) for i in range(9)],m)
-    def evergreen(x,y,h,a):
-        b.tube((x,y,.1),(x,y,h*.88),.192,bark,10,.048)
-        for j in range(7):
-            z=.275+j*.093
-            reach=h*(.364-j*.035)
-            count=9-j//2
-            for k in range(count):
-                az=a+2*pi*(k+.45*(j%2))/count+rng.uniform(-.15,.15)
-                r=reach*rng.uniform(.72,1.04)
-                x1,y1=x+r*.72*cos(az),y+r*.72*sin(az)
-                z1=h*(z+rng.uniform(-.047,.023))
-                b.tube((x,y,z1-.17),(x1,y1,z1),.051,bark,5,.017)
-                spray(x1,y1,z1,r*.50,.14*h,az,leaf[rng.randrange(2)+int(j>4)])
-                if j<5:
-                    for sign in (-1,1):
-                        spray(x1+r*.24*cos(az+sign),y1+r*.24*sin(az+sign),
-                              z1+rng.random()*.33,r*.29,.087*h,az,leaf[rng.randrange(3)])
-        spray(x,y,h*.85,h*.098,h*.16,a,leaf[1])
+    """Hardscape and trunk colliders. See align_garden18 for planting."""
+    b=Batch('鼎新南广场 · 弧道间树池')
     for s in (-1,1):
         # Bed bounds stay within the inner ellipse, clear of both mouths.
         pts=[(10.,243.3),(14.,243.3),(22.,244.),(29.,245.6),
@@ -315,12 +280,8 @@ def gardens_south(guards):
         for p,q in zip(loop,loop[1:]+loop[:1]):
             b.line(p[:2],q[:2],.187,.198,plinth)
             wall(b,p[:2],q[:2],(.04,.04),(.187,.187),plinth)
-        for i in range(45):
-            x=10.5+.654*i
-            spray(s*x,251.98,.323,rng.uniform(.42,.54),rng.uniform(.25,.34),i,leaves[int(rng.random()>.68)])
-        for x,y,h in [(14.5,247.1,6.65),(21.,248.3,8.32),(26.8,248.6,6.59),(33.7,249.83,6.86)]:
-            evergreen(s*x,y,h*rng.uniform(.92,1.08),rng.uniform(0,pi))
-            guards.tube((s*x,y,.062),(s*x,y,1.83),.173,bark,8)
+        for x,y in [(14.5,247.1),(21.,248.3),(26.8,248.6),(33.7,249.83)]:
+            guards.tube((s*x,y,.062),(s*x,y,1.83),.11,bark,8,.079)
     finish(b)
 
 def apply(root):

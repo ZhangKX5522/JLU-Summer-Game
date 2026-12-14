@@ -12,6 +12,12 @@ const INK=Color("111f24")
 const DIM=Color("a1b6b3")
 const PANEL=Color("101f25fa")
 const ROWS=11
+const GROUPS=["全部","教学","宿舍","餐饮","运动","风景","校门"]
+# IDs are stable across filters. Map pins and keyboard input both index NAMES.
+var group:=0
+var places:Array[int]=[]
+var texts:Dictionary={}
+var group_hover:=-1
 const ORIGIN=Vector2(1131,512)
 const OVERVIEW=Vector2(-556,651)
 const GO=Rect2(1507,961,334,70)
@@ -33,6 +39,45 @@ const NAMES=[
 	["翔远餐厅",-423,825,-417.4,794.6],["鹏程餐厅",-470,763,-447.4,763.1],
 	["匡亚明楼",-590,1115,-570,1151],["王湘浩楼",-701.2,1128.43,-703,1172],
 	["鼎新南广场西侧环凳",68.6,412.6,70.25,415.8],["鼎新南广场东侧环凳",-84,383.5,-87,385.5],
+	["唐敖庆楼",-1124.,929.,-1162.,875.],["晏湖",-1336.,1118.,-1364.,1069.],
+	["逸夫图书馆",-654.,764.,-660.,732.],["法学楼",-641.,960.,-611.,955.],
+	["法学图书馆",-578.,949.,-595.,952.],["吕振羽楼",-665.,864.,-634.,859.],
+	["东荣大厦",-1096.,1129.,-1070.,1169.],["麦克德尔米德实验室",-868.,720.,-897.,700.],
+	["鼎新图书馆",-116.,224.,-87.,224.],["鼎新南门",0.,286.,0.,236.],
+	["逸夫教学楼南广场",-887.,849.,-895.,814.],["北苑篮球场",-322.,595.,-330.,577.],
+	["北苑小球场",-265.,567.,-296.,568.],["北清湖栈道",123.51,574.24,84.,599.],
+	["清湖题名石",70.5,785.55,69.49,781.35],["清湖水榭",87.6,650.,95.,649.],
+	["西南门",206.,993.,215.,991.],["五月花喷泉",-1057.9,1038.8,-1067.8,1023.84],
+	["唐敖庆楼东翼",-1181.,946.,-1203.,965.],["唐敖庆楼西翼",-1085.,885.,-1068.,872.],
+	["法学楼B座",-599.,1050.,-603.,1028.],["逸夫报告厅",-704.,737.,-685.,733.],
+	["鼎新楼旗台",11.,127.,0.,136.],["晏湖西岸",-1295.,1028.,-1354.,1068.],
+	["敬信楼北门",112.,813.,116.5,823.5],
+	# Residential entrances
+	["北苑一公寓",-346.9,440.87,-347.14,432.87],
+	["北苑二公寓",-354.0,153.05,-354.0,145.05],
+	["北苑三公寓",-181.46,369.29,-192.16,369.08],
+	["北苑四公寓",-189.72,94.47,-197.71,94.66],
+	["南苑一公寓",-309.8,999.92,-311.19,991.74],
+	["南苑二公寓",-152.22,980.05,-162.15,981.87],
+	["南苑三公寓",-291.6,1095.58,-293.18,1087.74],
+	["南苑四公寓",-124.56,1079.86,-132.52,1080.66],
+	["南苑五公寓",-138.99,1164.78,-140.48,1156.92],
+	["南苑六公寓",142.22,1063.13,148.81,1058.6],
+	["南苑七公寓",-65.78,1002.29,-68.54,994.78],
+	["南苑八公寓",-100.3,1064.91,-89.95,1062.2],
+	["南苑九公寓",98.12,1075.53,90.15,1074.89],
+	["文苑一公寓",-562.54,671.34,-561.26,679.24],
+	["文苑二公寓",-554.14,720.64,-552.86,728.54],
+	["文苑三公寓",-545.74,769.94,-544.46,777.84],
+	["文苑四公寓",-537.34,819.24,-536.06,827.14],
+	["文苑五公寓",-510.54,663.08,-509.26,670.98],
+	["文苑六公寓",-502.14,712.38,-500.86,720.28],
+	["文苑七公寓",-493.74,761.68,-492.46,769.58],
+	["文苑八公寓",-485.34,810.98,-484.06,818.88],
+	["文苑九公寓",-509.82,860.0,-508.43,867.88],
+	["王湘浩楼东门",-746.83,1179.86,-731.96,1177.24],
+	["敬信楼 EMBA 教育中心",126.10,807.51,132.46,816.49],
+	["晏湖题名石",-1319.49,1117.77,-1321.05,1111.74],
 ]
 # Outline follows the playable main campus. Reject the horizon and disconnected
 # contextual buildings. Building and water safety are checked separately.
@@ -54,6 +99,32 @@ var moved=false
 var markers:Array[Rect2]=[]
 var style=StyleBoxFlat.new()
 
+func category(i:int)->int:
+	var title:String=NAMES[i][0]
+	if "公寓" in title or title.ends_with("舍"):return 2
+	if "餐厅" in title:return 3
+	if title.ends_with("体育馆") or title in ["中心运动场","足球训练场","篮球场","北苑篮球场","北苑小球场"]:return 4
+	if title in ["东门","北门","西北门","西南门"]:return 6
+	if title in ["北清湖","清湖桥","南清湖","晨园","晏湖","鼎新南门","北清湖栈道","清湖水榭","五月花喷泉","鼎新楼旗台"] or title.ends_with("广场") or title.ends_with("环凳") or title.ends_with("题名石"):return 5
+	return 1
+
+func group_tab(i:int)->Rect2:
+	return Rect2(901.+i*102.,29.,92.,54.)
+
+func filter_places(index:int):
+	group=posmod(index,GROUPS.size())
+	places.clear()
+	for i in NAMES.size():
+		if group==0 or category(i)==group:places.append(i)
+	first=0
+	focus_row=-1
+	group_hover=-1
+	chosen=false
+	pick=-1
+	warning=""
+	overview()
+	queue_redraw()
+
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -73,8 +144,7 @@ func show_chart():
 	pick=-1
 	first=0
 	focus_row=-1
-	warning=""
-	overview()
+	filter_places(0)
 	show()
 	queue_redraw()
 
@@ -85,6 +155,7 @@ func dismiss():
 	if was_captured:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func overview():
+	texts.clear()
 	markers.clear()
 	center=OVERVIEW
 	scale_map=.511
@@ -102,12 +173,21 @@ func label(i:int)->Vector2:
 	return Vector2(NAMES[i][1],NAMES[i][2])
 
 func choose(i:int):
-	pick=posmod(i,NAMES.size())
+	var id=posmod(i,NAMES.size())
+	if not places.has(id):filter_places(0)
+	pick=id
 	spot=label(pick)
 	chosen=true
-	first=clampi(first,pick-ROWS+1,pick)
+	var pos=places.find(pick)
+	first=clampi(first,pos-ROWS+1,pos)
 	warning=""
-	if not Rect2(503,170,1220,625).has_point(screen(spot)):
+	# Separate nearby destinations when selecting from the list.
+	var resolve=scale_map
+	for other in places:
+		if other!=pick:resolve=maxf(resolve,minf(3.25,39./maxf(1.,spot.distance_to(label(other)))))
+	if resolve>scale_map+.02 or not Rect2(503,170,1220,625).has_point(screen(spot)):
+		scale_map=resolve
+		texts.clear()
 		center=spot
 		markers.clear()
 	queue_redraw()
@@ -138,13 +218,23 @@ func zoom_map(p:Vector2,k:float):
 	clamp_view()
 
 func clamp_view():
+	texts.clear()
 	markers.clear()
 	center=center.clamp(Vector2(-1510,0),Vector2(366,1280))
 	queue_redraw()
 
 func hit(p:Vector2)->int:
+	var winner=-1
+	var nearest=INF
 	for i in markers.size():
-		if markers[i].has_point(p):return i
+		if not markers[i].has_point(p):continue
+		var d=p.distance_squared_to(markers[i].get_center())
+		if d<nearest:
+			winner=i
+			nearest=d
+	if winner>=0:return winner
+	for i in texts:
+		if texts[i].has_point(p):return i
 	return -1
 
 func _input(event):
@@ -152,8 +242,14 @@ func _input(event):
 	get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed:
 		var k=Bindings.event_code(event)
-		if k in [KEY_UP,KEY_DOWN]:
-			choose((pick if chosen and pick>=0 else (-1 if k==KEY_DOWN else 0))+(1 if k==KEY_DOWN else -1))
+		if k in [KEY_UP,KEY_DOWN,KEY_PAGEUP,KEY_PAGEDOWN]:
+			var step_size=ROWS if k in [KEY_PAGEUP,KEY_PAGEDOWN] else 1
+			var delta=step_size if k in [KEY_DOWN,KEY_PAGEDOWN] else -step_size
+			var row=places.find(pick)
+			if row<0:row=-delta if delta>0 else -1-delta
+			choose(places[posmod(row+delta,places.size())])
+		elif k==KEY_TAB and not event.echo:
+			filter_places(group+(-1 if event.shift_pressed else 1))
 		elif not event.echo:
 			if k==Bindings.code("map") or k==KEY_ESCAPE:
 				dismiss()
@@ -173,7 +269,11 @@ func _input(event):
 				center-=world(p)-world(previous)
 				clamp_view()
 			previous=p
-		focus_row=first+int((p.y-LIST.position.y)/57) if LIST.has_point(p) else -1
+		var row=first+int((p.y-LIST.position.y)/57)
+		focus_row=places[row] if LIST.has_point(p) and row<places.size() else -1
+		group_hover=-1
+		for i in GROUPS.size():
+			if group_tab(i).has_point(p):group_hover=i
 		queue_redraw()
 		return
 	if event is not InputEventMouseButton:return
@@ -192,17 +292,23 @@ func _input(event):
 		return
 	if event.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 		var s=1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1
-		if p.x<450:first=clampi(first-2*s,0,NAMES.size()-ROWS)
+		if p.x<450:first=clampi(first-2*s,0,maxi(places.size()-ROWS,0))
 		else:zoom_map(p,pow(1.24,s))
 	elif event.button_index==MOUSE_BUTTON_RIGHT:
 		chosen=false
 		warning=""
 		pick=-1
 	elif event.button_index==MOUSE_BUTTON_LEFT:
+		for i in GROUPS.size():
+			if group_tab(i).has_point(p):
+				filter_places(i)
+				return
 		if CLOSE.has_point(p):dismiss()
 		elif GO.has_point(p):confirm()
 		elif HOME.has_point(p):overview()
-		elif LIST.has_point(p):choose(first+int((p.y-LIST.position.y)/57.))
+		elif LIST.has_point(p):
+			var row=first+int((p.y-LIST.position.y)/57.)
+			if row<places.size():choose(places[row])
 		elif Rect2(1672,772,69,59).has_point(p):zoom_map(ORIGIN,.72)
 		elif Rect2(1751,772,69,59).has_point(p):zoom_map(ORIGIN,1.39)
 		elif p.x>450 and p.y>109 and p.y<925:
@@ -224,8 +330,11 @@ func box(r:Rect2,color:Color,corner:int=8):
 
 func pin(i:int):
 	var q=screen(label(i))
-	markers.append(Rect2())
+	# A dense group is expanded on selection or zoom. Keep priority pins
+	# at their surveyed positions, never displace them into other buildings.
+	if pick!=i and markers.any(func(r):return r.has_area() and r.get_center().distance_squared_to(q)<921.):return
 	if not Rect2(475,132,1360,755).has_point(q):return
+	if Rect2(1650,750,193,173).has_point(q) or Rect2(1716,139,114,114).has_point(q):return
 	var current=pick==i
 	var c=GOLD if current else WHITE
 	var r=17. if current else 12.
@@ -244,14 +353,23 @@ func _draw():
 	for x in range(0,1921,96):draw_line(Vector2(x,0),Vector2(x,1080),Color(1,1,1,.026))
 	for y in range(0,1081,96):draw_line(Vector2(0,y),Vector2(1920,y),Color(1,1,1,.026))
 	markers.clear()
-	for i in NAMES.size():pin(i)
+	markers.resize(NAMES.size())
+	texts.clear()
+	var priority=[pick,0,32,33,13,16,14,8,4,17,6,2,15,12,19,23,34,35,37,38]
+	for i in places:
+		if not priority.has(i):priority.append(i)
+	var drawn={}
+	for i in priority:
+		if places.has(i) and not drawn.has(i):
+			pin(i)
+			drawn[i]=true
 	# Give labels space at each zoom and preserve the selected label.
 	var occupied=markers.duplicate()
-	var order=[pick,0,13,16,14,8,4,17,6,2,15,12,19,23]
-	for i in NAMES.size():
-		if not order.has(i):order.append(i)
-	var drawn={}
-	for i in order:
+	occupied.append(Rect2(1660,763,172,148))
+	occupied.append(Rect2(1722,151,98,95))
+	occupied.append(Rect2(screen(player())-Vector2(24,24),Vector2(48,48)))
+	drawn.clear()
+	for i in priority:
 		if i<0 or drawn.has(i) or not markers[i].has_area():continue
 		var q=screen(label(i))
 		var title=NAMES[i][0]
@@ -263,7 +381,7 @@ func _draw():
 			box(rect,GOLD if pick==i else Color("102128e5"),5)
 			text_at(rect.position.x+9,rect.position.y+22,title,CN,18,INK if pick==i else WHITE)
 			occupied.append(rect.grow(3))
-			markers[i]=markers[i].merge(rect)
+			texts[i]=rect
 			drawn[i]=true
 			break
 	var me=screen(player())
@@ -283,21 +401,26 @@ func _draw():
 	text_at(188,72,"Jilin University",SCRIPT,41,WHITE)
 	text_at(501,69,"校园地图",CN,32,WHITE)
 	text_at(675,67,"CENTRAL CAMPUS",NUM,23,DIM)
+	for i in GROUPS.size():
+		var tab=group_tab(i)
+		if group==i or group_hover==i:box(tab,GOLD if group==i else Color("2a3b3f"))
+		text_at(tab.position.x+24,65,GROUPS[i],CN,22,INK if group==i else WHITE)
 	box(CLOSE,Color("2a3b3f"))
 	var close_text=Bindings.label("map")+"   关闭"
 	text_at(CLOSE.get_center().x-CN.get_string_size(close_text,0,-1,21).x*.5,65,close_text,CN,21,WHITE)
 	text_at(73,178,"快速传送",CN,27,WHITE)
-	text_at(314,176,"%02d – %02d  /  %d"%[first+1,first+ROWS,NAMES.size()],NUM,21,DIM)
+	text_at(314,176,"%02d – %02d  /  %d"%[first+1,mini(first+ROWS,places.size()),places.size()],NUM,21,DIM)
 	draw_line(Vector2(71,201),Vector2(407,201),Color("34494a"))
-	for row in ROWS:
-		var i=first+row
+	for row in mini(ROWS,places.size()-first):
+		var i=places[first+row]
 		var y=222.+row*57.
 		if i==pick or i==focus_row:box(Rect2(55,y,354,54),GOLD if i==pick else Color("233a3d"))
 		text_at(78,y+35,"%02d"%(i+1),NUM,21,INK if i==pick else GOLD)
 		text_at(133,y+35,NAMES[i][0],CN,21,INK if i==pick else WHITE)
-	draw_rect(Rect2(419,226,3,619),Color("354547"))
-	draw_rect(Rect2(419,226+first*619./NAMES.size(),3,ROWS*619./NAMES.size()),GOLD)
-	text_at(73,890,"滚轮翻页    /    方向键选择",CN,18,DIM)
+	if places.size()>ROWS:
+		draw_rect(Rect2(419,226,3,619),Color("354547"))
+		draw_rect(Rect2(419,226+first*619./places.size(),3,ROWS*619./places.size()),GOLD)
+	text_at(73,890,"Tab 切换分类    /    方向键选择",CN,18,DIM)
 	for pair in [[1672,"−"],[1751,"+"]]:
 		box(Rect2(pair[0],772,69,59),PANEL)
 		text_at(pair[0]+24,812,pair[1],CN,27,WHITE)
@@ -313,7 +436,7 @@ func _draw():
 	var title=NAMES[pick][0] if pick>=0 else "自选位置"
 	text_at(68,988,"目的地" if chosen else "当前位置",CN,18,DIM)
 	text_at(68,1031,title if chosen else game.hud.ZONES[game.hud.zone][2] if game.hud.zone>=0 else "中心校区",CN,28,GOLD if chosen else WHITE)
-	if chosen:text_at(340,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
+	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
 	text_at(504,1029,warning if warning else "传送到附近可通行的地面，骑行时单车同行",CN,20,GOLD if warning else DIM)
 	box(GO,GOLD if chosen else Color("30454a"))

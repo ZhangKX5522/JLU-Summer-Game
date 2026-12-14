@@ -66,7 +66,7 @@ class Walking:
         elif name.startswith(('中心图书馆 |','日新楼','逸夫教学楼 |','逸夫图书馆 |','唐敖庆楼 |','东门湖畔','学海街 |','火炬路 |','天河街 |','励志路 |','创新路 |')):
             # Side.entrance(): 16 cm risers, 34 cm runs and stone landings.
             m=(abs(z/.16-np.rint(z/.16))<.003)&(w>4.5)&(w<22.)&(d>.32)&(d<4.1)
-            m&=mat("灰白花岗岩","东区 | 珍珠灰石材","逸夫 · 乳白色外墙")
+            m&=mat("灰白花岗岩","东区 | 珍珠灰石材","唐敖庆 | 云灰石材","逸夫 · 乳白色外墙")
         if not m.any():return
         ids=i[m]
         self.add(name,vs[ids],5)

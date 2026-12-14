@@ -31,6 +31,8 @@ const ZONES=[
 	[-89,900,"湖畔餐厅","Hupan"],[-445,932,"中心体育馆","Gymnasium"],
 	[-828,602,"北门","North Gate"],[-819,697,"外语楼","Foreign Languages"],
 	[-544,628,"晨园","Chen Garden"],[-769,761,"萃文教学楼","Cuiwen Hall"],
+	[-1365,1071,"晏湖","Yan Lake"],[-532,751,"文苑","Wenyuan"],
+	[-906,676,"麦克德尔米德实验室","MacDiarmid Laboratory"],[-96,225,"鼎新图书馆","Dingxin Library"],
 	[203,993,"西南门","Southwest Gate"]]
 var game
 var chart:=TextureRect.new()
@@ -113,20 +115,6 @@ func draw_dial():
 	var north=v+Vector2(east.dot(n),back.dot(n))*(radius+4.)
 	dial.draw_circle(north,14,INK,true,-1,true)
 	dial.draw_string(NUM,north+Vector2(-5.7,6.2),"N",0,-1,19,PAPER)
-	for s in game.street.all:
-		if s==game.selected:continue
-		var delta=Vector2(s.pos().x,-s.pos().z)-point
-		if delta.length()>span*.89 or delta.length()<span*.135:continue
-		var a=v+Vector2(delta.dot(east),delta.dot(back))*radius/span
-		dial.draw_circle(a,10.,INK,true,-1,true)
-		if s.is_bike:
-			for side in [-1.,1.]:
-				dial.draw_circle(a+Vector2(4.3*side,2.4),2.7,SUN,false,1.6,true)
-			dial.draw_polyline(PackedVector2Array([a+Vector2(-4,2),a+Vector2(-2.3,-2.1),a+Vector2(3,-2.1),a+Vector2(4,2)]),SUN,1.6,true)
-		else:
-			dial.draw_line(a+Vector2(-5,-2),a+Vector2(5,-2),MINT,2.,true)
-			dial.draw_line(a+Vector2(-6,1),a+Vector2(6,1),MINT,1.6,true)
-			for k in [-4,4]:dial.draw_line(a+Vector2(k,1),a+Vector2(k,4),MINT,1.5)
 	var tri=PackedVector2Array([v+Vector2(0,-14),v+Vector2(10,10),v+Vector2(0,6),v+Vector2(-10,10)])
 	dial.draw_colored_polygon(tri,PAPER)
 	tri.append(tri[0])

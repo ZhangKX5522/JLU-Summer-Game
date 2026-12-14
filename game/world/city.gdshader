@@ -1,5 +1,17 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D granite_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D granite_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D granite_wear : filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D plaster_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D plaster_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D plaster_wear : filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D cement_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D cement_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D cement_wear : filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D wood_albedo : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D wood_relief : hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
+uniform sampler2D wood_wear : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D t_grass : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D t_road : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D t_brick : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
@@ -45,7 +57,15 @@ vec3 from_campus(vec3 ray, vec3 world, vec3 fallback,float blur){
  vec3 anchor=vec3((row-1.)*83.,4.,row==1.?-175.:-149.);
  float depth=36.;
  if(world.z < -248.){
-  if(world.x< -1240. && world.z< -1120.){
+  if(length(world.xz-vec2(-1162.,-875.))<91.){
+   row=12.;anchor=vec3(-1134.,5.,-915.);depth=62.;
+  }else if(length(world.xz-vec2(-701.,-1174.))<90.){
+   row=13.;anchor=vec3(-748.,4.,-1180.);depth=49.;
+  }else if(world.x< -470. && world.x> -570. && world.z< -653. && world.z> -873.){
+   row=14.;anchor=vec3(-520.,3.,-744.);depth=36.;
+  }else if(world.x> -280. && world.z< -946.){
+   row=15.;anchor=vec3(-179.,3.,-1010.);depth=41.;
+  }else if(world.x< -1240. && world.z< -1120.){
    row=11.;anchor=vec3(-1371.,4.,-1220.);depth=54.;
   }else if(length(world.xz-vec2(-321.,-932.))<82.){
    row=8.;anchor=vec3(-321.,4.,-967.);depth=31.;
@@ -78,7 +98,7 @@ vec3 from_campus(vec3 ray, vec3 world, vec3 fallback,float blur){
   col=v.x>0.?1.:3.;x=v.z/v.x;y=-v.y/abs(v.x);
  }
  vec2 uv=vec2(x,y)*.5+.5;
- vec2 coord=(vec2(col,row)+clamp(uv,vec2(.014),vec2(.986)))/vec2(4.,12.);
+ vec2 coord=(vec2(col,row)+clamp(uv,vec2(.014),vec2(.986)))/vec2(4.,16.);
  vec3 captured=textureLod(reflected_campus,coord,blur).rgb;
  float weight=(1.-smoothstep(.79,1.02,abs(y)))*mix(.36,1.,1.-smoothstep(depth*.7,depth*2.6,d));
  return mix(fallback,captured*vec3(.93,1.022,1.046),weight*bounce);
@@ -96,11 +116,28 @@ void fragment(){
  float dist=length(VERTEX);
  float occ=1.;float detail=0.;
  float fine=1.-smoothstep(5.,35.,dist);
- if(kind==24.){
+ if(kind==30.){
+  // Local coordinates follow each actual shoot. Preserve the silhouette
+  // when subpixel needles merge, rather than popping between meshes.
+  float side=abs(UV.x-.5)*2.;
+  float line=(UV.y-.32*side)*9.;
+  float aa=clamp(fwidth(line),.005,.48);
+  float lateral=abs(fract(line+.063*sin(17.*UV.y))-.5);
+  float resolved=1.-smoothstep(.19,.49,aa);
+  if(lateral<.105*resolved*smoothstep(.23,.93,side)) discard;
+  float ribs=1.-smoothstep(.014,.072+aa,lateral);
+  float spine=1.-smoothstep(.02,.094+fwidth(side),side);
+  float through=pow(max(0.,dot(normalize(wp-CAMERA_POSITION_WORLD),normalize(sunshine))),3.);
+  col*=.84+.27*UV.y+.27*resolved*(ribs+spine)+.17*noise2(w*6.8+relative_y);
+  EMISSION=col*vec3(1.09,.92,.45)*(.056+through*.58);
+  rough=.83;
+  metal=0.;
+ }else if(kind==24.){
   float scar=noise2(q*vec2(13.,2.)+noise2(q*vec2(3.,2.)));
   float fissure=noise2(q*vec2(65.,6.)+scar*1.7);
   col*=.42+.6*scar+.69*fissure;
-  col=mix(col,vec3(.395,.365,.322)*(.39+.67*fissure),.68*(1.-smoothstep(.52,.67,relative_y+scar*.2)));
+  float lime=(abs(wp.x)<40. && abs(wp.z+248.)<5.)?.08:.68;
+  col=mix(col,vec3(.395,.365,.322)*(.39+.67*fissure),lime*(1.-smoothstep(.52,.67,relative_y+scar*.2)));
   rough=.94;
  }else if(kind==23.){
   // Galvanized chain link. Use a stable 3D lattice, including on the
@@ -301,26 +338,51 @@ void fragment(){
   detail=glint*.38+hem*.042+thread*.061;
  }else if(kind==11.){
   col=vec3(.48,.69,.72);rough=.08;metal=.36;EMISSION=vec3(.35,.46,.50)*(.36+.32*sin(relative_y*19.-TIME*8.));
+ }else if(kind==29.){
+  // The inscribed field is a single boulder. Sample inside a slab,
+  // excluding its joints, on continuous object-scale coordinates.
+  vec2 stone=vec2(dot(w,vec2(.949,-.315)),-relative_y);
+  vec2 uv=.032+.438*fract(stone*.47+vec2(.63,.32));
+  vec2 du=dFdx(stone)*.205,dv=dFdy(stone)*.205;
+  float chips=textureGrad(granite_albedo,uv,du,dv).g;
+  vec3 vein=texture(plaster_albedo,(wp.xy+wp.z*.44)*.66).rgb;
+  col*=(.696+1.82*chips+vein*.38)*mix(vec3(.48,.475,.39),vec3(1.),smoothstep(.0,.55,relative_y));
+  dn=(textureGrad(granite_relief,uv,du,dv).rg*2.-1.)*.42;
+  rough=.72+.12*chips;
+ }else if(kind==25. || kind==26.){
+  bool cement=kind==26.;
+  vec2 uv=q*(cement?.32:.57);
+  vec3 stone=cement?texture(cement_albedo,uv).rgb:texture(plaster_albedo,uv).rgb;
+  vec2 relief=cement?texture(cement_relief,uv).rg:texture(plaster_relief,uv).rg;
+  float wear=cement?texture(cement_wear,uv).r:texture(plaster_wear,uv).r;
+  float pores=dot(stone,vec3(.28,.56,.16))-(cement?.171:.249);
+  float streak=noise2(q*vec2(2.24,.15)+pores);
+  float wet=1.-smoothstep(.04,1.15,relative_y+streak*.36);
+  float shade_band=.88+.21*streak;
+  col*=(1.+clamp(pores*1.56,-.43,.44))*shade_band*mix(vec3(1.),vec3(.69,.66,.55),wet);
+  dn=(relief-.5)*(.43+.58*fine);
+  rough=clamp(.49+.41*wear+.045*streak-.12*wet,.51,.94);
  }else if(kind==12.){
-  vec3 a=texture(t_stone,q*.26).rgb;
-  vec2 g=q/vec2(1.26,.743);
-  vec2 u=fract(g+.317);
-  vec2 v=min(u,1.-u);
-  float gap=min(v.x,v.y*.72);
-  float joint=1.-smoothstep(.0005,.006+fwidth(gap),gap);
-  if(w.x>72. && w.x<260. && w.y< -773. && w.y> -988.)joint=0.;
-  float tile=h(floor(g+.317));
+  // The two granite courses in the scan carry their own grout,
+  // chamfers, roughness and fine normal detail.
+  vec2 uv=q/vec2(2.46,1.50)+.317;
+  vec3 pixels=texture(granite_albedo,uv).rgb;
+  float tile=h(floor(uv*2.));
+  float fleck=dot(pixels,vec3(.32,.56,.12))-.108;
   float streak=noise2(vec2(q.x*2.96,q.y*.16));
-  col*=(.75+a*.824)*(.95+.108*tile)*(1.-.30*joint)*(.91+.15*streak);
-  col*=.76+.24*smoothstep(.04,1.94,relative_y+.24*streak);
-  dn=(texture(slabs_n,q*.26).rg*2.-1.)*.53;
   float weather=noise2(vec2(q.x*1.48+streak*.29,q.y*.123));
   float runoff=smoothstep(.53,.94,weather)*(1.-smoothstep(.1,3.1,relative_y));
+  col*=(1.+clamp(fleck*1.71,-.34,.52))*(.957+.084*tile)*(.93+.122*streak);
   col*=vec3(.924,.952,.986)+vec3(.096,.062,.034)*weather;
-  col*=1.-.228*runoff;
-  float bevel=1.-smoothstep(.003,.018,gap);
-  dn+=sign(.5-u)*bevel*.094*fine;
-  rough=.624+tile*.14+.069*streak;
+  col*=(1.-.224*runoff)*(.78+.22*smoothstep(.04,1.62,relative_y+.24*streak));
+  dn=(texture(granite_relief,uv).rg*2.-1.)*(.38+.26*fine);
+  rough=clamp(.36+texture(granite_wear,uv).r*.51+.04*tile-.08*runoff,.42,.92);
+ }else if(kind==27.){
+  vec2 uv=q.yx*vec2(.38,.53);
+  float ring=texture(wood_albedo,uv).r;
+  col*=.79+ring*1.81;
+  dn=(texture(wood_relief,uv).gr*2.-1.)*.45;
+  rough=.38+.45*texture(wood_wear,uv).r;
  }else if(kind==15.){
   float dust=noise2(q*1.71);
   col*=.81+.22*dust;rough=.39+dust*.16;
