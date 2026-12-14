@@ -21,6 +21,7 @@ var clearance:float
 func _initialize():run.call_deferred()
 func point(p:Vector2)->Vector3:return Vector3(p.x,0.,-p.y)
 func free_at(p:Vector2)->bool:
+	if p.distance_to(Vector2(-1067.797,1023.844))<13.:return false
 	var v=point(p)
 	if game.town.surface(v) not in ([2] if bike else [3]):return false
 	v.y=game.town.level(v)

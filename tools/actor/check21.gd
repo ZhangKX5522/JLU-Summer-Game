@@ -26,7 +26,7 @@ func audit(w):
 		var pose=w.sample(length*j/count)
 		var p=pose.origin
 		p.y=game.town.level(p)
-		var ok=game.extras._clear(p,game.town)
+		var ok=game.extras._clear(p,game.town) and Vector2(p.x,p.z).distance_to(Vector2(-1067.797,-1023.844))>13.
 		var kind=game.town.surface(p)
 		if kind not in [2,3] and w.role not in [V.DRIBBLE,V.RUN]:
 			dry+=1

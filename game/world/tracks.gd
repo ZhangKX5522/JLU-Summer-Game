@@ -27,7 +27,7 @@ func _texture(foot:int)->Texture2D:
 			var depth:=(1.-smoothstep(.72,1.13,d))*(.81+.14*rib)
 			var edge:=exp(-pow((d-1.07)*5.,2.))
 			var ice:=Color("344661").lerp(Color("f9feff"),edge)
-			ice.a=depth+.29*edge
+			ice.a=depth+.41*edge
 			im.set_pixel(x,y,ice)
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
@@ -53,7 +53,7 @@ func thaw(weight:float,dt:float,snowfall:float):
 		if not mark.visible:continue
 		age[i]+=dt*(1.+snowfall*2.)
 		if weight<.28 or age[i]>75.:mark.hide()
-		else:mark.modulate.a=.56*weight*(1.-smoothstep(22.,75.,age[i]))
+		else:mark.modulate.a=.67*weight*(1.-smoothstep(22.,75.,age[i]))
 
 func record(town,point:Vector3,heading:float,gait:float,mode:String):
 	if winter<.65 or mode not in ["walk","approach","ride"]:
@@ -81,5 +81,5 @@ func record(town,point:Vector3,heading:float,gait:float,mode:String):
 	mark.texture_albedo=maps[0 if cycle else phase+1]
 	mark.size=Vector3(.067,.156,d+.016) if cycle else Vector3(.186,.149,.345)
 	mark.transform=Transform3D(axis,p)
-	mark.modulate.a=.56*winter
+	mark.modulate.a=.67*winter
 	mark.show()

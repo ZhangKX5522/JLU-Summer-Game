@@ -22,5 +22,6 @@ vec2 rings20(vec2 uv,float t){
 vec3 powder20(vec2 p,float density20){
  float drift=fleck20(p*vec2(.63,.28)+.35*density20);
  float crystal=fleck20(p*11.5);
- return mix(vec3(.525,.618,.733),vec3(.862,.887,.913),density20*.43+drift*.46+crystal*.11);
+ float ridge=fleck20(p*vec2(2.3,5.7)+drift*.37);
+ return mix(vec3(.487,.585,.703),vec3(.863,.895,.931),density20*.26+drift*.414+crystal*.113+ridge*.213);
 }
