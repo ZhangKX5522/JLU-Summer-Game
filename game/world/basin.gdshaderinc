@@ -98,6 +98,8 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  if(r.y<.55)sky=bank(r,sky);
  float scatter=.5+.5*sin(w.y*.106+sin(w.x*.14));
  ALBEDO_result=mix(vec3(.018,.053,.061),vec3(.021,.082,.058),scatter);
+ // A slight amber shift where the far bank blends into the water.
+ ALBEDO_result*=vec3(1.)+campus_season.z*vec3(.31,-.18,-.18);
  ROUGHNESS_result=.241+.088*scatter;
 
  NORMAL_result=normalize((view_mat*vec4(n,0.)).xyz);

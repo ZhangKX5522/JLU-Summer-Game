@@ -9,8 +9,8 @@ global uniform vec4 campus_season;
 // silhouette is retained, but the sunset in the top of each probe is removed.
 vec3 adapt_probe(vec3 c){
  float l=dot(c,vec3(.25,.62,.13));
- float green=smoothstep(.012,.093,c.g-c.r*.96);
- vec3 autumn=mix(c,l*vec3(1.63,.85,.18),green*.87);
+ float green=smoothstep(.002,.061,c.g-c.r*.82);
+ vec3 autumn=mix(c,l*vec3(1.77,1.03,.223),green*.87);
  c=mix(c,autumn,campus_season.z);
  c=mix(c,mix(vec3(l),vec3(.55,.67,.76),.24),campus_season.w*.82);
  c=mix(c,l*vec3(.9,1.,1.13),campus_sky.w*.54);

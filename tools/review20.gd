@@ -2,10 +2,14 @@ extends SceneTree
 ## Render a reproducible selection of views through the game's live camera.
 ## Pose list uses Blender XYZ and degrees, matching tools/landmarks.gd.
 const VIEWS={
+	"pair":[2,15.6,0,[104.,613.6,.88,102.25,608.2,.45,23.]],
+	"dawn":[1,4.56,0,[104.,613.6,.91,102.25,608.2,.49,25.]],
+	"shore":[2,14.2,0,[79.,772.,1.8,98.,653.,2.,21.]],
+	"detail":[1,7.2,0,[-1337.,1108.,.76,-1338.64,1105.,.35,32.]],
 	"ramp":[1,11.5,0,[16.5,277.,3.74,25.,248.,3.41,31.]],
 	"pink":[0,15.2,0,[-29.,1012.,1.32,-21.,1030.,3.82,31.]],
-	"garden":[0,14.5,0,[-849.,619.,1.57,-862.,634.,3.,41.]],
-	"spire":[0,16.1,0,[-31.,1033.,1.6,-18.,1041.,3.15,34.]],
+	"garden":[0,14.5,0,[-850.8,623.,1.37,-861.,633.,3.,41.]],
+	"spire":[0,16.1,0,[-23.3,1027.,1.68,-19.,1044.,3.15,34.]],
 	"leaves":[2,9.78,0,[45.,786.,1.87,71.,762.,1.67,49.]],
 	"trail":[3,10.4,0,[0.,297.,1.54,0.,291.,.08,34.]],
 	"pine":[3,15.,0,[16.5,277.,3.74,25.,248.,3.41,31.]],
@@ -65,6 +69,8 @@ func run():
 	game.photo.clean=true
 	game.photo.hide()
 	game.photo.set_process(false)
+	game.town.swans.set_process(false)
+	game.town.swans.seek(4.)
 	for label in VIEWS:
 		if args.size()>2 and not args.has(label):continue
 		var take=VIEWS[label]
@@ -76,6 +82,10 @@ func run():
 		target.y+=game.town.Grade.at(target)
 		cam.look_at(target)
 		cam.fov=a[6]
+		game.photo.optics.dof_blur_far_enabled=label in ["detail","pair","spire"]
+		game.photo.optics.dof_blur_far_distance=3.95 if label=="detail" else 7.
+		game.photo.optics.dof_blur_far_transition=6. if label=="detail" else 14.
+		game.photo.optics.dof_blur_amount=.165 if label=="detail" else .115
 		game.trees.update_view(cam.position)
 		game.town.meadow.follow(cam.position)
 		game.climate.season=take[0]
