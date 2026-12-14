@@ -12,7 +12,7 @@ const INK=Color("0d2229")
 const ACCENT=Color("8cdec7")
 const FIELD=Vector2(1920,1080)
 const PANEL=Rect2(62,174,1200,675)
-const CENTER=Vector2(-549.,682.)
+const CENTER=Vector2(-549.,702.)
 const STOCKS=preload("res://ui/studio_film.gd")
 const PAPER=Rect2(1310,174,548,815)
 const S=["春","夏","秋","冬"]
@@ -25,6 +25,7 @@ var picked:=-1
 var map_view:=false
 var tags:Array[Dictionary]=[]
 var thumbnail:ImageTexture
+var _cache:Dictionary={}
 var paper:=StyleBoxFlat.new()
 var note:=TextEdit.new()
 var caption:=""
@@ -208,6 +209,19 @@ func open(as_map:bool,select_path:=""):
 	_fit()
 	_select(maxi(0,paths.find(select_path)))
 
+func _poster(path:String)->Image:
+	# A reel from studio_reel.gd starts with a fixed single-stream AVI header.
+	# Decode only its first JPEG, never read the full reel into the album.
+	var f:=FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()<234:return null
+	f.seek(220)
+	if f.get_buffer(8).get_string_from_ascii()!="movi00dc":return null
+	var bytes:=f.get_32()
+	if bytes<2 or bytes>24*1024*1024 or bytes>f.get_length()-f.get_position():return null
+	var img:=Image.new()
+	if img.load_jpg_from_buffer(f.get_buffer(bytes))!=OK:return null
+	return img
+
 func _select(index:int):
 	note.release_focus()
 	_save_note()
@@ -224,11 +238,15 @@ func _select(index:int):
 		caption="文件已移动，仍可重返机位"
 		if FileAccess.file_exists(_current):
 			caption="影片  ·  点击打开" if _current.get_extension()=="avi" else "无法读取照片"
-			if _current.get_extension()=="png":
-				var img:=Image.load_from_file(_current)
+			if _cache.has(_current):thumbnail=_cache[_current]
+			else:
+				var img:=_poster(_current) if _current.get_extension()=="avi" else Image.load_from_file(_current)
 				if img and not img.is_empty():
-					if img.get_width()>1440:img.resize(1440,roundi(img.get_height()*1440./img.get_width()),Image.INTERPOLATE_BILINEAR)
+					var ratio:=minf(1440./img.get_width(),810./img.get_height())
+					if ratio<1.:img.resize(maxi(1,roundi(img.get_width()*ratio)),maxi(1,roundi(img.get_height()*ratio)),Image.INTERPOLATE_BILINEAR)
 					thumbnail=ImageTexture.create_from_image(img)
+					if _cache.size()>=3:_cache.erase(_cache.keys()[0])
+					_cache[_current]=thumbnail
 	queue_redraw()
 
 func close():
@@ -236,6 +254,7 @@ func close():
 	note.release_focus()
 	hide()
 	thumbnail=null
+	_cache.clear()
 	set_process(false)
 	game.photo.suspended=false
 
@@ -341,11 +360,15 @@ func _image(r:Rect2):
 	var s:=thumbnail.get_size()
 	s*=minf(r.size.x/s.x,r.size.y/s.y)
 	draw_texture_rect(thumbnail,Rect2(r.get_center()-s*.5,s),false)
+	if _current.get_extension()=="avi":
+		var c:=r.get_center()
+		draw_circle(c,32.,Color("071d22c7"))
+		draw_colored_polygon(PackedVector2Array([c+Vector2(-8,-14),c+Vector2(16,0),c+Vector2(-8,14)]),LIGHT)
 
 func _map():
 	var f:=_scale_ui()
 	var center:=PANEL.get_center()
-	var zoom:=.411
+	var zoom:=.399
 	_box(PANEL,Color("243a35"))
 	var corner:=center+(Vector2(-1792,-256)-CENTER)*Vector2(-zoom,zoom)
 	var tex:=Atlas.PLAN.get_size()
@@ -416,6 +439,7 @@ func _draw():
 	_label(1346,333,"%s季　%s　%02d:%02d　　 %.1f mm"%[S[int(v.season)],W[int(v.weather)],mins/60,mins%60,v.focal],26,GOLD)
 	if map_view:
 		_image(Rect2(1346,352,474,174))
+		tags.append({"tag":"view","r":Rect2(1346,352,474,174)})
 	else:
 		var exposure:float=clampf(v.get("shutter",.008),.001,2.)
 		var speed:="1/%d s"%roundi(1./exposure) if exposure<.5 else "%.2f s"%exposure
