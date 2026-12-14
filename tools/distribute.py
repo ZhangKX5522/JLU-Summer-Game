@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '2.0.0'
+VERSION = '2.2.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 四季光影'
-NOTES = Path('references/release-2.0.md')
+TITLE = f'JLU Campus {TAG} ｜ 光阴收藏家'
+NOTES = Path('references/release-2.2.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -83,35 +83,51 @@ https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/master/docs/Score.md
 """.encode()
 
 
-def package(src, dist, name, source, licenses):
-    label = Path(name).stem
-    mac = name == MAC
+def player_guide(mac):
     launch = ('打开 JLU.app。适用于 Apple Silicon 和 Intel Mac。应用只做了本地临时签名，未经 Apple 公证。'
               if mac else '双击 JLU.exe，保留同目录中的 JLU.pck。也可双击 JLU-720p.cmd 以 720p 启动。程序未签名。')
-    readme = f"""{TITLE}
+    return f"""{TITLE}
 请解压整个文件夹。{launch}
 
-这是以吉林大学中心校区为原型的单人离线校园漫游游戏。
-按 Esc 暂停或继续，在设置中按 Tab 切换画面与键位。以下为默认操作。
+这是一款以吉林大学中心校区为原型的单人离线漫游与摄影游戏。
 
-WASD 移动，Shift 跑步，鼠标环视，滚轮缩放。
-靠近单车或座椅按 E 交互，再按 E 下车或起身。
+校园漫游
+WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
+靠近单车或座椅按 E 或 F 交互，再按一次下车或起身。
 骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
-B 切换配乐，H 显示或隐藏界面，F11 切换全屏。
+B 开关配乐，环境声仍会播放。H 显示或隐藏界面，F11 切换全屏。
+Esc 打开暂停菜单。以上为默认操作，可在「游戏设置」中按 Tab 切换到「键位调整」。
 
-按 P 进入摄影模式，可选择季节、时刻、天气、自动换季和漫游时速。仅冬季有雪天。
-按住右键环视，WASD 移动，E / Q 或 PgUp / PgDn 升降。Shift 加速，Ctrl 微调。
-滚轮变焦，单击景物对焦，用面板调整景深、曝光和倾斜。Home 重置镜头。
-按 Enter 导出 PNG，Shift + Enter 按原构图导出最高 3840 × 2160。照片自动隐藏界面。
-默认保存至系统图片目录下的 JLU Campus 文件夹。点击「打开相册」查看。
-按 P 或 Esc 回到人物身边，保留本次漫游的环境设置。
+摄影工作室
+按 P 进入，按住右键环视，WASD 移动，E / Q 或 PgUp / PgDn 升降。
+Shift 加速，Ctrl 微调。滚轮变焦，左键单击景物对焦。Home 重置镜头。
+按 Tab 在「环境」「镜头」「胶片」「延时」之间切换。点「人物」让同学们入镜。
+「环境」可以调整季节、时刻、天气和漫游时速。雪天仅限冬季。
+点「同机位拍全四季」可按同一时刻和构图保存四张 PNG。
+「镜头」可以调整光圈、快门、曝光和倾斜。「胶片」可以调色、设置白平衡和照片画质。
+在前三页按 Enter 拍摄 PNG。在任意一页按 Shift + Enter 拍摄 4K 照片，最高 3840 × 2160。
+「延时」可以拍昼夜或四季。想移动镜头，先在起点按「加入机位」，再移到终点重复一次。
+可依次加入 2 至 6 个机位。选好时长和画质后点「预览影片」，在「延时」页按 Enter 导出。
+影片为无声 AVI（MJPEG，24 帧/秒）。初次建议选 3 秒、720p。渲染中按 Esc 取消。
+空闲时按 P 或 Esc 返回人物身边。本次漫游沿用摄影时选定的季节、天气和时刻。
+
+相册与记忆地图
+照片与影片默认保存到系统图片目录下的 JLU Campus 文件夹，点「相册」再点「打开目录」查看。
+想保留一处风景，点「拍摄并收藏」，写下文字后点「保存文字」。
+打开「记忆地图」选择标记，点「返回这个机位」回到原来的视角。机位和文字只保存在本机。
 
 游戏说明和问题反馈
 {URL}
 
 项目由个人制作。源码、许可与署名详见 SOURCE.txt、LICENSE、LICENSING.md 和 LICENSES/。
 """
+
+
+def package(src, dist, name, source, licenses):
+    label = Path(name).stem
+    mac = name == MAC
+    readme = player_guide(mac)
     base = src / 'build'
     folder = base / ('JLU.app' if mac else 'Windows')
     with ZipFile(dist / name, 'w', compression=ZIP_DEFLATED) as z:
