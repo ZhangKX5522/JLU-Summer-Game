@@ -60,6 +60,7 @@ func run():
 		quit(1)
 		return
 	photo=game.photo
+	game.memories.book_path=photo._prepare_folder().path_join("test-journal.json")
 	var climate=game.climate
 	game.travel_to(Vector2(51.,786.),PI)
 	var pose:Transform3D=game.cam.transform
@@ -74,14 +75,14 @@ func run():
 	check(not game.atlas.visible and not game.request,"Movement actions leaked")
 	click(photo.BUTTONS.auto.get_center())
 	check(not climate.auto_season,"Auto-season switch")
-	click(Vector2(331,192))
+	click(Vector2(331,292))
 	check(climate.weather!=2,"Snow accepted in summer")
-	click(Vector2(368,129))
-	click(Vector2(331,192))
+	click(Vector2(368,229))
+	click(Vector2(331,292))
 	check(climate.weather==2 and climate.season==3,"Winter snow")
-	click(Vector2(262,129))
+	click(Vector2(262,229))
 	check(climate.weather==0 and climate.season==2,"Clear snow when leaving winter")
-	click(Vector2(200,192))
+	click(Vector2(200,292))
 	check(climate.weather==1,"Rain")
 	slide(0,.5)
 	slide(1,0.)
@@ -89,6 +90,8 @@ func run():
 	slide(1,.5)
 	check(is_equal_approx(climate.rate,3.),"Set roaming speed")
 	var time:float=climate.hour
+	tap(KEY_TAB)
+	check(photo.tab==1,"Lens page")
 	slide(2,.64)
 	slide(3,.4)
 	slide(4,.35)
@@ -113,6 +116,7 @@ func run():
 	check(photo.grid and game.hero.visible and game.extras.visible,"Viewfinder switches")
 	click(photo.BUTTONS.people.get_center())
 	tap(KEY_HOME)
+	click(Vector2(64,102))
 	check(game.cam.position==pose.origin and not game.cam.attributes.dof_blur_far_enabled,"Reset camera")
 	tap(KEY_H)
 	check(photo.clean and not game.hud.visible,"Clean view")
@@ -133,13 +137,13 @@ func run():
 			if not photo.saving:break
 		var image:=Image.load_from_file(photo.last_photo)
 		check(photo.visible and image and image.get_size()==panel.get_size(),"PNG file size")
-		if image:
+		if image and image.get_size()==panel.get_size():
 			var spot:=Vector2i(panel.get_width()*.87,panel.get_height()*.845)
 			check(image.get_pixelv(spot)!=panel.get_pixelv(spot),"Golden shutter button in the photo")
 		print("Exported ",photo.last_photo)
 		var standard:String=photo.last_photo
-		click(Vector2(368,129))
-		click(Vector2(331,192))
+		click(Vector2(368,229))
+		click(Vector2(331,292))
 		var large:=key(KEY_ENTER,true)
 		large.shift_pressed=true
 		root.push_input(large,true)
@@ -169,7 +173,9 @@ func run():
 	check(not photo.active and not game.hud.visible,"Restore hidden HUD")
 	Keys.reset()
 	if native:
-		for stream in game.find_children("*","AudioStreamPlayer",true,false):stream.stop()
+		game.climate.set_process(false)
+		for kind in ["AudioStreamPlayer","AudioStreamPlayer3D"]:
+			for stream in game.find_children("*",kind,true,false):stream.stop()
 		await create_timer(.22).timeout
 	game.queue_free()
 	await process_frame
