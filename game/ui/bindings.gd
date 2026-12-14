@@ -6,12 +6,12 @@ const ACTIONS := {
 	"left": "向左", "right": "向右", "run": "跑步",
 	"interact": "交互", "alternate": "备用交互", "brake": "刹车",
 	"map": "校园地图", "music": "配乐开关", "hud": "显示界面",
-	"fullscreen": "切换全屏"
+	"fullscreen": "切换全屏", "photo": "摄影模式"
 }
 const DEFAULTS := {
 	"forward": KEY_W, "backward": KEY_S, "left": KEY_A, "right": KEY_D,
 	"run": KEY_SHIFT, "interact": KEY_E, "alternate": KEY_F, "brake": KEY_SPACE,
-	"map": KEY_M, "music": KEY_B, "hud": KEY_H, "fullscreen": KEY_F11
+	"map": KEY_M, "music": KEY_B, "hud": KEY_H, "fullscreen": KEY_F11, "photo": KEY_P
 }
 const PATH := "user://bindings.cfg"
 const SECTION := "physical_keys"

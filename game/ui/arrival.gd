@@ -54,7 +54,7 @@ func _input(event):
 		if not busy:menu.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if not playing or game.atlas.visible or not event is InputEventKey:return
+	if not playing or game.atlas.visible or game.photo.active or not event is InputEventKey:return
 	if not event.pressed or event.echo:return
 	if Bindings.event_code(event)==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()

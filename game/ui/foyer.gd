@@ -4,6 +4,7 @@ extends "res://ui/navigation.gd"
 const COVER=preload("res://ui/summer.png")
 const INK=preload("res://ui/title.ttf")
 const TEXT=preload("res://ui/han.ttf")
+const SCRIPT=preload("res://ui/yellowtail.ttf")
 const LATIN=preload("res://ui/barlowcondensed.ttf")
 const WARM=Color("fff5df")
 const GOLD=Color("ffce80")
@@ -113,15 +114,20 @@ func _draw():
 
 func logo():
 	# Compact vermilion seal with two independent characters.
-	var title_y:=383.+(1.-smoothstep(0.,.88,intro))*22.
-	label("向",116,title_y,222,Color("17212050"),INK)
-	label("晚",333,title_y+17,222,Color("17212050"),INK)
-	label("向",114,title_y-5,222,WARM,INK)
-	label("晚",331,title_y+12,222,WARM,INK)
-	box(Rect2(580,251,47,85),RED)
-	line_box(Rect2(584,255,39,77),Color("ffefc9d6"))
-	label("吉",587,286,34,WARM,INK)
-	label("大",587,323,34,WARM,INK)
+	var title_y:=354.+(1.-smoothstep(0.,.88,intro))*22.
+	var pen:=Vector2(146,title_y-5)
+	var width:=LATIN.get_string_size("JLU",LEFT,-1,148).x
+	var tail:=pen.x+width+16.
+	var seal:=tail+SCRIPT.get_string_size("Campus",LEFT,-1,150).x+27.
+	for shadow in [true,false]:
+		var shift:=3. if shadow else 0.
+		var ink:=Color("07161960") if shadow else WARM
+		label("JLU",pen.x+shift,pen.y+shift,148,ink,LATIN)
+		label("Campus",tail+shift,pen.y+shift,150,ink,SCRIPT)
+	box(Rect2(seal,pen.y-96,44,80),RED)
+	line_box(Rect2(seal+4,pen.y-92,36,72),Color("ffefc9d6"))
+	label("吉",seal+6,pen.y-63,32,WARM,INK)
+	label("大",seal+6,pen.y-30,32,WARM,INK)
 	track("JILIN UNIVERSITY",152,445,23,6.,GOLD)
 	rule(435,437,486,Color(GOLD,.68),1.35)
 	label("中心校区",508,445,22,WARM)
@@ -144,7 +150,9 @@ func home():
 	chevron(Vector2(414,cy),1.,GOLD)
 	hint("↑ ↓","选择",148,992)
 	hint("Enter","确认",326,992)
-	if paused:hint("Esc","继续",521,992)
+	if paused:
+		hint("Esc","继续",521,992)
+		hint(Keys.label("photo"),"漫游中进入摄影模式",712,992)
 	else:
 		rule(1527,986,1591,Color(GOLD,.59))
 		kite(Vector2(1605,986),6,GOLD)
@@ -172,10 +180,10 @@ func settings():
 		if keys:
 			var action:String=Keys.ACTIONS.keys()[i]
 			var listen:bool=listening==action
-			label(Keys.ACTIONS[action],left+32,bottom-29,26,col)
-			var keybox:=Rect2(r.end.x-160,r.position.y+15,127,48)
+			label(Keys.ACTIONS[action],left+32,bottom-25,26,col)
+			var keybox:=Rect2(r.end.x-160,r.position.y+11,127,48)
 			line_box(keybox,JADE if listen else Color(col,.56))
-			label("按下新键" if listen else Keys.label(action),keybox.position.x,bottom-30,23,JADE if listen else col,TEXT,127,CENTER)
+			label("按下新键" if listen else Keys.label(action),keybox.position.x,bottom-26,23,JADE if listen else col,TEXT,127,CENTER)
 		else:
 			label(prefs.NAMES[i],left+32,bottom-29,26,col)
 			chevron(Vector2(739,bottom-39),-1.,col)
@@ -210,6 +218,7 @@ func loading():
 	logo()
 	var tip:="按 %s 打开校园地图，选择地标或点击地图传送。"%Keys.label("map")
 	label(tip,153,939,23,SOFT)
+	label("按 %s 进入摄影模式，调整四季、天气和时间。"%Keys.label("photo"),153,979,23,SOFT)
 	label(STAGES[stage],152,838,31)
 	label("%d%%"%floori(progress*100.),667,838,35,GOLD,LATIN,88,RIGHT)
 	rule(153,875,753,Color("edf3db49"),3.)

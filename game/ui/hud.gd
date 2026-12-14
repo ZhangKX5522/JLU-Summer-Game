@@ -149,20 +149,21 @@ func _draw():
 	txt(Vector2(184,h-22),map_text,CN,19,PAPER,1,false)
 	draw_circle(base,119.,Color(0,0,0,.21),true,-1,true)
 	draw_circle(base,113.,GLASS,true,-1,true)
-	# Dusk dial and weather. Decorative gauges have no gameplay state.
-	var q=Vector2(right-189.,71.)
-	for k in [1,0]:
-		var t=q+Vector2(1.,2.)*k
-		var c=SHADE if k else SUN
-		draw_arc(t,10.,PI,TAU,22,c,3.2,true)
-		draw_line(t+Vector2(-19,2),t+Vector2(19,2),c,2.6,true)
-		draw_line(t+Vector2(-11,8),t+Vector2(11,8),c,2.1,true)
-		for j in range(5):
-			var dir=Vector2.RIGHT.rotated(-.29-j*.64)
-			draw_line(t+dir*14.5,t+dir*19.,c,2.5,true)
-	txt(Vector2(right-150,83),"26°",NUM,34,PAPER)
-	draw_line(Vector2(right-91,57),Vector2(right-91,84),Color(1,1,1,.77),1.8)
-	txt(Vector2(right,83),"18:42",NUM,36,PAPER,2)
+	var climate=game.climate
+	if climate:
+		var mins:=floori(climate.hour*60.+.00001)%1440
+		var season:String=["春","夏","秋","冬"][climate.season]
+		var weather:String=["晴","雨","雪"][climate.weather]
+		var ink:Color=[Color("ffb7b1"),MINT,SUN,Color("bde6ff")][climate.season]
+		box(Vector2(right-229,46),Vector2(235,51),GLASS,24)
+		draw_circle(Vector2(right-203,72),5.,ink,true,-1.,true)
+		txt(Vector2(right-185,81),season+"  ·  "+weather,CN,22,PAPER,0,false)
+		draw_line(Vector2(right-99,61),Vector2(right-99,83),Color(1,1,1,.42),1.2)
+		txt(Vector2(right-17,82),"%02d:%02d"%[mins/60,mins%60],NUM,31,PAPER,2,false)
+	var camera_hint:=Bindings.label("photo")+"  摄影"
+	var camera_width:=CN.get_string_size(camera_hint,0,-1,18).x+30.
+	box(Vector2(right+6.-camera_width,107),Vector2(camera_width,35),GLASS,16)
+	txt(Vector2(right-9.,131),camera_hint,CN,18,PAPER,2,false)
 	var loc=zones[zone] if zone>=0 else [0,0,"中心校区","South Campus"]
 	if ride:
 		txt(Vector2(right-84,h-93),"%02d"%roundi(absf(game.speed)*3.6),NUM,86,PAPER,2)

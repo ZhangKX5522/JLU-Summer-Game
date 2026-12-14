@@ -399,8 +399,8 @@ func _draw():
 	draw_rect(Rect2(-3000,-3000,3450,6000),PANEL)
 	draw_rect(Rect2(-3000,-3000,8000,3108),INK)
 	draw_rect(Rect2(-3000,925,8000,3000),INK)
-	text_at(67,74,"向晚",CN,44,GOLD)
-	text_at(188,72,"Jilin University",SCRIPT,41,WHITE)
+	text_at(66,71,"JLU",NUM,54,GOLD)
+	text_at(148,72,"Campus",SCRIPT,56,WHITE)
 	text_at(501,69,"校园地图",CN,32,WHITE)
 	text_at(675,67,"CENTRAL CAMPUS",NUM,23,DIM)
 	for i in GROUPS.size():

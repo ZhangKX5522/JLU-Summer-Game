@@ -60,7 +60,7 @@ func run():
 	check(Keys.event_code(sample) == KEY_NONE, "System shortcut accepted")
 	var custom := {
 		"forward": KEY_I, "left": KEY_J, "backward": KEY_K, "right": KEY_L,
-		"run": KEY_P, "brake": KEY_T, "map": KEY_G, "music": KEY_V,
+		"run": KEY_R, "brake": KEY_T, "map": KEY_G, "music": KEY_V,
 		"hud": KEY_U, "fullscreen": KEY_F10, "interact": KEY_SPACE, "alternate": KEY_X
 	}
 	for action in custom:

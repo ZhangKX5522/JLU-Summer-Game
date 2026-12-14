@@ -3,6 +3,7 @@ extends Control
 signal accepted(action:String)
 signal changed
 const Keys=preload("res://ui/bindings.gd")
+const KEY_ROWS:=7
 const FIELD:=Rect2(0,0,1920,1080)
 const BACK:=Rect2(126,79,157,55)
 const DEFAULT:=Rect2(1270,883,260,61)
@@ -72,7 +73,7 @@ func rect_for(i:int)->Rect2:
 	match page:
 		"home":return Rect2(134,532+i*88,455,78)
 		"options":return Rect2(136,338+i*84,947,78)
-		"keys":return Rect2(136+(i/6)*717,338+(i%6)*84,680,78)
+		"keys":return Rect2(136+(i/KEY_ROWS)*717,327+(i%KEY_ROWS)*76,680,70)
 		"error","confirm":return Rect2(142+i*266,605,244,78)
 	return Rect2()
 
@@ -169,11 +170,13 @@ func handle(event):
 				else:choose(focus+1)
 			KEY_UP,KEY_DOWN:
 				var delta:=1 if k==KEY_DOWN else -1
-				if page=="keys":choose((focus/6)*6+posmod(focus+delta,6))
+				if page=="keys":
+					var offset:=(focus/KEY_ROWS)*KEY_ROWS
+					choose(offset+posmod(focus-offset+delta,mini(count()-offset,KEY_ROWS)))
 				else:choose(focus+delta)
 			KEY_LEFT,KEY_RIGHT:
 				if page=="options":adjust(1 if k==KEY_RIGHT else -1)
-				elif page=="keys":choose(focus+6)
+				elif page=="keys":choose(focus-KEY_ROWS if focus>=KEY_ROWS else mini(focus+KEY_ROWS,count()-1))
 				elif page in ["confirm","error"]:choose(focus+1)
 			KEY_HOME:
 				if page in ["options","keys"]:confirm()
