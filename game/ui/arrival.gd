@@ -97,7 +97,13 @@ func _shutdown():
 	# Stopping Ogg playback needs a few audio mix cycles before engine exit.
 	while is_instance_valid(game) and not game.ready_to_play and game.town.build_error=="":
 		await get_tree().process_frame
-	if is_instance_valid(game):game.set_physics_process(false)
+	if is_instance_valid(game):
+		# Finish a shutter already in flight before releasing its viewport.
+		while game.photo.saving:await get_tree().process_frame
+		game.set_physics_process(false)
+		# The climate mixer can restart wind, insects, water or rain while
+		# the audio server is draining the final samples.
+		game.climate.set_process(false)
 	for player in find_children("*","AudioStreamPlayer",true,false):
 		player.stop()
 	await get_tree().create_timer(.22).timeout

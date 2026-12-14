@@ -47,6 +47,7 @@
 godot --headless --path game --import
 for test in check_climate check_photo check_architect20 check_swans nature/check20; do godot --headless --path game -s "$PWD/tools/$test.gd" -- --check || exit 1; done
 godot --path game --resolution 1280x720 -s "$PWD/tools/check_photo.gd" -- --check
+for phase in title window reader geometry play paused photo; do godot --path game --resolution 1280x720 -s "$PWD/tools/check_close.gd" -- --check --menu-test "$phase" || exit 1; done
 godot --path game --resolution 1920x1080 --fixed-fps 60 -s "$PWD/tools/review20.gd" -- --check review gateway garden pair frost fountain lantern
 ```
 
@@ -79,7 +80,7 @@ godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 
 ## 1.6 启动与设置
 
-启动图与首屏使用同一张鼎新南广场游戏截图，标题和印章由 `tools/title_font.py` 从仓库内的马善政字体生成。启动场景不预加载校园。选择开始后，工作线程读取资源，主线程实例化场景。地形数据由独立线程解压，主线程分帧创建网格，首帧绘制完成后淡出封面。暂停菜单复用主菜单的设置与键位逻辑，配置分别存在 `user://presentation.cfg` 和 `user://bindings.cfg`。
+启动图与首屏使用同一张鼎新楼旗台游戏截图，标题和印章由 `tools/title_font.py` 从仓库内的马善政字体生成。启动场景不预加载校园。选择开始后，工作线程读取资源，主线程实例化场景。地形数据由独立线程解压，主线程分帧创建网格，首帧绘制完成后淡出封面。暂停菜单复用主菜单的设置与键位逻辑，配置分别存在 `user://presentation.cfg` 和 `user://bindings.cfg`。
 
 按[1.6 场景核对记录](references/review16.md)检查模型、通行与脚下高度。地图落点和人物共用地表高度查询，中心馆、敬信楼入口按踏步补充半米网格无法表达的高差。普通运行走启动页，检查脚本加 `-- --check` 可直达校园。下列命令从仓库根目录执行，交互界面检查需要图形窗口，场景脚本中使用的离线坐标应先按文末步骤生成。
 

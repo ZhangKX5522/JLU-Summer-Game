@@ -7,8 +7,8 @@ func _initialize():
 func run():
 	var args:=OS.get_cmdline_user_args()
 	if not ("--check" in args and "--menu-test" in args) or DisplayServer.get_name()=="headless" \
-			or args[-1] not in ["title","window","reader","geometry","play","paused"]:
-		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused")
+			or args[-1] not in ["title","window","reader","geometry","play","paused","photo"]:
+		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused|photo")
 		quit(2)
 		return
 	var phase:=args[-1]
@@ -25,6 +25,15 @@ func run():
 			_:
 				while not host.playing:await process_frame
 				await create_timer(.5).timeout
+	if phase=="photo":
+		host.game.photo.enter()
+		host.game.climate.weather=1
+		host.game.climate.apply(.2,true)
+		await create_timer(.36).timeout
+		if not host.game.photo.active or not host.game.audio._rain.playing:
+			push_error("Photo rain not playing")
+			quit(1)
+			return
 	if phase=="paused":
 		var event:=InputEventKey.new()
 		event.keycode=KEY_ESCAPE
@@ -38,6 +47,16 @@ func run():
 	print("Closing from ",phase)
 	if phase in ["title","paused"]:host.menu.accepted.emit("exit")
 	else:root.close_requested.emit()
-	await create_timer(12.).timeout
+	# The reader and geometry phases may still be loading when the curtain
+	# closes. Check the mixer only after the game has stopped its updates.
+	var timer:=create_timer(12.)
+	while timer.time_left>0.:
+		await process_frame
+		if not host.game or not host.game.ready_to_play or host.game.climate.is_processing():continue
+		for player in host.find_children("*","AudioStreamPlayer",true,false):
+			if player.playing:
+				push_error("Audio resumed during shutdown: "+player.name)
+				quit(1)
+				return
 	push_error("Shutdown timed out")
 	quit(1)
