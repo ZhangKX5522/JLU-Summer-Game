@@ -14,7 +14,8 @@ var season := 1:
 		season=clampi(value,0,3)
 		if season!=3 and weather==2:weather=0
 var weather := 0:
-	set(value):weather=clampi(value,0,2) if season==3 or value!=2 else 0
+	set(value):
+		weather=value if value>=0 and (value<=1 or (season==3 and value==2)) else 0
 var rate := 1.0
 var auto_season := true
 var ev := 0.

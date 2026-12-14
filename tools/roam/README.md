@@ -1,4 +1,4 @@
-# 向晚 · 吉林大学实机漫游
+# JLU Campus 实机漫游
 
 在游戏开发仓库根目录运行。依赖 Godot 4.7.2 标准版、Python 3、FFmpeg 和 ffprobe，编码使用 libx264 和 AAC。首次使用请先导入 `game/project.godot`。默认查找 PATH 中的 godot 和 macOS 标准安装位置，也可以用环境变量 `GODOT` 指定可执行文件。
 
@@ -6,7 +6,7 @@
 python3 tools/roam/record.py
 ```
 
-录制会依次开启三个游戏窗口。在此期间请避免在这些窗口内操作游戏。需要正常图形环境，不能用 headless 录制。成片在 `build/向晚·吉林大学-实机漫游.mp4`，中间的 AVI、日志和视频分段在 `qa/roam/`。为临时文件和成片预留约 5 GB 空间。
+录制会依次开启三个游戏窗口。在此期间请避免在这些窗口内操作游戏。需要正常图形环境，不能用 headless 录制。成片在 `build/JLU Campus-实机漫游.mp4`，中间的 AVI、日志和视频分段在 `qa/roam/`。为临时文件和成片预留约 5 GB 空间。
 
 | 成片时间 | 段落 | 内容 |
 | --- | --- | --- |

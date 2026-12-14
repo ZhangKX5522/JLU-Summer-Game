@@ -9,7 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "qa" / "roam"
-DEST = ROOT / "build" / "向晚·吉林大学-实机漫游.mp4"
+DEST = ROOT / "build" / "JLU Campus-实机漫游.mp4"
 FPS = 60
 # Retain complete actions and remove the tail of the setup ride before Qing Lake.
 LENGTHS = {"stone": 1104, "avenue": 2016, "shore": 4080}

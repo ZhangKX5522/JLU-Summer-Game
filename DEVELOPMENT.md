@@ -1,4 +1,4 @@
-# 向晚 · 制作和画面检查记录
+# JLU Campus 制作和画面检查记录
 
 ## 运行与维护
 
@@ -26,11 +26,29 @@
 
 ## 从航拍模型到地面漫游
 
-世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 719 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,656,290 个外观三角形，254,905 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
+世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 721 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,656,290 个外观三角形，254,905 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
 
-校园内 6,590 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、暖色方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
+校园内 6,613 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、随时刻和季节变化的方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
+
+## 2.0 实时环境和摄影
+
+[画面记录](references/review20.md)列出机位、光照、分区实拍依据与已知误差。Blender 版本对应 [05c897f](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/05c897f1b3c0f2c973b887eadbbb7d9439b6a541)。日常运行直接读取预制数据。修改底层布局时先看文末重建步骤，再更新以下增量资源。
+
+- [新增立面](references/architecture20.md)单独读入 8 个批次。基底地形和通行网格沿用原坐标。同步底层灯位后运行 `python3 tools/lanterns.py`，需要 NumPy 及 zstd。另有 18 个灯位来自立面数据。亮灯时只启用附近最多 36 个点光源，远景仍保留自发光。
+- [树位与物候](references/botany20.md)在原树位上叠加 23 株花木，程序生成花枝、裸枝、落叶和冬日雪人。荷花、天鹅与足迹在运行时生成。雨声由 `python3 tools/sound/rain.py` 用 NumPy 和 ffmpeg 合成。
+- `world/climate.gd` 按长春纬度和模型北向近似计算四季代表日太阳高度。日历每游戏日推进一季。天气由面板选择。时间、季节权重、日光和雨雪参数由全局着色器变量传给天空、建筑、植被、湖泊和道路。夜间月光取太阳反向。
+- `ui/photo.gd` 保留人物镜头与界面，暂停人物和时钟。植被、降水及光源围绕取景位置更新。点击对焦查询碰撞和地面高度，细花与羽毛需手动微调。普通拍摄直接读取视口，高清拍摄共享同一场景与镜头参数，在独立视口绘制后释放。
+
+下列检查在游戏仓库根目录运行。前两行只需无窗口模式，后续命令需要图形桌面。检查开关隔离按键配置和相册。最后一行省略机位名称可渲染全部预设。追加 `--gallery` 会改写文档配图，只在更新展示图时使用。
+
+```sh
+godot --headless --path game --import
+for test in check_climate check_photo check_architect20 check_swans nature/check20; do godot --headless --path game -s "$PWD/tools/$test.gd" -- --check || exit 1; done
+godot --path game --resolution 1280x720 -s "$PWD/tools/check_photo.gd" -- --check
+godot --path game --resolution 1920x1080 --fixed-fps 60 -s "$PWD/tools/review20.gd" -- --check review gateway garden pair frost fountain lantern
+```
 
 ## 地图、地形与地标
 
@@ -57,7 +75,7 @@ done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
 
-公开仓库的 `tools/publish_18.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_18.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v1.8.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_18.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-1.8.md](references/release-1.8.md)。
+公开仓库的 `tools/publish_20.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_20.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.0.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_20.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.0.md](references/release-2.0.md)。
 
 ## 1.6 启动与设置
 
@@ -149,7 +167,7 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8 与 2.0 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 export C="$(mktemp -d)"

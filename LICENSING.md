@@ -1,4 +1,4 @@
-# 《向晚 · 吉林大学》授权与署名
+# 《JLU Campus》授权与署名
 
 © 2026 张凯玄（[ZhangKX5522](https://github.com/ZhangKX5522)）
 
@@ -12,7 +12,7 @@
 
 使用这些作品时请给出作者、作品来源及许可链接，保留相关署名与声明。如有修改，请注明修改内容。以下署名可直接采用。
 
-> 《向晚 · 吉林大学》模型与美术 © 2026 张凯玄 / [原项目](https://github.com/ZhangKX5522/JLU-Summer-Game) / [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+> 《JLU Campus》模型与美术 © 2026 张凯玄 / [原项目](https://github.com/ZhangKX5522/JLU-Summer-Game) / [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## 第三方素材与其他权利
 

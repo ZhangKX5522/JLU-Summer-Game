@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '1.8.0'
+VERSION = '2.0.0'
 TAG = 'v' + VERSION
-TITLE = f'向晚 · 吉林大学 {TAG} ｜ 楼下见'
-NOTES = Path('references/release-1.8.md')
+TITLE = f'JLU Campus {TAG} ｜ 四季光影'
+NOTES = Path('references/release-2.0.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -62,7 +62,7 @@ def digest(path):
 
 
 def source_text(sha, tree):
-    return f"""向晚 · 吉林大学 {TAG}
+    return f"""JLU Campus {TAG}
 © 2026 张凯玄 (ZhangKX5522)
 
 对应提交 {sha}
@@ -99,6 +99,13 @@ WASD 移动，Shift 跑步，鼠标环视，滚轮缩放。
 骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
 B 切换配乐，H 显示或隐藏界面，F11 切换全屏。
+
+按 P 进入摄影模式，可选择季节、时刻、天气、自动换季和漫游时速。仅冬季有雪天。
+按住右键环视，WASD 移动，E / Q 或 PgUp / PgDn 升降。Shift 加速，Ctrl 微调。
+滚轮变焦，单击景物对焦，用面板调整景深、曝光和倾斜。Home 重置镜头。
+按 Enter 导出 PNG，Shift + Enter 按原构图导出最高 3840 × 2160。照片自动隐藏界面。
+默认保存至系统图片目录下的 JLU Campus 文件夹。点击「打开相册」查看。
+按 P 或 Esc 回到人物身边，保留本次漫游的环境设置。
 
 游戏说明和问题反馈
 {URL}
