@@ -41,7 +41,8 @@ func _ready() -> void:
 		# District assigns its shared shader after adding this layer.
 		var host := get_parent()
 		node.material_override = host.city if tower and "city" in host else finish
-		node.visibility_range_end = distance
-		node.visibility_range_end_margin = 11.
+		node.visibility_range_end = 0 if tower else distance
+		node.visibility_range_end_margin = 34.
+		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(node)
 	assert(data.get_available_bytes() == 0)

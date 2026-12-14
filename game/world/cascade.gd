@@ -38,7 +38,7 @@ func _ready():
 		water.set_shader_parameter(param,get_parent().lake.get_shader_parameter(param))
 	slab.material_override=water
 	slab.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	slab.visibility_range_end=300.
+	slab.visibility_range_end=0.
 	add_child(slab)
 	# Ballistic droplets originate at the foot of the sheet. Noise and the
 	# particle phase are fixed per instance, so a stationary camera sees no pops.
@@ -60,7 +60,9 @@ func _ready():
 		particles.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
 	var spray=MultiMeshInstance3D.new()
 	spray.multimesh=particles
-	spray.visibility_range_end=52.
+	spray.visibility_range_end=59.
+	spray.visibility_range_end_margin=14.
+	spray.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	spray.extra_cull_margin=1.2
 	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var foam=ShaderMaterial.new()

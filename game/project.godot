@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="JLU Campus"
-config/version="2.0.0"
+config/version="2.1.0"
 config/icon="res://ui/dusk.svg"
 run/main_scene="res://arrival.tscn"
 boot_splash/bg_color=Color(0.029, 0.068, 0.082, 1)
@@ -38,12 +38,18 @@ anti_aliasing/quality/msaa_3d=1
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
 occlusion_culling/use_occlusion_culling=false
+environment/volumetric_fog/volume_size=88
+environment/volumetric_fog/volume_depth=60
 
 [editor]
 import/use_multiple_threads=false
 
 [shader_globals]
 
+campus_local={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
 campus_season={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)

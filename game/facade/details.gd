@@ -22,7 +22,8 @@ func _ready() -> void:
 		model.name=batch.resource_path.get_file().get_basename()
 		model.material_override=trim
 		model.visibility_range_end=176.
-		model.visibility_range_end_margin=11.
+		model.visibility_range_end_margin=42.
+		model.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(model)
 		if model.name=="portico":
 			# South entrance faces the lawn on the opposite side of the tower.
@@ -70,6 +71,5 @@ func build_banners() -> void:
 		banner.rotation.y=0. if face>0. else PI
 		banner.position=Vector3(0.,13.263,-213.+face*31.151)
 		banner.position.y+=preload("res://world/grade.gd").at(banner.position)
-		banner.visibility_range_end=268.
-		banner.visibility_range_end_margin=8.
+		banner.visibility_range_end=0.
 		add_child(banner)

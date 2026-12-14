@@ -1,6 +1,7 @@
 shader_type spatial;
 global uniform vec4 campus_season;
 global uniform vec4 campus_air;
+#include "res://world/clouds.gdshaderinc"
 render_mode cull_disabled,diffuse_lambert_wrap,specular_disabled;
 uniform sampler2D t_grass:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D survey:filter_linear,repeat_disable;
@@ -43,7 +44,7 @@ void fragment(){
  float stubble=smoothstep(.22,.67,leaf.g*.93+herbs*.26);
  ALBEDO=field*(.644+.262*stubble+.22*herbs)*(1.-.72*occlusion);
  ALBEDO*=1.+campus_season.z*vec3(.71,-.17,-.36)+campus_season.x*vec3(.07,.07,-.12);
- ALBEDO*=1.-campus_air.x*.27;
+ ALBEDO*=(1.-campus_local.x*.27)*cloud_light(vec3(w.x,0.,w.y));
  if(campus_season.w>.001){
   float shallow=clamp(occlusion*.46+.34*herbs+.2*patchy,0.,1.);
   vec3 snow=powder20(w,herbs)*(1.-.29*occlusion);

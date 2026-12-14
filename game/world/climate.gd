@@ -19,6 +19,11 @@ var weather := 0:
 var rate := 1.0
 var auto_season := true
 var ev := 0.
+var wetness:=0.
+var _iris:=1.
+var _clearing:=0.
+var _steam:=0.
+var _late:=0.
 var weights:=Vector4(0,1,0,0)
 var air:=Vector4.ZERO
 var sun_dir:=Vector3.UP
@@ -35,6 +40,7 @@ var _rain:=preload("res://world/precipitation.gd").new()
 func _ready():
 	_game=get_parent()
 	_lamp_sites.append_array(_game.town.architecture.lamps)
+	_lamp_sites.append_array(_game.town.annex.lamps)
 	add_child(_rain)
 	# Only the surrounding fixtures need local lighting. Bulbs remain emissive
 	# at all distances. The positions come from the actual exported fixtures.
@@ -43,6 +49,7 @@ func _ready():
 		lamp.visible=false
 		lamp.light_color=Color("ffbf7f")
 		lamp.light_specular=.26
+		lamp.light_volumetric_fog_energy=.28
 		lamp.omni_attenuation=1.31
 		lamp.distance_fade_enabled=true
 		lamp.distance_fade_begin=62.
@@ -72,6 +79,15 @@ func direction(hours:float, blend:Vector4)->Vector3:
 	var vertical:=sin(LATITUDE)*sin(dec)+cos(LATITUDE)*cos(dec)*cos(ha)
 	return (NORTH*north-EAST*(sin(ha)*cos(dec))+Vector3.UP*vertical).normalized()
 
+func settle_shutter():
+	var damp:=wetness
+	var soft:=_clearing
+	apply(0.,true)
+	if weather==0:
+		wetness=damp
+		_clearing=soft
+		apply(0.)
+
 func apply(dt:float, snap:=false):
 	_time+=dt
 	var goal:=Vector4.ZERO
@@ -86,7 +102,16 @@ func apply(dt:float, snap:=false):
 	if _fall.distance_squared_to(drops)<.000001:_fall=drops
 	var rain:=_fall.x
 	var snow:=_fall.y*weights.w
-	var cloud:=minf(1.,rain+snow)
+	# Puddles outlast showers. Wet stone dries slowly in the shade.
+	if snap:
+		wetness=rain
+		_clearing=0.
+	else:
+		var dry:=.018+.022*maxf(0.,sun_dir.y)
+		wetness=maxf(rain,wetness*exp(-dt*(dry+weights.w*.57)))
+		_clearing=maxf(rain,_clearing*exp(-dt*.104))
+		if wetness<.002:wetness=0.
+	var cloud:=clampf(.69*rain+.31*_clearing+snow,0.,1.)
 	sun_dir=direction(hour,weights)
 	var y:=sun_dir.y
 	var day:=smoothstep(-.155,.075,y)
@@ -97,6 +122,11 @@ func apply(dt:float, snap:=false):
 	var gust:=.19+.15*sin(_time*.61)+.08*sin(_time*1.14)+.39*cloud
 	gust+=weights.z*.49*pow(maxf(0.,sin(_time*.79)),6.)
 	air=Vector4(rain,snow,night,clampf(gust,0.,1.))
+	var haze:=(1.-smoothstep(.018,.365,absf(y)))*float(hour<12.)
+	var break_in_clouds:=maxf(0.,wetness-rain)*(1.-weights.w)
+	_steam=day*clampf(.71*haze+.55*break_in_clouds+.163*warm+.42*rain+.34*snow,0.,1.)
+	_late=smoothstep(21.35,23.99,hour) if hour>12. else 1.-smoothstep(4.8,7.35,hour)
+	RenderingServer.global_shader_parameter_set("campus_local",Vector4(wetness,direct,_steam,_late))
 	RenderingServer.global_shader_parameter_set("campus_season",weights)
 	RenderingServer.global_shader_parameter_set("campus_air",air)
 	RenderingServer.global_shader_parameter_set("campus_sun",Vector4(sun_dir.x,sun_dir.y,sun_dir.z,direct))
@@ -121,14 +151,32 @@ func apply(dt:float, snap:=false):
 	env.ambient_light_color=blue.lerp(Color("cedff2"),cloud*.8)
 	env.ambient_light_energy=lerpf(.191,.494,day)+cloud*(.17*day+.041)
 	env.background_energy_multiplier=lerpf(.92,.81,day)
-	env.tonemap_exposure=(.903-.061*high+.186*night-.105*weights.w*day)*pow(2.,ev)
+	var pupil:=1.
+	if _game.audio and not _game.photo.active:
+		var sound=_game.audio.space
+		pupil+=direct*(.16*sound.shelter+.136*(1.-sound.exposure))
+	_iris=pupil if snap or _game.photo.active else lerpf(_iris,pupil,1.-exp(-dt*(2.35 if pupil>_iris else 4.3)))
+	env.tonemap_exposure=(.903-.061*high+.186*night-.105*weights.w*day)*pow(2.,ev)*_iris
 	var mist:=Color("95bce0").lerp(Color("ffd4bc"),warm)
 	mist=mist.lerp(Color("b8c9de"),cloud).lerp(Color("426290"),night)
 	env.fog_light_color=mist
 	env.fog_light_energy=lerpf(.153,.492,day)
 	env.fog_sun_scatter=.085*direct
 	var dawn:=(1.-smoothstep(.03,.33,absf(y)))*float(hour<12.)
-	env.fog_density=.00086+.00037*warm+.0013*dawn+.0039*rain+.0055*snow+.00053*night
+	env.fog_density=.00086+.00037*warm+.00108*dawn+.0039*rain+.0055*snow+.00053*night
+	# Short near-field volume catches real shadow cascades, atmospheric fog
+	# carries the far shore. Preserve a continuous fade at the cutoff.
+	var volume:=_steam*.0054
+	env.volumetric_fog_enabled=volume>.000035
+	if env.volumetric_fog_enabled:
+		env.volumetric_fog_density=volume
+		env.volumetric_fog_albedo=Color("c3d8f6").lerp(Color("ffe3ba"),warm*.55)
+		env.volumetric_fog_ambient_inject=.253
+		env.volumetric_fog_anisotropy=.61
+		env.volumetric_fog_length=66.
+		env.volumetric_fog_sky_affect=.28
+		env.volumetric_fog_temporal_reprojection_enabled=false
+		sun.light_volumetric_fog_energy=1.71
 	env.glow_intensity=.395+.155*night
 	env.adjustment_contrast=1.032-.049*night
 	env.glow_hdr_threshold=1.18-.48*night
@@ -137,7 +185,7 @@ func apply(dt:float, snap:=false):
 	_update_lights(eye,night)
 	town.doors.after_dark(night)
 	_game.tracks.thaw(weights.w,dt,snow)
-	_rain.visible=cloud>.002
+	_rain.visible=rain+snow>.002
 	_rain.position=eye
 	_game.swifts.visible=weights.w<.25 and night<.45 and cloud<.35
 	town.gates.fountain.visible=weights.w<.76

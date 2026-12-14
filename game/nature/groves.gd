@@ -13,7 +13,7 @@ enum Form { ASH, ELM, POPLAR, MAPLE, PLUM, WILLOW, FRUIT, PINE }
 const EDGE := 80.0
 # Bands are shared with both the main and shadow shader passes.
 # Stream ahead by more than the maximum motion between CPU refreshes.
-const BANDS := Vector4(24.,38.,87.,117.)
+const BANDS := Vector4(24.,43.,87.,126.)
 const VISIBILITY := 456.
 const UPDATE_STEP := 3.5
 const MARGIN := UPDATE_STEP + .75
@@ -36,6 +36,7 @@ var _library: Array
 var _sectors: Dictionary = {}
 var _material: ShaderMaterial
 var _last := Vector3.INF
+var _last_zoom:=1.
 var _sculptures := preload("res://nature/snowmen.gd").new()
 var _fall := preload("res://nature/leaves.gd").new()
 
@@ -168,7 +169,9 @@ func _rebuild(s: Sector) -> void:
 			s.batches[id] = batch
 		var model := batch.multimesh
 		var set_size: int = sets[id].size()
-		model.instance_count = set_size
+		# Reuse the high-water allocation across boundary crossings.
+		if set_size>model.instance_count:model.instance_count=mini(s.trees.size(),set_size+4)
+		model.visible_instance_count=set_size
 		for j in set_size:
 			var tree: Specimen = sets[id][j]
 			var transform_local := tree.t
@@ -184,7 +187,15 @@ func update_view(eye: Vector3) -> void:
 	if not is_node_ready():return
 	# The shader follows every frame even while the streaming grid stays put.
 	_material.set_shader_parameter("lod_eye",eye)
-	if eye.distance_squared_to(_last) < UPDATE_STEP * UPDATE_STEP:return
+	var cam:=get_viewport().get_camera_3d()
+	# Long lenses resolve more than the walking camera. Advance the loading
+	# bands with a small guard region; the shader blends continuously.
+	var zoom:=1. if not cam else 1.+.63*(1.-smoothstep(8.,41.,cam.fov))
+	_material.set_shader_parameter("bands",BANDS*zoom)
+	if eye.distance_squared_to(_last)<UPDATE_STEP*UPDATE_STEP and absf(zoom-_last_zoom)<.015:return
+	_last_zoom=zoom
+	var range_limit:=BANDS*zoom
+	var guard:=MARGIN+2.1
 	_last = eye
 	for sector: Sector in _sectors.values():
 		var off := eye-sector.origin
@@ -202,9 +213,9 @@ func update_view(eye: Vector3) -> void:
 			var delta := eye-tree.t.origin
 			var d2 := delta.x*delta.x+delta.z*delta.z
 			var next := 0
-			if d2 <= (BANDS.y+MARGIN)**2:next |= 1
-			if d2 >= (BANDS.x-MARGIN)**2 and d2 <= (BANDS.w+MARGIN)**2:next |= 2
-			if d2 >= (BANDS.z-MARGIN)**2 and d2 <= (VISIBILITY+MARGIN)**2:next |= 4
+			if d2 <= (range_limit.y+guard)**2:next |= 1
+			if d2 >= (range_limit.x-guard)**2 and d2 <= (range_limit.w+guard)**2:next |= 2
+			if d2 >= (range_limit.z-guard)**2 and d2 <= (VISIBILITY+MARGIN)**2:next |= 4
 			if next!=tree.lod_mask:
 				tree.lod_mask = next
 				dirty = true

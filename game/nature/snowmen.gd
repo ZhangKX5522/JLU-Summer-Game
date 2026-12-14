@@ -98,7 +98,9 @@ func _build(p:Vector3,height:float,angle:float,hat:bool):
 	var statue:=MeshInstance3D.new()
 	statue.mesh=_surface.commit()
 	statue.material_override=_material
-	statue.visibility_range_end=130.
+	statue.visibility_range_end=144.
+	statue.visibility_range_end_margin=24.
+	statue.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	statue.extra_cull_margin=.12
 	statue.set_meta("height",height)
 	body.add_child(statue)

@@ -38,7 +38,9 @@ func _ready():
 func _part(parent:Node3D,mesh:Mesh)->MeshInstance3D:
 	var part:=MeshInstance3D.new()
 	part.mesh=mesh
-	part.visibility_range_end=165.
+	part.visibility_range_end=171.
+	part.visibility_range_end_margin=31.
+	part.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	parent.add_child(part)
 	return part
 

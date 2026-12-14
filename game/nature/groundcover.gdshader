@@ -10,7 +10,7 @@ varying float tip_snow;
 
 void vertex(){
 	vec3 p = MODEL_MATRIX[3].xyz;
-	float d = length(MAIN_CAM_INV_VIEW_MATRIX[3].xz-p.xz);
+	float d = length(MAIN_CAM_INV_VIEW_MATRIX[3].xyz-p);
 	bool tuft = UV.x >= .5 && UV.y >= .75 && COLOR.a > .1 && COLOR.a < .78;
 	fade = tuft ? smoothstep(24.,45.,d) : (COLOR.a > .78 ? smoothstep(64.,83.,d) : smoothstep(90.,124.,d));
 	float whorl = dot(vec2(-.33,.58),p.xz) + TIME*2.6;

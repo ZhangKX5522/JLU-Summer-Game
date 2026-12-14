@@ -16,7 +16,7 @@ func _init() -> void:
 	slab.position=NORTH_AT
 	slab.mesh=preload("res://heritage/north.res")
 	slab.material_override=stone
-	slab.visibility_range_end=410.
+	slab.visibility_range_end=0.
 	add_child(slab)
 	var shade:=MeshInstance3D.new()
 	shade.name="GroundContact"
@@ -29,6 +29,8 @@ func _init() -> void:
 	material.set_shader_parameter("plinth",false)
 	shade.material_override=material
 	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shade.visibility_range_end=98.
+	shade.visibility_range_end=112.
+	shade.visibility_range_end_margin=29.
+	shade.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	slab.add_child(shade)
 	add_child(fountain)

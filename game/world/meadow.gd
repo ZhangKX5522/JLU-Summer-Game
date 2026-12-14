@@ -43,7 +43,7 @@ func build(ground:ShaderMaterial):
 			field.mesh=parcel
 			field.material_override=surface
 			field.extra_cull_margin=10.5
-			field.visibility_range_end=355.
+			field.visibility_range_end=445.
 			field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(field)
 	for ring in DENSITY.size():
@@ -82,7 +82,12 @@ func build(ground:ShaderMaterial):
 		add_child(layer)
 		patches.append(layer)
 func follow(eye:Vector3):
+	# Grass is already below the pixel footprint from a high aerial view.
+	var altitude:=eye.y
+	var hide_grids:=altitude>63.
 	for i in DENSITY.size():
+		patches[i].visible=not hide_grids
+		if hide_grids:continue
 		var step:float=DENSITY[i]
 		patches[i].position=Vector3(roundf(eye.x/step)*step,0.,roundf(eye.z/step)*step)
 func tuft(which:int)->ArrayMesh:

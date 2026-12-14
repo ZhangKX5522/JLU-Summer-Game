@@ -11,6 +11,7 @@ void vertex(){
  float volume=smoothstep(.04,.89,campus_season.y+(.35+variation*.28)*campus_season.z);
  // Spent flowers leave ochre stems and pads in autumn.
  if(part>1.5 && part<3.5)volume*=1.-smoothstep(.01,.68,campus_season.z);
+ volume*=1.-smoothstep(34.,47.,distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,MODEL_MATRIX[3].xyz));
  VERTEX*=volume;
  VERTEX.y-=.14*(1.-volume);
  VERTEX.y+=sin(TIME*1.7+p.x*2.+p.y)*.009;

@@ -64,6 +64,9 @@ func fill(district,trees,home:Vector3,yaw:float):
 		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5)
 	for pair in JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt")):
 		ring(Vector3(pair[0],0.,-pair[1]))
+	# South residence 7. Rear wheels line up with the field-documented rack.
+	for e in [[-58.9540,994.1449],[-56.1384,993.1094],[-53.3227,992.0740]]:
+		place(Vector3(e[0],0,-e[1]),2.789204,true)
 	var count=all.filter(func(item):return item.is_bike).size()
 	print("Interactive parking and seating: ",all.size(),"  bicycles ",count,"  seats ",all.size()-count)
 func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:

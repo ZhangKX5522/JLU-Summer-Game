@@ -1,6 +1,7 @@
 // Shared directional radiance. World XZ azimuth matches the HDR highlight.
 // Limit the peach veil to the low atmosphere, leaving room for blue skylight.
 uniform sampler2D skytex : filter_linear_mipmap,repeat_enable;
+#include "res://world/clouds.gdshaderinc"
 global uniform vec4 campus_sun;
 global uniform vec4 campus_air;
 global uniform vec4 campus_sky;
@@ -74,6 +75,10 @@ vec3 evening(vec3 ray,float lod){
  rain*=.68+.71*layer+.16*campus_air.y;
  rain*=mix(vec3(.071,.093,.14),vec3(1.),campus_sky.z);
  sky=mix(sky,rain,campus_sky.w);
+ // A second high band passes through the same moving shadow field as the ground.
+ vec2 layer_uv=ray.xz*(87./max(.19,y+.18));
+ float haze=1.-cloud_light(vec3(layer_uv.x,0.,layer_uv.y));
+ sky=mix(sky,vec3(.67,.76,.93),haze*.49*smoothstep(.08,.57,y)*campus_sky.z);
  sky*=mix(.19,1.,smoothstep(-.12,-.017,y));
  return sky;
 }

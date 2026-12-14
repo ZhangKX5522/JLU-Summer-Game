@@ -32,6 +32,7 @@ void vertex(){
  if(pitch>.7)density*=smoothstep(8.,14.,d);
  else if(pitch>.3)density*=smoothstep(2.5,6.8,d);
  // In winter only dried stems poke through the deeper drifts.
+ density*=1.-smoothstep(26.,61.,CAMERA_POSITION_WORLD.y);
  density*=1.-campus_season.w*(1.-.43*smoothstep(.89,.992,COLOR.r));
  if(density<.003){
   VERTEX=vec3(0.);

@@ -4,6 +4,7 @@ global uniform vec4 campus_season;
 global uniform vec4 campus_air;
 void vertex(){
 	float growth=1.+.43*campus_season.z-.23*campus_season.x;
+	growth*=1.-smoothstep(31.,54.,distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz,MODEL_MATRIX[3].xyz));
 	VERTEX*=growth*(1.-smoothstep(.13,.82,campus_season.w));
 }
 void fragment(){

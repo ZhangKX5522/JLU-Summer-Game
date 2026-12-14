@@ -42,7 +42,8 @@ func _init():
 		particles.material_override=mat
 		particles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		particles.visibility_range_end=RANGE[mode]
-		particles.visibility_range_end_margin=3.
+		particles.visibility_range_end_margin=24.
+		particles.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(particles)
 	var apron=MeshInstance3D.new()
 	var floor_plane=PlaneMesh.new()
@@ -55,5 +56,7 @@ func _init():
 	water.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
 	water.render_priority=-1
 	apron.material_override=water
-	apron.visibility_range_end=133.
+	apron.visibility_range_end=147.
+	apron.visibility_range_end_margin=32.
+	apron.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	add_child(apron)

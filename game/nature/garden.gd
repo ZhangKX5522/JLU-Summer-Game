@@ -40,8 +40,9 @@ func _ready() -> void:
 		bed.multimesh = plants
 		bed.material_override = reeds if kind == 4 else foliage
 		bed.extra_cull_margin = .25
-		bed.visibility_range_end = 153. if kind == 0 else (113. if kind == 3 else 86.)
-		bed.visibility_range_end_margin = 2.
-		if kind == 4:bed.visibility_range_end = 136.
+		# This bound contains the entire shader dissolve plus the patch
+		# radius. Account for a camera above the scene as well.
+		bed.visibility_range_end=143. if kind==4 else 171.
+		bed.visibility_range_end_margin=8.
 		if kind != 0:bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(bed)

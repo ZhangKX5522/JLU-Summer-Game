@@ -9,7 +9,7 @@ varying float glow;
 void vertex(){
 	vec3 origin=MODEL_MATRIX[3].xyz;
 	vec3 eye=MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
-	dissolve=smoothstep(70.,104.,length(eye.xz-origin.xz));
+	dissolve=smoothstep(70.,104.,length(eye-origin));
 	float phase=dot(origin.xz,vec2(.62,.28))+TIME*1.91;
 	float gust=sin(phase)+.37*sin(phase*1.73+INSTANCE_CUSTOM.w);
 	gust*=.74+1.38*campus_air.w;

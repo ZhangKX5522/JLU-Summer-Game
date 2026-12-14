@@ -7,6 +7,8 @@ func _init() -> void:
 	surface.set_shader_parameter("grain",preload("res://heritage/stone.res"))
 	surface.set_shader_parameter("foundry",preload("res://heritage/iron.res"))
 	material_override=surface
+	visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	visibility_range_end_margin=43.
 	visibility_range_end=187.0
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Physical edging and discreet repair marks are baked in 134 m sectors.

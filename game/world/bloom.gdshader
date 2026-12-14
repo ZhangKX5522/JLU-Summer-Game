@@ -24,7 +24,7 @@ void vertex(){
  float mixin=smoothstep(.94,1.64,group+seed*.67);
  float visible=mixin*smoothstep(.84,.99,soil.b)*smoothstep(.018,.091,soil.r)*(1.-smoothstep(reach*.56,reach,distance(root,CAMERA_POSITION_WORLD.xz)));
  if(abs(root.x-4.)<137. && abs(root.y+380.)<55.)visible*=.28;
- visible*=1.-campus_season.w-.61*campus_season.z;
+ visible*=(1.-campus_season.w-.61*campus_season.z)*(1.-smoothstep(26.,61.,CAMERA_POSITION_WORLD.y));
  if(visible<.006){
   VERTEX=vec3(0.);
   NORMAL=vec3(0.,1.,0.);

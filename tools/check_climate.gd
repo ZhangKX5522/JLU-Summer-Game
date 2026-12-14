@@ -27,7 +27,7 @@ func run():
 	var c=game.climate
 	var town=game.town
 	c.set_process(false)
-	verify(c._pool.size()==36 and c._lamp_sites.size()==1041,"Lamp positions and budget")
+	verify(c._pool.size()==36 and c._lamp_sites.size()==1044,"Lamp positions and budget")
 	for season in 4:
 		c.season=season
 		c.hour=11.65

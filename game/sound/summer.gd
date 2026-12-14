@@ -31,6 +31,10 @@ const CALLS := [
 
 var music_enabled := true
 var _rng := RandomNumberGenerator.new()
+const POWDER=[preload("res://sound/powder0.wav"),preload("res://sound/powder1.wav"),preload("res://sound/powder2.wav")]
+var _snow:=0.
+var space=preload("res://sound/courtyard.gd").new()
+var strings:AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _trees: AudioStreamPlayer
 var _insects: AudioStreamPlayer
@@ -67,7 +71,10 @@ func _loop(label: StringName, audio: AudioStreamOggVorbis, start_db := -80.0) ->
 
 func _ready() -> void:
 	_rng.randomize()
+	space.game=get_parent()
+	add_child(space)
 	_music = _loop("Score", MUSIC, -16.0)
+	strings=_loop("Strings",preload("res://sound/strings.ogg"),-23.)
 	_trees = _loop("Canopy", TREES, -20.0)
 	_insects = _loop("Cicadas", INSECTS, -32.0)
 	_rain = _loop("Rain", preload("res://sound/rain.ogg"))
@@ -78,6 +85,7 @@ func _ready() -> void:
 	_hub = _loop("Freehub", HUB)
 	for index in 8:
 		var sound := AudioStreamPlayer.new()
+		sound.bus=space.bus
 		sound.name = "Foley%d" % index
 		add_child(sound)
 		_voices.append(sound)
@@ -116,6 +124,9 @@ func _step(surface: int, speed: float, gain := 0.0) -> void:
 	var index := clampi(surface - 1, 0, 2)
 	var run := smoothstep(1.5, 4.2, speed)
 	_foot = (_foot + (1 if _rng.randf() < .5 else 3)) % 4
+	if _snow>.56 and surface in [1,3]:
+		_play(POWDER[_rng.randi()%3],-9.+gain+run*1.5,_rng.randf_range(.83,1.17))
+		return
 	_play(STEPS[index][_foot], -13.0 + gain + run * 3.3 + _rng.randf_range(-1.2, .8), _rng.randf_range(.92, 1.06) + .09 * run)
 
 func _events(mode: String, phase: float, surface: int) -> void:
@@ -178,12 +189,11 @@ func step_frame(delta: float, mode: String, speed: float, gait: float, phase: fl
 		_brake_delay = 1.05
 
 	var fast := 1.0 - exp(-delta * 9.8)
-	# Keep the song in time during mute. Fade back into the same verse.
-	_music.volume_linear = maxf(.00001, lerpf(_music.volume_linear, (.105 if mode == "scan" else .164) if music_enabled else 0.0, 1.0 - exp(-delta * 6.1)))
+
 	_call_in -= delta
 	if _call_in <= 0.0 and _birds>.35:
 		_bird = (_bird + _rng.randi_range(1, CALLS.size() - 1)) % CALLS.size()
-		_play(CALLS[_bird], _rng.randf_range(-30.0, -24.0) - moving * 4.0, _rng.randf_range(.84, 1.13))
+		space.cue(CALLS[_bird],space._branch, _rng.randf_range(-30.0, -24.0) - moving * 4.0, _rng.randf_range(.84, 1.13))
 		_call_in = _rng.randf_range(3.9, 9.8) + (1.-_birds)*5.
 
 	if riding or _tyre.playing or _wind.playing or _hub.playing or _track.playing:
@@ -199,13 +209,22 @@ func step_frame(delta: float, mode: String, speed: float, gait: float, phase: fl
 	_last_gait = gait
 
 func atmosphere(weights:Vector4, air:Vector4, eye:Vector3, dt:float):
+	_snow=weights.w
+	space.update(eye,weights,air,dt)
+	# Both stems have the same number of samples. Never restart either on a cue.
+	var score:=0. if not music_enabled else (.117 if get_parent().mode=="scan" else .177)
+	var texture:=weights.dot(Vector4(.49,.59,.83,.27))
+	var palette:float=score*(1.-air.x*.18-.17*air.z)
+	var alpha:=1.-exp(-dt*4.)
+	_music.volume_linear=maxf(.00001,lerpf(_music.volume_linear,palette,alpha))
+	strings.volume_linear=maxf(.00001,lerpf(strings.volume_linear,palette*(texture+.12*air.z-.16*air.x),alpha))
 	var point:=Vector2(eye.x,eye.z)
 	var bank:=minf(point.distance_to(Vector2(72,-717))-62.,point.distance_to(Vector2(86,-599))-35.)
 	bank=minf(bank,point.distance_to(Vector2(-1365,-1071))-59.)
 	var lake:=(1.-smoothstep(3.,44.,bank))*(1.-weights.w)
 	var mix_speed:=1.-exp(-dt*2.8)
 	_birds=(1.-weights.w)*(1.-air.z)*(1.-air.x)
-	_mix(_water,.164*lake,mix_speed)
-	_mix(_rain,.83*air.x,mix_speed)
-	_mix(_trees,(.093+.054*air.w-lake*.023)*(1.-weights.w*.6),mix_speed,1.-.22*weights.w)
+	_mix(_water,.169*lake+.224*space._water,mix_speed)
+	_mix(_rain,.74*air.x*(1.-.71*space.shelter),mix_speed)
+	_mix(_trees,(.064+.057*space._wind+.052*air.w-lake*.023)*(1.-weights.w*.6),mix_speed,1.-.22*weights.w)
 	_mix(_insects,.025*weights.y*(1.-air.x)*(1.-.64*air.z),mix_speed)

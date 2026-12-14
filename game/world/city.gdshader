@@ -293,7 +293,7 @@ void fragment(){
   float ceiling=step(stop_at.y,stop_at.x)*step(.99,rear.y);
   float plaster=step(3.44,depth)*.64+ceiling*.73+step(stop_at.x,stop_at.y)*.23;
   float pendant=ceiling*(1.-smoothstep(.11,.165,abs(rear.x-.51)))*(1.-smoothstep(.09,.28,abs(depth-1.65)));
-  float occupied=campus_air.z+.24*campus_air.x;
+  float occupied=campus_air.z*(1.-campus_local.w*(.61+.19*seed))+.24*campus_air.x;
   float light_on=smoothstep(.846,.907,seed+.32*occupied)*smoothstep(.51,2.65,relative_y);
   light_on*=.36+1.64*occupied;
   vec3 lamp_ink=mix(vec3(1.,.499,.183),vec3(1.,.799,.509),fract(seed*11.173));
@@ -466,13 +466,13 @@ void fragment(){
  }
  bool pavement=kind==2. || kind==13.;
  bool fabric=kind==9. || kind==10.;
- if(campus_air.x>.001 && !fabric){
-  float wet=campus_air.x;
+ if(campus_local.x>.001 && !fabric){
+  float wet=campus_local.x;
   float pool=0.;
   if(n.y>.65){
    float patches=.73*noise2(w*.47+.29*noise2(w*1.66))+.21*noise2(w*1.68)+.06*noise2(w*6.);
-   pool=smoothstep(.506,.667,patches)*wet;
-   float drops=(1.-smoothstep(4.,21.,dist))*wet;
+   pool=smoothstep(.479+.136*(1.-wet),.659+.132*(1.-wet),patches)*sqrt(wet);
+   float drops=(1.-smoothstep(4.,21.,dist))*campus_air.x;
    vec2 ripple=rings20(w*3.35,TIME)+rings20(w.yx*4.12+6.37,TIME*1.19).yx;
    dn=dn*(1.-.93*pool)+ripple*drops*(.08+.24*pool);
   }
@@ -484,7 +484,9 @@ void fragment(){
   if(pavement){
    float glance=1.-clamp(abs(dot(VIEW,NORMAL)),.0,1.);
    vec3 film=mix(vec3(.053,.086,.151),vec3(.31,.39,.51),campus_sky.z);
-   EMISSION+=film*(.13+.27*pool)*wet*pow(glance,5.);
+   vec3 ray=reflect(-normalize(CAMERA_POSITION_WORLD-wp),vec3(0.,1.,0.));
+   if(pool>.005) film=mix(film,evening(ray,3.45),smoothstep(.02,.72,pool)*.62);
+   EMISSION+=film*(.13+.34*pool)*wet*pow(glance,4.5);
   }
  }
  if(campus_season.w>.001 && !pavement && !fabric && kind!=5. && kind!=14.){
@@ -509,7 +511,12 @@ void fragment(){
  }
  vec2 grad=clamp(vec2(dFdx(detail),dFdy(detail)),vec2(-.11),vec2(.11));
  NORMAL=normalize(NORMAL+vec3(grad.x,-grad.y,0)*1.31*(1.-smoothstep(4.,28.,dist)));
- ALBEDO=col*mix(occ,1.,.4);
+ ALBEDO=col*mix(occ,1.,.4)*cloud_light(wp);
+ if(campus_season.w>.02 && n.y>.56 && !pavement && !fabric && dist<24.){
+  float crystals=smoothstep(.971,1.,salt20(floor(w*122.)));
+  float twinkle=pow(max(.0,dot(normalize(CAMERA_POSITION_WORLD-wp),normalize(vec3(.3,.86,.1)+.51*sin(wp*94.)))),31.);
+  EMISSION+=vec3(.64,.94,1.)*crystals*twinkle*campus_local.y*campus_season.w*(1.-smoothstep(3.,14.,dist))*.97;
+ }
  AO=occ;ROUGHNESS=rough;METALLIC=metal;
  SPECULAR=(kind==9. || kind==10.) ? .241 : .5;
 }

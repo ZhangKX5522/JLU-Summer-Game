@@ -38,7 +38,7 @@ func _ready():
 			buf[j+7]+=preload("res://world/grade.gd").at(node.position+Vector3(buf[j+3],0,buf[j+11]))
 		batch.buffer=buf
 		node.multimesh=batch
-		node.visibility_range_end=59.
+		node.visibility_range_end=96.
 		node.visibility_range_end_margin=2.
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)

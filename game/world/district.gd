@@ -9,6 +9,7 @@ var doors=preload("res://facade/details.gd").new()
 var swans=preload("res://world/swans.gd").new()
 var lotus=preload("res://world/lotus.gd").new()
 var architecture=preload("res://facade/architect20.gd").new()
+var annex=preload("res://facade/architect21.gd").new()
 var env: Environment
 var survey: PackedByteArray
 var data: PackedByteArray
@@ -53,6 +54,7 @@ func _ready():
 		if gate is Node3D:gate.position.y+=Grade.at(gate.position)
 	add_child(gates)
 	add_child(architecture)
+	add_child(annex)
 	add_child(doors)
 	if staged:
 		build_progress=.06
@@ -140,7 +142,13 @@ func _ready():
 		node.visibility_range_end=[860.,165.,640.,395.,220.,685.,94.,460.][kind]
 		# The shared terrain plane spans the entire campus including the east gate.
 		if am.get_aabb().size.x>1500.:node.visibility_range_end=0.
-		node.visibility_range_end_margin=9.
+		# In Forward+ the margin is otherwise just a hysteresis value. Never
+		# swap a whole street or entrance at the distance threshold.
+		if node.visibility_range_end>0.:
+			var radius:=am.get_aabb().size.length()*.5
+			node.visibility_range_end+=minf(64.,radius*.48)
+			node.visibility_range_end_margin=clampf(node.visibility_range_end*.159,21.,86.)
+			node.visibility_range_fade_mode=GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		if kind in [2,4,6]: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.name="Tile_%03d"%c
 		add_child(node)
