@@ -1,6 +1,7 @@
 extends Node3D
 ## Low understory, beds and shoreline. MultiMesh buffers are built offline.
 ## Small 40/56 m blocks are culled independently in Godot's visibility pass.
+const DISSOLVE_END := [124.,45.,45.,83.,104.]
 const SITE_BANK := preload("res://nature/garden.res")
 const CANOPY := preload("res://nature/groundcover.gdshader")
 const FLOWER := preload("res://nature/zinnia.png")
@@ -22,6 +23,7 @@ func _ready() -> void:
 	for row: Array in blocks:
 		var kind: int = row[0]
 		var data: PackedFloat32Array = row[2]
+		var footprint:=AABB(Vector3(data[3],data[7],data[11]),Vector3.ZERO)
 		if town != null:
 			# Shared packed resources must remain immutable across scene reloads.
 			data = data.duplicate()
@@ -29,6 +31,7 @@ func _ready() -> void:
 			for j in range(0,data.size(),16):
 				var p := anchor+Vector3(data[j+3],data[j+7],data[j+11])
 				data[j+7] += town.rise(p)
+				footprint=footprint.expand(Vector3(data[j+3],data[j+7],data[j+11]))
 		var plants := MultiMesh.new()
 		plants.transform_format = MultiMesh.TRANSFORM_3D
 		plants.use_custom_data = true
@@ -42,7 +45,11 @@ func _ready() -> void:
 		bed.extra_cull_margin = .25
 		# This bound contains the entire shader dissolve plus the patch
 		# radius. Account for a camera above the scene as well.
-		bed.visibility_range_end=143. if kind==4 else 171.
-		bed.visibility_range_end_margin=8.
+		# Use a known centre for the culler and keep the entire wind envelope.
+		# Every vertex in each of these five templates shares one fade range.
+		var bounds:=plants.get_aabb().merge(footprint).grow(.95)
+		bed.custom_aabb=bounds
+		bed.visibility_range_end=DISSOLVE_END[kind]+bounds.size.length()*.5+2.
+		bed.visibility_range_end_margin=1.
 		if kind != 0:bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(bed)

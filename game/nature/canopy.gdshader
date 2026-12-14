@@ -33,56 +33,59 @@ void vertex(){
 	if(stage < .5) screen_mask = vec3(f, 1., seed);
 	else if(stage < 1.5) screen_mask = vec3(g,f,seed);
 	else screen_mask = vec3(h,g,seed);
-	float branch = COLOR.a;
-	form = floor(INSTANCE_CUSTOM.r*.5);
-	vec3 world_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
-	sky_facing = world_normal.y;
-	crossing=0.;
-	if(stage>1.5){
-		// Suppress the dark sliver from the second cutout at grazing angles.
-		vec3 normal_side=abs(VERTEX.x)>abs(VERTEX.z)?MODEL_MATRIX[2].xyz:MODEL_MATRIX[0].xyz;
-		float facing=abs(dot(normalize(normal_side.xz),normalize(origin.xz-lod_eye.xz)));
-		crossing=.72*(1.-smoothstep(.08,.39,facing));
+	// Guard-band meshes may still be resident. Elide all per-leaf work when
+	// no fragment in the visible or shadow pass could survive the mask.
+	if(screen_mask.x>=screen_mask.y){
+		VERTEX=vec3(0.);
+	}else{
+		float branch = COLOR.a;
+		form = floor(INSTANCE_CUSTOM.r*.5);
+		vec3 world_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
+		sky_facing = world_normal.y;
+		crossing=0.;
+		if(stage>1.5){
+			// Suppress the dark sliver from the second cutout at grazing angles.
+			vec3 normal_side=abs(VERTEX.x)>abs(VERTEX.z)?MODEL_MATRIX[2].xyz:MODEL_MATRIX[0].xyz;
+			float facing=abs(dot(normalize(normal_side.xz),normalize(origin.xz-lod_eye.xz)));
+			crossing=.72*(1.-smoothstep(.08,.39,facing));
+		}
+		if(form==7.){
+			// North gate pines have a narrower leader and layered branches.
+			VERTEX.xz*=.94-.34*smoothstep(5.,11.,VERTEX.y);
+			VERTEX.y-=.22*sin(VERTEX.y*3.1)*smoothstep(1.,3.,length(VERTEX.xz));
+		}
+		// Individual growth habit, continuous in both mesh levels. Anchor
+		// the bole while letting the leader lean and the outer tips fan out.
+		float habit = smoothstep(1.75,9.6,VERTEX.y);
+		float fan = sin(seed*4.71 + VERTEX.y*.63);
+		float lean = cos(seed*3.95+origin.z*.133);
+		VERTEX.xz *= 1.+vec2(fan,lean)*(.067+.032*habit);
+		VERTEX.xz += vec2(lean,fan)*habit*.59;
+		VERTEX.y += smoothstep(.8,3.9,length(VERTEX.xz))*fan*.24*habit;
+		lower_bark=1.-smoothstep(.02,.84,VERTEX.y);
+		vec3 sunlight=normalize(campus_sun.xyz);
+		vec3 view_dir=normalize(origin+vec3(.0,5.,.0)-lod_eye);
+		float backlit=smoothstep(.03,.96,dot(view_dir,sunlight));
+		float flank=.5+.5*dot(world_normal,sunlight);
+		transmission=(.22+.78*backlit)*(.61+.39*flank)*(1.-campus_air.z);
+		sunward=dot(world_normal,vec3(-.18,.71,-.68));
+		float phase = TIME*1.36 + dot(origin.xz, vec2(.115,.163)) + seed;
+		float bend = min(VERTEX.y*VERTEX.y*.010,1.4);
+		float cap = smoothstep(.6,1.8,VERTEX.y);
+		float gust=wind_strength*(.74+1.28*campus_air.w);
+		float sway = (sin(phase)+.28*sin(phase*2.032+2.)) * bend * .127;
+		blade = 0.;
+		if(branch > .1 && branch < .93){
+			float flutter = sin(phase*2.9 + dot(VERTEX,vec3(.81,1.17,.51)));
+			float tip = smoothstep(.26,.73,branch);
+			sway += tip * flutter * .041;
+			VERTEX.y += cap * tip * flutter * gust * .029;
+			blade = clamp(.52+flutter*.065+.34*tip,0.,1.);
+		}
+		VERTEX += (vec3(-.84,0.,.39) * mat3(MODEL_MATRIX)) * (gust * cap * sway);
+		COLOR.rgb *= INSTANCE_CUSTOM.rgb-vec3(form*2.,0.,0.);
+		tint = smoothstep(1.2,10.,VERTEX.y);
 	}
-	if(form==7.){
-		// North gate pines have a narrower leader and layered branches.
-		VERTEX.xz*=.94-.34*smoothstep(5.,11.,VERTEX.y);
-		VERTEX.y-=.22*sin(VERTEX.y*3.1)*smoothstep(1.,3.,length(VERTEX.xz));
-	}
-	// Individual growth habit, continuous in both mesh levels. Anchor
-	// the bole while letting the leader lean and the outer tips fan out.
-	float habit = smoothstep(1.75,9.6,VERTEX.y);
-	float fan = sin(seed*4.71 + VERTEX.y*.63);
-	float lean = cos(seed*3.95+origin.z*.133);
-	VERTEX.xz *= 1.+vec2(fan,lean)*(.067+.032*habit);
-	VERTEX.xz += vec2(lean,fan)*habit*.59;
-	VERTEX.y += smoothstep(.8,3.9,length(VERTEX.xz))*fan*.24*habit;
-	lower_bark=1.-smoothstep(.02,.84,VERTEX.y);
-	vec3 sunlight=normalize(campus_sun.xyz);
-	vec3 view_dir=normalize(origin+vec3(.0,5.,.0)-lod_eye);
-	float backlit=smoothstep(.03,.96,dot(view_dir,sunlight));
-	float flank=.5+.5*dot(world_normal,sunlight);
-	transmission=(.22+.78*backlit)*(.61+.39*flank)*(1.-campus_air.z);
-	sunward=dot(world_normal,vec3(-.18,.71,-.68));
-	float phase = TIME*1.36 + dot(origin.xz, vec2(.115,.163)) + seed;
-	float bend = min(VERTEX.y*VERTEX.y*.010,1.4);
-	float cap = smoothstep(.6,1.8,VERTEX.y);
-	float gust=wind_strength*(.74+1.28*campus_air.w);
-	float sway = (sin(phase)+.28*sin(phase*2.032+2.)) * bend * .127;
-	blade = 0.;
-	if(branch > .1 && branch < .93){
-		float flutter = sin(phase*2.9 + dot(VERTEX,vec3(.81,1.17,.51)));
-		float tip = smoothstep(.26,.73,branch);
-		sway += tip * flutter * .041;
-		VERTEX.y += cap * tip * flutter * gust * .029;
-		blade = clamp(.52+flutter*.065+.34*tip,0.,1.);
-	}
-	VERTEX += (vec3(-.84,0.,.39) * mat3(MODEL_MATRIX)) * (gust * cap * sway);
-	COLOR.rgb *= INSTANCE_CUSTOM.rgb-vec3(form*2.,0.,0.);
-	tint = smoothstep(1.2,10.,VERTEX.y);
-	// A small loading margin is intentional. Collapse invisible batches here
-	// so that they consume no fill rate while waiting for CPU grid refresh.
-	if (screen_mask.x >= screen_mask.y) VERTEX = vec3(0.);
 }
 
 void fragment(){

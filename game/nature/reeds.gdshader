@@ -39,7 +39,8 @@ void fragment(){
 	c=mix(c,vec3(.72,.74,.8),campus_season.w*smoothstep(.58,.84,light));
 	ALBEDO=c*(1.-campus_air.x*.24);
 	BACKLIGHT=c*vec3(1.06,.91,.57)*(.6+.61*glow);
-	ALPHA=alpha-dissolve*.84;
+	float pattern=fract(52.9829189*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))));
+	ALPHA=alpha*step(dissolve,pattern);
 	ALPHA_SCISSOR_THRESHOLD=.5;
 	ROUGHNESS=.67-.18*campus_air.x;
 	SPECULAR=.16;
