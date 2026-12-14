@@ -44,7 +44,7 @@
 
 ## 路面与楼梯
 
-游戏与[航拍工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/0b7d666/docs/Revision18.md)共用 `tools/scene17.py` 的场景生成步骤。车道和人行道使用同一组弯道采样点。人行面在平面上扣除车道、出入口与栈道后再生成路缘。四米见方的稀疏索引 `world/footways.jlu` 保存 93,210 个实际可走三角面，补充半米地表。角色按脚下三角面和地势求高，踏步的竖直封边退出横向阻挡，门框、围栏和扶手仍参与碰撞。
+游戏与[航拍工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/e5507e062448cbb0ddc64871e6e04850bacb8645/docs/Revision18.md)共用 `tools/scene17.py` 的场景生成步骤。车道和人行道使用同一组弯道采样点。人行面在平面上扣除车道、出入口与栈道后再生成路缘。四米见方的稀疏索引 `world/footways.jlu` 保存 93,210 个实际可走三角面，补充半米地表。角色按脚下三角面和地势求高，踏步的竖直封边退出横向阻挡，门框、围栏和扶手仍参与碰撞。
 
 [分区实拍、误差和本版测试](references/review18.md)记录 64 条道路、两侧人行道及 85 段矩形楼梯的通行情况。完成文末的离线重建并导入 Godot 资源后，在仓库根目录执行以下命令。根据安装位置设置 `C`，并将 `blender` 和 `godot` 换成对应可执行文件。
 

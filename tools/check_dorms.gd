@@ -53,6 +53,15 @@ func run():
 		var a:=Vector2(row[1],row[2])
 		var target:=Vector2(row[3],row[4])
 		var direction:=a.direction_to(target)
+		var zone=game.hud.zone_at(a)
+		if zone<0 or game.hud.zones[zone][2]!=name:fail(name+" incorrect HUD address")
+		if name in ["南苑四公寓","南苑七公寓","南苑八公寓"]:
+			# Stop at the start of the flight. The higher steps live in
+			# the tread index and are not part of the survey texture.
+			for k in range(1,int((a.distance_to(target)-2.5)*4.)):
+				if game.town.surface(at(a+direction*k*.25))==1:
+					fail(name+" missing path")
+					break
 		game.avatar.velocity=Vector3.ZERO
 		game.avatar.position=at(a)
 		if seen.has(name) or not game.clear_segment(at(a),at(a)):

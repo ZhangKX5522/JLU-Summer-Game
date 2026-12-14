@@ -246,6 +246,12 @@ def existing(group,idx,ob,style):
                     v=-1.41-1.33*j
                     b.tube((s*3.79,v,.27),(s*3.79,v,.56),.141,brown,8,.193)
                     b.ball(s*3.79,v,.59,.219,.197,.124,blush if j%2 else gold,7,3)
+        elif num in (4,7,8):
+            # A short, centred connector below the existing red landing,
+            # clipped back at the road edge by the shared paving pass.
+            # The eighth residence sits further back from the kerb.
+            length=7.3 if num==8 else 4.8
+            b.flat(0,-4.53-length*.5,.103,5.20,length,paving)
         elif (num in (1,2,3,5,6,9)) and (num!=9 or x>89):
             b.flat(0,-5.3,.084,5.20,9.00,paving)
         portal(b,label,group,num,front,style)

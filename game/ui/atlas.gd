@@ -202,6 +202,8 @@ func confirm():
 		if pick>=0:
 			var direction=Vector2(NAMES[pick][3],NAMES[pick][4])-spot
 			look=atan2(-direction.x,direction.y)
+			# Compose small inscriptions to the right of the player.
+			if NAMES[pick][0].ends_with("题名石"):look+=.35
 		var distance=game.travel_to(spot,look)
 		if distance>=0:
 			dismiss()
@@ -435,7 +437,7 @@ func _draw():
 	text_at(500,866,str(m)+" m",NUM,19,WHITE)
 	var title=NAMES[pick][0] if pick>=0 else "自选位置"
 	text_at(68,988,"目的地" if chosen else "当前位置",CN,18,DIM)
-	text_at(68,1031,title if chosen else game.hud.ZONES[game.hud.zone][2] if game.hud.zone>=0 else "中心校区",CN,28,GOLD if chosen else WHITE)
+	text_at(68,1031,title if chosen else game.hud.zones[game.hud.zone][2] if game.hud.zone>=0 else "中心校区",CN,28,GOLD if chosen else WHITE)
 	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
 	text_at(504,1029,warning if warning else "传送到附近可通行的地面，骑行时单车同行",CN,20,GOLD if warning else DIM)

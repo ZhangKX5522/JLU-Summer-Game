@@ -15,7 +15,7 @@
 
 ## 全校材质和其他片区
 
-对照 [Blender 1.8](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/0b7d666) 的场景与[素材记录](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/0b7d666/docs/References.md#天空和材质)，两端共同使用花岗岩、抹灰、混凝土和风化木板四组 CC0 影像。Blender 有 122 个材质接入这四套节点。游戏按表面类型和观察距离调整法线、粗糙度、磨损与接缝。42 个模型组的平屋顶增加 807 段泛水和金属收边。重新采集 16 处校园玻璃反射，晏湖、北清湖、南清湖使用各自的岸线反射。离线采集的倒影不能反映行人与车辆的实时变化。
+对照 [Blender 1.8](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/e5507e062448cbb0ddc64871e6e04850bacb8645) 的场景与[素材记录](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/e5507e062448cbb0ddc64871e6e04850bacb8645/docs/References.md#天空和材质)，两端共同使用花岗岩、抹灰、混凝土和风化木板四组 CC0 影像。Blender 有 122 个材质接入这四套节点。游戏按表面类型和观察距离调整法线、粗糙度、磨损与接缝。42 个模型组的平屋顶增加 807 段泛水和金属收边。重新采集 16 处校园玻璃反射，晏湖、北清湖、南清湖使用各自的岸线反射。离线采集的倒影不能反映行人与车辆的实时变化。
 
 | 片区 | 本次检查的外景 | 可查阅的依据 |
 | --- | --- | --- |
@@ -30,9 +30,9 @@
 
 ## 通行与地图
 
-- [地图](atlas.md)有 82 个可选地点，保留原有地标编号。用 [地图测试](../tools/check_map.gd)分别验证离座步行与骑行的传送，164 次均找到可站立的位置。骑行时有 3 处依据净空自动移动约 1 米。检查还覆盖分类、键盘翻页、无效落点、鼠标选点和两个新地标在全图上的点击。
-- [公寓检查](../tools/check_dorms.gd)验证 22 个门前落点和往返路线。[新入口检查](../tools/check_portals.gd)实测 50 个踏面高度，模拟步行和跑步共 10,265 帧。门、墙和栏杆保留碰撞，楼内不开放。
+- [地图](atlas.md)有 82 个可选地点，保留原有地标编号。用 [地图测试](../tools/check_map.gd)分别验证离座步行与骑行的传送，164 次均找到可站立的位置。骑行时有 2 处依据净空自动移动约 1 米。检查还覆盖分类、键盘翻页、无效落点、鼠标选点和两个新地标在全图上的点击。
+- [公寓检查](../tools/check_dorms.gd)验证 22 个门前落点、地名显示和往返路线。另以 25 厘米间隔检查南苑四、七、八公寓前的人行铺地。[新入口检查](../tools/check_portals.gd)实测 50 个踏面高度，模拟步行和跑步共 10,265 帧。门、墙和栏杆保留碰撞，楼内不开放。
 - [楼梯](../tools/check_flights.gd)共 85 段，每段至少有一条完整通路。255 条左中右探线中 251 条全通，另四条遇到体育馆中间的扶栏或王湘浩楼原侧门门框。64 条车道共 86,498 段通过，128 侧人行道共 78,790 个断面无整段阻断。1,357,467 个路幅采样点未落在建筑、水面或草坪内。
 - 102 辆单车和 113 个座位的接近路线均可达。小地图已移除两种标识，近距离的操作提示和交互保留。
 
-[检查命令](../DEVELOPMENT.md#路面与楼梯) · [固定机位](../tools/landmarks.gd) · [同版航拍校验数据](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/0b7d666/docs/validation.json)
+[检查命令](../DEVELOPMENT.md#路面与楼梯) · [固定机位](../tools/landmarks.gd) · [同版航拍校验数据](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/e5507e062448cbb0ddc64871e6e04850bacb8645/docs/validation.json)

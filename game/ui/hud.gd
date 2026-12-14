@@ -44,12 +44,23 @@ var span:=93.
 var east:Vector2
 var back:Vector2
 var point:Vector2
+var zones:=ZONES.duplicate()
 var zone:=1
 var zone_timer:=0.
 var prompt:=0.
 var stamp:=0.
 var style:=StyleBoxFlat.new()
 func _ready():
+	# The southern and northern residences span several hundred metres.
+	# Keep the address close to each door instead of stretching a single
+	# neighbourhood label across the adjacent teaching courts.
+	var gardens={"北苑":"Beiyuan","南苑":"Nanyuan","文苑":"Wenyuan"}
+	for entry in game.atlas.NAMES:
+		var name_cn:String=entry[0]
+		if name_cn.length()!=5 or not name_cn.ends_with("公寓"):continue
+		var num="一二三四五六七八九".find(name_cn[2])+1
+		var label="%s %d"%[gardens[name_cn.left(2)],num]
+		zones.append([entry[3],entry[4],name_cn,label])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	chart.texture=preload("res://ui/plan.png")
@@ -78,20 +89,27 @@ func _process(dt):
 	radar.set_shader_parameter("span",span)
 	chart.position=base-Vector2.ONE*radius
 	zone_timer+=dt
-	var closest:=252.
-	var found:=-1
-	for i in ZONES.size():
-		var a=ZONES[i]
-		var dist=point.distance_to(Vector2(a[0],a[1]))-(6. if zone==i else 0.)
-		if dist<closest:
-			found=i
-			closest=dist
+	var found=zone_at(point)
 	if found!=zone:
 		zone=found
 		zone_timer=0.
 	prompt=move_toward(prompt,1. if game.near else 0.,dt*6.5)
 	queue_redraw()
 	dial.queue_redraw()
+
+func zone_at(p:Vector2)->int:
+	var closest:=252.
+	var found:=-1
+	for i in zones.size():
+		var a=zones[i]
+		var dist=p.distance_to(Vector2(a[0],a[1]))-(6. if zone==i else 0.)
+		if i>=ZONES.size():
+			if dist>33.:continue
+			dist-=34.
+		if dist<closest:
+			found=i
+			closest=dist
+	return found
 
 func txt(at:Vector2,label:String,font:Font,px:int,c:Color,align=0,sh:=true):
 	if align!=0:at.x-=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*(.5 if align==1 else 1.)
@@ -145,7 +163,7 @@ func _draw():
 	txt(Vector2(right-150,83),"26°",NUM,34,PAPER)
 	draw_line(Vector2(right-91,57),Vector2(right-91,84),Color(1,1,1,.77),1.8)
 	txt(Vector2(right,83),"18:42",NUM,36,PAPER,2)
-	var loc=ZONES[zone] if zone>=0 else [0,0,"中心校区","South Campus"]
+	var loc=zones[zone] if zone>=0 else [0,0,"中心校区","South Campus"]
 	if ride:
 		txt(Vector2(right-84,h-93),"%02d"%roundi(absf(game.speed)*3.6),NUM,86,PAPER,2)
 		txt(Vector2(right,h-96),"KM/H",NUM,28,SUN,2)
