@@ -23,9 +23,12 @@ uniform float bounce=1.;
 uniform sampler2D banks:source_color,filter_linear_mipmap,repeat_disable;
 // Reproject each reflected ray to a horizontal shoreline ellipse. The
 // captured tree line stays attached to the bank even at grazing angles.
-vec3 bank(vec3 ray,vec3 fallback){
- bool yan=loc.x< -1200.;
- float row=yan?2.:step(-648.,loc.z);
+vec3 sample_face(float side,float row,vec2 uv){
+ vec2 coord=(vec2(side,row)+clamp(uv*.5+.5,vec2(.009),vec2(.991)))/vec2(4.,3.);
+ return textureLod(banks,coord,1.4).rgb;
+}
+vec3 shoreline(vec3 ray,vec3 fallback,float row){
+ bool yan=row==2.;
  vec2 origin=mix(vec2(69.,-715.),vec2(84.,-599.),row);
  vec2 radii=mix(vec2(65.,69.),vec2(53.,29.),row);
  // Yan Lake shares Mayflower's rotated axes. Intersect in that frame,
@@ -42,19 +45,21 @@ vec3 bank(vec3 ray,vec3 fallback){
  float b=dot(dr,dp);
  float t=(sqrt(max(.00001,b*b-a*(dot(dp,dp)-1.)))-b)/a;
  vec3 v=normalize(loc+max(3.,t)*ray-vec3(origin.x,row==1.?1.47:.65,origin.y));
- float side=0.;
- vec2 uv;
- if(abs(v.z)>abs(v.x)){
-  side=v.z>0.?0.:2.;
-  uv=vec2(-v.x/v.z,-v.y/abs(v.z));
- }else{
-  side=v.x>0.?1.:3.;
-  uv=vec2(v.z/v.x,-v.y/abs(v.x));
- }
- vec2 coord=(vec2(side,row)+clamp(uv*.5+.5,vec2(.012),vec2(.988)))/vec2(4.,3.);
- vec3 tree=textureLod(banks,coord,1.4).rgb;
+ if(abs(v.y)>.46)return fallback;
+ // Interpolate across face borders without sampling an unrelated atlas tile.
+ float blend=smoothstep(-.042,.042,abs(v.x)-abs(v.z));
+ vec3 tree=vec3(0.);
+ if(blend<1.)tree=(1.-blend)*sample_face(v.z>0.?0.:2.,row,vec2(-v.x/v.z,-v.y/abs(v.z)));
+ if(blend>0.)tree+=blend*sample_face(v.x>0.?1.:3.,row,vec2(v.z/v.x,-v.y/abs(v.x)));
  float fade=(1.-smoothstep(.165,.46,abs(v.y)))*(1.-smoothstep(1.12,1.34,length(dp)));
  return mix(fallback,adapt_probe(tree)*vec3(.82,.87,.94),fade*bounce);
+}
+vec3 bank(vec3 ray,vec3 fallback){
+ if(loc.x< -1200.)return shoreline(ray,fallback,2.);
+ float reach=smoothstep(-653.,-643.,loc.z);
+ if(reach<=0.)return shoreline(ray,fallback,0.);
+ if(reach>=1.)return shoreline(ray,fallback,1.);
+ return mix(shoreline(ray,fallback,0.),shoreline(ray,fallback,1.),reach);
 }
 float rip(vec2 p,float t){
  return sin(dot(p,vec2(.43,1.42))+t*1.27+.63*sin(p.x*.89+t))*.31+
@@ -75,8 +80,8 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  vec2 rough=vec2(rip(w*6.13+drift,TIME*.89),rip(w.yx*5.37-drift,TIME*1.19));
  // Short chop fades under calm conditions. Independent ripples break up
  // the reflection without erasing the silhouette of the bank.
- float wind=.49+.43*campus_air.w+.19*campus_air.x;
- vec2 slant=(swell*.056+rough*mix(.057,.019,smoothstep(6.,49.,dist)))*current*wind;
+ float wind=.372+.52*campus_air.w+.223*campus_air.x;
+ vec2 slant=(swell*.056+rough*mix(.044,.018,smoothstep(6.,49.,dist)))*current*wind;
  float cold=campus_season.w;
  vec2 taps=rings20(w*2.81,TIME);
  slant+=campus_air.x*taps*.21*(1.-smoothstep(8.,36.,dist));
@@ -103,7 +108,7 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  ROUGHNESS_result=.241+.088*scatter;
 
  NORMAL_result=normalize((view_mat*vec4(n,0.)).xyz);
- EMISSION_result=sky*vec3(.76,.92,1.)*(.112+.39*fres)+mix(vec3(1.,.62,.258),vec3(1.,.944,.811),campus_sky.x)*campus_sun.w*(spark*3.6+broad*.32);
+ EMISSION_result=sky*vec3(.76,.92,1.)*(.107+.437*fres)+mix(vec3(1.,.62,.258),vec3(1.,.944,.811),campus_sky.x)*campus_sun.w*(spark*3.6+broad*.32);
  if(cold>.001){
   float frost=fleck20(w*.13+grain*.05);
   float layer=fleck20(w*.67+.16*frost);
