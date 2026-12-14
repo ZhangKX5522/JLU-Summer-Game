@@ -33,7 +33,7 @@ var music_enabled := true
 var _rng := RandomNumberGenerator.new()
 const POWDER=[preload("res://sound/powder0.wav"),preload("res://sound/powder1.wav"),preload("res://sound/powder2.wav")]
 var _snow:=0.
-var space=preload("res://sound/courtyard.gd").new()
+@onready var space=preload("res://sound/courtyard.gd").new()
 var strings:AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _trees: AudioStreamPlayer

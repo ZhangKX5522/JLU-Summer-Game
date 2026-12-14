@@ -1,5 +1,5 @@
 extends "res://ui/navigation.gd"
-## Summer at Dingxin. The same unmodified game capture is the native splash
+## Summer at Qing Lake. The same unmodified game capture is the native splash
 ## and the first background texture. No world resources are loaded here.
 const COVER=preload("res://ui/summer.png")
 const INK=preload("res://ui/title.ttf")
@@ -25,7 +25,7 @@ var version:=ProjectSettings.get_setting("application/config/version","") as Str
 
 func _ready():
 	super()
-	veil=gradient([0.,.19,.42,.7,1.],["071619e9","122028c1","1e202a77","271a1d12","19202207"])
+	veil=gradient([0.,.19,.42,.7,1.],["071619e9","122028c8","1e202a7c","271a1d0c","19202207"])
 	lower=gradient([0.,.46,.82,1.],["11101b00","18162100","111a216a","07191ddb"],true)
 	highlight=gradient([0.,.46,1.],["ffc57b39","ffc57b22","ffc57b00"])
 
@@ -156,7 +156,7 @@ func home():
 	else:
 		rule(1527,986,1591,Color(GOLD,.59))
 		kite(Vector2(1605,986),6,GOLD)
-		label("鼎新南广场",1631,994,22,WARM)
+		label("清湖晚照",1642,994,22,WARM)
 		label("v"+version,1769,994,22,SOFT,LATIN,48.,RIGHT)
 
 func settings():

@@ -27,7 +27,7 @@ var tags:Array[Dictionary]=[]
 var thumbnail:ImageTexture
 var _cache:Dictionary={}
 var paper:=StyleBoxFlat.new()
-var note:=TextEdit.new()
+@onready var note:=TextEdit.new()
 var caption:=""
 var status:=""
 var _last_path:=""

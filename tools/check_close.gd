@@ -7,8 +7,8 @@ func _initialize():
 func run():
 	var args:=OS.get_cmdline_user_args()
 	if not ("--check" in args and "--menu-test" in args) or DisplayServer.get_name()=="headless" \
-			or args[-1] not in ["title","window","reader","geometry","play","paused","photo"]:
-		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused|photo")
+			or args[-1] not in ["title","window","reader","geometry","play","paused","photo","movie","journal"]:
+		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused|photo|movie|journal")
 		quit(2)
 		return
 	var phase:=args[-1]
@@ -34,6 +34,24 @@ func run():
 			push_error("Photo rain not playing")
 			quit(1)
 			return
+	if phase in ["movie","journal"]:
+		var p=host.game.photo
+		p.enter()
+		var folder:=ProjectSettings.globalize_path("res://../qa/v22/shutdown/"+phase)
+		DirAccess.make_dir_recursive_absolute(folder)
+		p.folder=folder
+		host.game.memories.book_path=folder.path_join("journal.json")
+		if phase=="movie":
+			p.timeline.mode=1
+			p.export_movie()
+			for i in 5:await process_frame
+			if not p.saving:push_error("Reel did not start");quit(1);return
+		else:
+			p.quality=0
+			await p.capture(false,false,true)
+			if not host.game.memories.visible:push_error("Missing journal");quit(1);return
+			host.game.memories.note.text="最后一笔"
+			host.game.memories._changed()
 	if phase=="paused":
 		var event:=InputEventKey.new()
 		event.keycode=KEY_ESCAPE
@@ -53,7 +71,9 @@ func run():
 	while timer.time_left>0.:
 		await process_frame
 		if not host.game or not host.game.ready_to_play or host.game.climate.is_processing():continue
-		for player in host.find_children("*","AudioStreamPlayer",true,false):
+		if host.game.photo.saving or host.game.photo._preview:continue
+		if not host.closing:continue
+		for player in host.find_children("*","AudioStreamPlayer",true,false)+host.find_children("*","AudioStreamPlayer3D",true,false):
 			if player.playing:
 				push_error("Audio resumed during shutdown: "+player.name)
 				quit(1)

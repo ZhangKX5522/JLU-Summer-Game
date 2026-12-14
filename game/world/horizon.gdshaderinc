@@ -61,6 +61,9 @@ vec3 evening(vec3 ray,float lod){
  // Cooler anti-solar horizon and a thin band of scattered light at sunrise.
  float away=(1.-back)*smoothstep(.008,.24,y)*(1.-smoothstep(.24,.45,y));
  sky=mix(sky,vec3(.335,.406,.687)+.14*broken,.36*away);
+ // Keep the high, off-axis evening clouds distinct from sunlit mist.
+ float falloff=smoothstep(.096,.48,y)*(1.-.8*back);
+ sky*=mix(vec3(1.),vec3(.79,.77,.93),falloff*(1.-.48*broken));
  float east=smoothstep(.0,.38,-s.x);
  sky=mix(sky,sky*vec3(.86,.94,1.14)+vec3(.07,.086,.139),east*.79);
  vec3 clear_day=mix(sky,noon,campus_sky.x);
