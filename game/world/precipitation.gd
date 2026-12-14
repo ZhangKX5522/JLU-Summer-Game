@@ -6,7 +6,7 @@ func _ready():
 	streaks.transform_format=MultiMesh.TRANSFORM_3D
 	streaks.use_custom_data=true
 	streaks.mesh=QuadMesh.new()
-	streaks.instance_count=11600
+	streaks.instance_count=18800
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=2813
 	for i in streaks.instance_count:

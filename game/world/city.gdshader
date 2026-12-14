@@ -466,14 +466,22 @@ void fragment(){
   float wet=campus_air.x;
   float pool=0.;
   if(n.y>.65){
-   float patches=noise2(w*.47+.29*noise2(w*1.66));
-   pool=smoothstep(.48,.67,patches)*wet;
+   float patches=.73*noise2(w*.47+.29*noise2(w*1.66))+.21*noise2(w*1.68)+.06*noise2(w*6.);
+   pool=smoothstep(.506,.667,patches)*wet;
    float drops=(1.-smoothstep(4.,21.,dist))*wet;
-   dn=dn*(1.-.86*pool)+rings20(w*2.36,TIME)*drops*.16;
+   vec2 ripple=rings20(w*3.35,TIME)+rings20(w.yx*4.12+6.37,TIME*1.19).yx;
+   dn=dn*(1.-.93*pool)+ripple*drops*(.08+.24*pool);
   }
   rough=mix(rough,kind==5.?.16:mix(.396,.119,pool),wet*(.51+.49*max(0.,n.y)));
   col*=mix(vec3(1.),vec3(.49,.556,.603),wet*(.35+.65*max(0.,n.y)));
-  metal=mix(metal,.19,pool);
+  metal=mix(metal,.28,pool);
+  // A thin street film at grazing angles, including reflections cut off by
+  // the screen edge. Keep the warm lamp response in the direct light pass.
+  if(pavement){
+   float glance=1.-clamp(abs(dot(VIEW,NORMAL)),.0,1.);
+   vec3 film=mix(vec3(.053,.086,.151),vec3(.31,.39,.51),campus_sky.z);
+   EMISSION+=film*(.13+.27*pool)*wet*pow(glance,5.);
+  }
  }
  if(campus_season.w>.001 && !pavement && !fabric && kind!=5. && kind!=14.){
   float dust=noise2(w*1.72+.14*relative_y);
