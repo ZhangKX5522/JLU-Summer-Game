@@ -35,6 +35,7 @@ var _game
 var _lamp_sites:=FileAccess.get_file_as_bytes("res://world/lamps.jlu").to_vector3_array()
 var _pool:Array[OmniLight3D]=[]
 var _last_eye:=Vector3.INF
+var _outer_radius:=90.
 var _rain:=preload("res://world/precipitation.gd").new()
 
 func _ready():
@@ -149,14 +150,14 @@ func apply(dt:float, snap:=false):
 	town.shafts.strength=direct
 	var blue:=Color("b0c5f3").lerp(Color("d9e4ff"),day)
 	env.ambient_light_color=blue.lerp(Color("cedff2"),cloud*.8)
-	env.ambient_light_energy=lerpf(.191,.494,day)+cloud*(.17*day+.041)
+	env.ambient_light_energy=lerpf(.191,.494,day)+cloud*(.148*day+.063)
 	env.background_energy_multiplier=lerpf(.92,.81,day)
 	var pupil:=1.
 	if _game.audio and not _game.photo.active:
 		var sound=_game.audio.space
 		pupil+=direct*(.16*sound.shelter+.136*(1.-sound.exposure))
 	_iris=pupil if snap or _game.photo.active else lerpf(_iris,pupil,1.-exp(-dt*(2.35 if pupil>_iris else 4.3)))
-	env.tonemap_exposure=(.903-.061*high+.186*night-.105*weights.w*day)*pow(2.,ev)*_iris
+	env.tonemap_exposure=(.903-.061*high+(.186+.087*rain)*night-.105*weights.w*day)*pow(2.,ev)*_iris
 	var mist:=Color("95bce0").lerp(Color("ffd4bc"),warm)
 	mist=mist.lerp(Color("b8c9de"),cloud).lerp(Color("426290"),night)
 	env.fog_light_color=mist
@@ -200,19 +201,25 @@ func _update_lights(eye:Vector3,night:float):
 			_last_eye=Vector3.INF
 			for lamp in _pool:lamp.visible=false
 		return
-	if _last_eye.distance_squared_to(eye)>16.:
+	if _last_eye.distance_squared_to(eye)>4.:
 		_last_eye=eye
 		var nearby:Array[Vector3]=[]
 		for point in _lamp_sites:
 			if point.distance_squared_to(eye)<90.*90.:nearby.append(point)
 		nearby.sort_custom(func(a,b):return a.distance_squared_to(eye)<b.distance_squared_to(eye))
+		# Begin the falloff before the first unassigned lamp. The nearest
+		# sources keep their full reach in sparsely lit streets.
+		_outer_radius=90. if nearby.size()<=_pool.size() else eye.distance_to(nearby[_pool.size()])
 		for i in _pool.size():
 			var lamp:=_pool[i]
 			lamp.visible=i<nearby.size()
 			if not lamp.visible:continue
 			var p:=nearby[i]
-			var height:=clampf(p.y-Grade.at(p),.5,9.)
+			var height:=1.74 if p in _game.town.annex.lamps else clampf(p.y-Grade.at(p),.5,9.)
 			lamp.position=p-Vector3.UP*minf(.42,height*.23)
 			lamp.omni_range=2.1+height*1.84
 	for lamp in _pool:
-		if lamp.visible:lamp.light_energy=night*(.64+.44*lamp.omni_range)
+		if lamp.visible:
+			var d:=eye.distance_to(lamp.position)
+			var fade:=1.-smoothstep(maxf(4.,_outer_radius*.59),maxf(5.,_outer_radius-2.6),d)
+			lamp.light_energy=night*(.64+.44*lamp.omni_range)*fade
