@@ -15,14 +15,16 @@ void vertex(){
  VERTEX.x+=sin(p.y+TIME*2.)*VERTEX.y*(.062+.065*campus_air.w);
 }
 void fragment(){
- if(!FRONT_FACING)NORMAL=-NORMAL;
+ if(dot(VIEW,NORMAL)<0.)NORMAL=-NORMAL;
  bool petal=part>1.5 && part<3.5;
- float vein=pow(abs(cos(UV.x*(petal?11.:18.)*PI)),21.);
+ float vein=pow(abs(cos((UV.x+(petal?0.:.008*sin(UV.y*14.+variation)))*(petal?11.:18.)*PI)),21.);
+ float ridges=sin(UV.x*96.+UV.y*4.)*.036+sin(31.*UV.y+.34*sin(UV.x*21.))*.021;
+ NORMAL=normalize(NORMAL+vec3(ridges,vein*.096,.0));
  vec3 leaf=mix(vec3(.018,.098,.047),vec3(.106,.294,.071),variation);
- vec3 bloom=mix(vec3(.97,.611,.563),vec3(.832,.064,.185),UV.y*UV.y);
+ vec3 bloom=mix(vec3(.792,.411,.343),vec3(.672,.038,.15),UV.y*UV.y);
  bloom=mix(bloom,vec3(.935,.39,.021),1.-smoothstep(.0,.19,UV.y));
- ALBEDO=(petal?bloom:leaf)*(.73+.32*UV.y+.19*vein);
+ ALBEDO=(petal?bloom:leaf)*(.61+.35*UV.y+.19*vein+ridges);
  ALBEDO=mix(ALBEDO,vec3(.241,.139,.036),campus_season.z*.86);
- BACKLIGHT=ALBEDO*(petal?.56:.16);
+ BACKLIGHT=ALBEDO*(petal?.31:.095);
  ROUGHNESS=.49-.23*campus_air.x;
 }

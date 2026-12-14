@@ -61,9 +61,9 @@ func _fan(st:SurfaceTool, origin:Vector3, kind:int, angle:float):
 			var u:=i/float(width)
 			var p:=origin
 			if petal:
-				var curve:=(u-.5)*sin(PI*pow(t,.77))
-				p+=side*curve*.079+radial*(.009+t*(.128 if kind==2 else .071))
-				p.y+=.043*curve*curve+.094*pow(t,1.69)+(.056*t if kind==3 else 0.)
+				var curve:=(u-.5)*pow(maxf(0.,sin(PI*pow(t,1.21))),.64)
+				p+=side*curve*.091+radial*(.009+t*(.131 if kind==2 else .063)+.014*sin(t*PI))
+				p.y+=.067*curve*curve+.071*pow(t,1.5)+(.073*t if kind==3 else 0.)+.019*t*sin(angle*1.42)
 			else:
 				var a:=u*6.13
 				var r:=(.256+.017*sin(a*5.))*t
@@ -84,7 +84,7 @@ func _fan(st:SurfaceTool, origin:Vector3, kind:int, angle:float):
 func _model(kind:int)->Mesh:
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top:Vector3=Vector3.UP*[.036,.22,.39][kind]
+	var top:Vector3=Vector3.UP*[.024,.182,.375][kind]
 	if kind>0:
 		for i in 6:
 			for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ONE,Vector2.DOWN,Vector2.ZERO]:
@@ -93,7 +93,7 @@ func _model(kind:int)->Mesh:
 				st.set_uv2(Vector2(4.,0))
 				st.add_vertex(Vector3(.006*cos(angle),lerpf(-.04,top.y,uv.y),.006*sin(angle)))
 	if kind==2:
-		for k in 15:_fan(st,top,2 if k<8 else 3,2.4*k)
+		for k in 17:_fan(st,top,2 if k<9 else 3,2.4*k)
 	else:_fan(st,top,kind,0.)
 	st.index()
 	st.generate_normals()

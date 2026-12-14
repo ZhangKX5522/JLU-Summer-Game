@@ -73,7 +73,10 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  float current=.79+.21*cos(w.x*.29+sin(w.y*.34)+TIME*.4);
  vec2 swell=vec2(rip(w.yx*1.13,TIME*.74),rip(w*1.61,TIME*.71));
  vec2 rough=vec2(rip(w*6.13+drift,TIME*.89),rip(w.yx*5.37-drift,TIME*1.19));
- vec2 slant=(swell*.064+rough*mix(.085,.023,smoothstep(10.,59.,dist)))*current;
+ // Short chop fades under calm conditions. Independent ripples break up
+ // the reflection without erasing the silhouette of the bank.
+ float wind=.49+.43*campus_air.w+.19*campus_air.x;
+ vec2 slant=(swell*.056+rough*mix(.057,.019,smoothstep(6.,49.,dist)))*current*wind;
  float cold=campus_season.w;
  vec2 taps=rings20(w*2.81,TIME);
  slant+=campus_air.x*taps*.21*(1.-smoothstep(8.,36.,dist));
@@ -94,11 +97,11 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  vec3 sky=evening(r,mix(1.4,3.6,smoothstep(6.,75.,dist)));
  if(r.y<.55)sky=bank(r,sky);
  float scatter=.5+.5*sin(w.y*.106+sin(w.x*.14));
- ALBEDO_result=mix(vec3(.017,.066,.086),vec3(.019,.116,.093),scatter);
+ ALBEDO_result=mix(vec3(.018,.053,.061),vec3(.021,.082,.058),scatter);
  ROUGHNESS_result=.241+.088*scatter;
 
  NORMAL_result=normalize((view_mat*vec4(n,0.)).xyz);
- EMISSION_result=sky*vec3(.76,.92,1.)*(.10+.34*fres)+mix(vec3(1.,.62,.258),vec3(1.,.944,.811),campus_sky.x)*campus_sun.w*(spark*3.6+broad*.32);
+ EMISSION_result=sky*vec3(.76,.92,1.)*(.112+.39*fres)+mix(vec3(1.,.62,.258),vec3(1.,.944,.811),campus_sky.x)*campus_sun.w*(spark*3.6+broad*.32);
  if(cold>.001){
   float frost=fleck20(w*.13+grain*.05);
   float layer=fleck20(w*.67+.16*frost);
