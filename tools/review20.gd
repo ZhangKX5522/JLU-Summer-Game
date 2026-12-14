@@ -2,6 +2,11 @@ extends SceneTree
 ## Render a reproducible selection of views through the game's live camera.
 ## Pose list uses Blender XYZ and degrees, matching tools/landmarks.gd.
 const VIEWS={
+	"ramp":[1,11.5,0,[16.5,277.,3.74,25.,248.,3.41,31.]],
+	"pink":[0,15.2,0,[-29.,1012.,1.32,-21.,1030.,3.82,31.]],
+	"garden":[0,14.5,0,[-849.,619.,1.57,-862.,634.,3.,41.]],
+	"spire":[0,16.1,0,[-31.,1033.,1.6,-18.,1041.,3.15,34.]],
+	"leaves":[2,9.78,0,[45.,786.,1.87,71.,762.,1.67,49.]],
 	"trail":[3,10.4,0,[0.,297.,1.54,0.,291.,.08,34.]],
 	"pine":[3,15.,0,[16.5,277.,3.74,25.,248.,3.41,31.]],
 	"downpour":[1,17.,1,[15.,85.,.58,0.,172.,9.,43.]],

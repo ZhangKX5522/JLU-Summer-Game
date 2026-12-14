@@ -62,12 +62,12 @@ func record(town,point:Vector3,heading:float,gait:float,mode:String):
 	var phase:=int(gait/PI)
 	var cycle:=mode=="ride"
 	var d:=point.distance_to(previous)
-	if previous_mode!=mode or d>2.:
+	if previous_mode!=mode or d>2. or not previous.is_finite():
 		previous_mode=mode
 		previous=point
 		last_phase=phase
 		return
-	if (cycle and d<.33) or (not cycle and last_phase==phase):return
+	if d<.012 or (cycle and d<.33) or (not cycle and last_phase==phase):return
 	var axis:=Basis(Vector3.UP,heading)
 	var p:Vector3=(previous+point)*.5 if cycle else point+axis*Vector3(.097 if phase else -.097,0.,-.19)
 	last_phase=phase

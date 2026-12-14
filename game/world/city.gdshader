@@ -122,7 +122,11 @@ vec3 from_campus(vec3 ray, vec3 world, vec3 fallback,float blur){
 }
 void fragment(){
  vec3 n=normalize(wn);
- if(!FRONT_FACING){NORMAL=-NORMAL;n=-n;}
+ // Some paired retaining faces are wound in opposite directions.
+ // Decide from the geometric normal, independently of the renderer's
+ // two-sided view normal; a second flip turns the ramp face black.
+ if(dot(n,CAMERA_POSITION_WORLD-wp)<0.)n=-n;
+ NORMAL=normalize(mat3(VIEW_MATRIX)*n);
  vec2 w=wp.xz;
  vec3 ax=abs(n.y)>.65?vec3(1.,0.,0.):normalize(vec3(n.z,0.,-n.x)+.000001);
  vec3 ay=abs(n.y)>.65?vec3(0.,0.,1.):vec3(0.,-1.,0.);
@@ -486,7 +490,10 @@ void fragment(){
  if(campus_season.w>.001 && !pavement && !fabric && kind!=5. && kind!=14.){
   float dust=noise2(w*1.72+.14*relative_y);
   float cover=smoothstep(.31,.76,n.y+.29*(dust-.5));
-  if(kind==30. || kind==7.)cover=max(cover*.55,smoothstep(.38,.72,dust+.2*n.y));
+  if(kind==30. || kind==7.){
+   float spray=.54*dust+.46*noise2(w*4.57+relative_y*1.6);
+   cover=max(cover*.32,smoothstep(.49,.76,spray+.16*abs(n.y))*.87);
+  }
   if(kind==3.)cover*=.74+.26*smoothstep(.22,.64,dust);
   if(relative_y<.6 && col.g>1.13*col.r && col.b<col.g*.84)cover=max(cover,.58+.2*dust);
   cover*=campus_season.w;
