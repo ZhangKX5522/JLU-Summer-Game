@@ -211,7 +211,7 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k:=Keys.event_code(e)
 		if k==KEY_ESCAPE or Keys.matches(e,"photo"):leave()
-		elif k in [KEY_ENTER,KEY_KP_ENTER]:capture()
+		elif k in [KEY_ENTER,KEY_KP_ENTER]:capture(e.shift_pressed)
 		elif Keys.matches(e,"hud"):
 			drag=-1
 			clean=not clean
@@ -283,7 +283,7 @@ func _click(pos:Vector2):
 				game.hero.visible=not game.hero.visible
 				game.extras.visible=game.hero.visible
 			"reset":_reset()
-			"shot":capture()
+			"shot":capture(game.key(KEY_SHIFT))
 			"folder":
 				if _prepare_folder()=="" or OS.shell_open(folder)!=OK:_message("无法打开相册")
 			"exit":leave()
@@ -318,7 +318,33 @@ func _prepare_folder()->String:
 			return folder
 	return ""
 
-func capture():
+func _large_frame()->Image:
+	# Render the same world and framing into a private 3D viewport. Keep
+	# the full monitor, UI canvas and user-selected gameplay scale intact.
+	var view:=SubViewport.new()
+	var frame:=get_viewport().get_visible_rect().size
+	var ratio:=minf(3840./frame.x,2160./frame.y)
+	view.size=Vector2i((frame*ratio).round())
+	view.world_3d=game.get_world_3d()
+	view.msaa_3d=Viewport.MSAA_2X
+	view.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var lens:=Camera3D.new()
+	lens.transform=game.cam.global_transform
+	lens.fov=game.cam.fov
+	lens.near=game.cam.near
+	lens.far=game.cam.far
+	lens.attributes=optics
+	view.add_child(lens)
+	lens.current=true
+	for i in 3:await RenderingServer.frame_post_draw
+	var frame_image:=view.get_texture().get_image()
+	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	view.queue_free()
+	return frame_image
+
+func capture(high_resolution:=false):
 	if not active or saving:return
 	if DisplayServer.get_name()=="headless" or _prepare_folder().is_empty():
 		_message("无法保存照片，请检查存储空间")
@@ -329,7 +355,9 @@ func capture():
 	# Wait out any draw submitted before the overlay was hidden.
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var image:=get_viewport().get_texture().get_image()
+	var image:Image
+	if high_resolution:image=await _large_frame()
+	else:image=get_viewport().get_texture().get_image()
 	var path:=_write_photo(image,folder)
 	# On managed desktops Pictures may already exist but be read-only.
 	var fallback:=ProjectSettings.globalize_path("user://Photos")
@@ -419,7 +447,7 @@ func _panel():
 	_button(BUTTONS.grid,"三分线",grid)
 	_button(BUTTONS.people,"人物",game.hero.visible)
 	_button(BUTTONS.reset,"重置镜头")
-	_button(BUTTONS.shot,"拍摄    /    Enter",true)
+	_button(BUTTONS.shot,"拍摄   Enter     ·     4K   Shift + Enter",true)
 	_button(BUTTONS.folder,"打开相册")
 	_button(BUTTONS.exit,"返回漫游    Esc")
 

@@ -137,6 +137,21 @@ func run():
 			var spot:=Vector2i(panel.get_width()*.87,panel.get_height()*.845)
 			check(image.get_pixelv(spot)!=panel.get_pixelv(spot),"Golden shutter button in the photo")
 		print("Exported ",photo.last_photo)
+		var standard:String=photo.last_photo
+		var large:=key(KEY_ENTER,true)
+		large.shift_pressed=true
+		root.push_input(large,true)
+		root.push_input(key(KEY_ENTER,false),true)
+		for i in 26:
+			await process_frame
+			if not photo.saving:break
+		var full:=Image.load_from_file(photo.last_photo)
+		check(standard!=photo.last_photo and full and maxi(full.get_width(),full.get_height())>=2160,"Large capture")
+		if full:
+			var factor:=full.get_width()/float(panel.get_width())
+			check(absf(panel.get_height()*factor-full.get_height())<2.,"Large photo framing")
+			print("Large frame ",full.get_size()," ",photo.last_photo)
+		check(root.get_camera_3d()==game.cam and photo.visible and not photo.saving,"Restore active viewport")
 	tap(KEY_ESCAPE)
 	check(not photo.active and game.hud.visible and game.hero.visible and game.extras.visible,"Close photo")
 	check(game.cam.transform==pose and game.cam.fov==angle and game.cam.attributes==saved,"Restore original camera")
