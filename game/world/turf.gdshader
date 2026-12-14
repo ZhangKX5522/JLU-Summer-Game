@@ -23,7 +23,7 @@ float ground(vec2 p){
 #include "res://world/weathering.gdshaderinc"
 void vertex(){
   vec2 g=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
-  float d=distance(g,CAMERA_POSITION_WORLD.xz);
+  float d=distance(vec3(g.x,0.,g.y),CAMERA_POSITION_WORLD);
   vec2 dd=vec2(1.,0.);
   float y=ground(g);
   VERTEX.y=mix(y,-.41,smoothstep(227.,298.,d));

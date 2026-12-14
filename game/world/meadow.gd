@@ -43,7 +43,8 @@ func build(ground:ShaderMaterial):
 			field.mesh=parcel
 			field.material_override=surface
 			field.extra_cull_margin=10.5
-			field.visibility_range_end=445.
+			# 298 m of displacement + 45.26 m tile diagonal radius + margin.
+			field.visibility_range_end=361.
 			field.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(field)
 	for ring in DENSITY.size():

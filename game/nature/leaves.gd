@@ -40,7 +40,8 @@ func update_sector(origin:Vector3,nearby:Array):
 		add_child(node)
 		_groups[origin]=node
 	var mm:=node.multimesh
-	mm.instance_count=COUNT*nearby.size()
+	if mm.instance_count<COUNT*nearby.size():mm.instance_count=COUNT*(nearby.size()+3)
+	mm.visible_instance_count=COUNT*nearby.size()
 	var index:=0
 	for tree in nearby:
 		var p:Vector3=tree.t.origin

@@ -83,7 +83,8 @@ void sample_lake(vec3 eye,mat4 view_mat,out vec3 ALBEDO_result,out vec3 EMISSION
  float wind=.372+.52*campus_air.w+.223*campus_air.x;
  vec2 slant=(swell*.056+rough*mix(.044,.018,smoothstep(6.,49.,dist)))*current*wind;
  float cold=campus_season.w;
- vec2 taps=rings20(w*2.81,TIME);
+ vec2 taps=vec2(0.);
+ if(campus_air.x>0. && dist<36.)taps=rings20(w*2.81,TIME);
  slant+=campus_air.x*taps*.21*(1.-smoothstep(8.,36.,dist));
  slant*=1.-cold;
  float grain=fleck20(w*2.4);

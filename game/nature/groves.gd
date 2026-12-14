@@ -30,6 +30,8 @@ class Sector:
 	var origin: Vector3
 	var trees: Array[Specimen] = []
 	var batches := {}
+	var members := {}
+	var falling := []
 	var active := false
 
 var _library: Array
@@ -146,13 +148,16 @@ func _rebuild(s: Sector) -> void:
 			var ix := item.kind*3+level
 			if not sets.has(ix): sets[ix] = []
 			sets[ix].append(item)
-	_fall.update_sector(s.origin,nearby)
+	if nearby!=s.falling:
+		s.falling=nearby
+		_fall.update_sector(s.origin,nearby)
 	for id: int in s.batches.keys():
 		if not sets.has(id):
 			var old := s.batches[id] as MultiMeshInstance3D
 			old.queue_free()
 			s.batches.erase(id)
 	for id: int in sets:
+		if s.members.get(id)==sets[id]:continue
 		var batch := s.batches.get(id) as MultiMeshInstance3D
 		if not batch:
 			batch = MultiMeshInstance3D.new()
@@ -182,6 +187,7 @@ func _rebuild(s: Sector) -> void:
 			var variation := tree.hue
 			variation.a += 2. + (id % 3) * 4.
 			model.set_instance_custom_data(j,variation)
+	s.members=sets
 
 func update_view(eye: Vector3) -> void:
 	if not is_node_ready():return
@@ -203,6 +209,8 @@ func update_view(eye: Vector3) -> void:
 			if sector.active:
 				for batch: MultiMeshInstance3D in sector.batches.values():batch.queue_free()
 				sector.batches.clear()
+				sector.members.clear()
+				sector.falling=[]
 				_fall.update_sector(sector.origin,[])
 				for tree: Specimen in sector.trees:tree.lod_mask=0
 				sector.active = false

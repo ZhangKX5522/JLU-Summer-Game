@@ -473,7 +473,8 @@ void fragment(){
    float patches=.73*noise2(w*.47+.29*noise2(w*1.66))+.21*noise2(w*1.68)+.06*noise2(w*6.);
    pool=smoothstep(.479+.136*(1.-wet),.659+.132*(1.-wet),patches)*sqrt(wet);
    float drops=(1.-smoothstep(4.,21.,dist))*campus_air.x;
-   vec2 ripple=rings20(w*3.35,TIME)+rings20(w.yx*4.12+6.37,TIME*1.19).yx;
+   vec2 ripple=vec2(0.);
+   if(drops>.0)ripple=rings20(w*3.35,TIME)+rings20(w.yx*4.12+6.37,TIME*1.19).yx;
    dn=dn*(1.-.93*pool)+ripple*drops*(.08+.24*pool);
   }
   rough=mix(rough,kind==5.?.16:mix(.396,.119,pool),wet*(.51+.49*max(0.,n.y)));
