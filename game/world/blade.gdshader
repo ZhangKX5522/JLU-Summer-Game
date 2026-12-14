@@ -54,6 +54,10 @@ void vertex(){
   // Keep the two open lawns near the willows closely mown.
   float mown=(1.-smoothstep(131.,139.,abs(root.x-4.)))*(1.-smoothstep(51.,55.,abs(root.y+380.)));
   a.y*=1.-.58*mown;
+  // The grass under the residence 7 rack is worn by parked wheels.
+  vec2 rack=root-vec2(-56.1384,-993.1094);
+  float tread=length(rack-vec2(.93853,.34517)*clamp(dot(rack,vec2(.93853,.34517)),-3.91,3.91));
+  a.y*=.37+.63*smoothstep(.62,1.53,tread);
   a.y*=1.-.39*campus_season.x;
   a.xz+=vec2(.056,-.032)*f*f*(wave*(.75+campus_air.w*1.38)+.27)*density;
   // Sample the foot of each blade on slopes rather than a single point

@@ -64,6 +64,8 @@ func run():
 			game.climate._clearing=.13
 			game.climate.apply(0.)
 		game.extras.visible=label in ["court","crossing","classchange"] or args.has("--actors")
+		if game.extras.visible:
+			game.extras.update_local(.016,cam.position,game.town)
 		if label=="trail":
 			for i in 16:
 				game.tracks.record(game.town,Vector3(.26,8.,-296.+i*.664),PI,(i%2)*PI,"walk")

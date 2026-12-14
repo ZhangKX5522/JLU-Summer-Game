@@ -23,6 +23,8 @@ var _rng:=RandomNumberGenerator.new()
 var _ground:=0
 var _index:=0
 var _active:=false
+var _frog_gain:=0.
+var _rain_gain:=0.
 
 func _ready():
 	bus="Campus %d"%get_instance_id()
@@ -102,6 +104,19 @@ func _physics_process(dt):
 				if eye.distance_squared_to(candidate)<eye.distance_squared_to(_branch):_branch=candidate
 
 func update(eye:Vector3,weights:Vector4,air:Vector4,dt:float):
+	# A quick recall can jump from a wet summer to a frozen lake mid-sample.
+	# Suppress residual cues as soon as the corresponding soundscape fades.
+	var frogs:=weights.y*(1.-air.x)
+	if _frog_gain>frogs or _rain_gain>air.x:
+		for p in players:
+			if not p.playing:continue
+			var ratio:=1.
+			if p.stream==POND:ratio=frogs/maxf(.001,_frog_gain)
+			elif p.stream in RAIN:ratio=air.x/maxf(.001,_rain_gain)
+			if ratio<1.:p.volume_linear*=ratio
+			if p.volume_db< -62.:p.stop()
+	_frog_gain=frogs
+	_rain_gain=air.x
 	var interior:=clampf(shelter,0.,1.)
 	room.wet=lerpf(room.wet,.237*interior,1.-exp(-dt*4.))
 	if _active!=(room.wet>.003):
@@ -138,7 +153,11 @@ func update(eye:Vector3,weights:Vector4,air:Vector4,dt:float):
 	if _delay[3]<=0. and maxf(a.x,a.y)>.15:
 		var run:=int(a.y>a.x)
 		_delay[3]=.326 if run else .53
-		cue(game.audio.STEPS[clampi(_ground-1,0,2)][_rng.randi()%4],group.nearest[run],-19.,_rng.randf_range(.93,1.12))
+		var foot:Vector3=group.nearest[run]
+		if foot.is_finite():
+			var ground:int=game.town.surface(foot)
+			var samples:Array=game.audio.POWDER if weights.w>.56 and ground in [1,3] else game.audio.STEPS[clampi(ground-1,0,2)]
+			cue(samples[_rng.randi()%samples.size()],foot,-19.,_rng.randf_range(.93,1.12))
 	if _delay[6]<=0. and air.x>.05 and a.x>.24:
 		_delay[6]=4.84
 		cue(RAIN[2],group.nearest[0]+Vector3.UP*1.8,-15.+linear_to_db(air.x),.91)
