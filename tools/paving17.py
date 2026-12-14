@@ -31,6 +31,10 @@ def run(q):
     # The existing gate drive, courts with parked cars, stadium service
     # roads and the two off-campus boulevards cut openings in these walks.
     apron=unary_union([clean(p) for p in attached]+[box(-27,-30,27,99),box(-30,98,30,111)])
+    import yifu25
+    bays=yifu25.forecourt(road)
+    apron=unary_union([apron,bays[0][0],bays[1][0]])
+    (q/'yifu25.json').write_text(json.dumps([(kind,height,tri) for poly,kind,height in bays for tri in triangles(poly)]))
     gap=road.union(apron).buffer(.003,quad_segs=1,join_style='mitre')
     pavement=unary_union([clean(l[3]) for l in layers]).difference(gap)
     # Pole openings at driveways stay level. Bevel/edging follows the bend.

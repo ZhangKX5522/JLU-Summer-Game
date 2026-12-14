@@ -134,7 +134,10 @@ for ob in bpy.context.scene.objects:
  # The ground sampling mask also drives minimap, AO and prop placement.
  wall=(top>3.45)&(top<81)&(area>.6)&(abs(norm[:,1])>.57)&(ids!=7)&(ids!=30)&(ids!=11)
  ground=(ids!=30)&(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
- if name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场')):
+ # Narrow joints and stone borders must still register as paved ground.
+ if (name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场',
+                      '求实路 · 北侧园路','逸夫图书馆 · 东侧停车带'))
+     or name.endswith('舍 · 鼎新东路石材前庭')):
   ground|=(top<.36)&(area>.003)&(norm[:,1]>.57)&np.isin(ids,[2,3,12])
  if treads is not None:
   # Keep the walking footprint clear of turf but do not extend the first

@@ -89,8 +89,25 @@ func stadium(p:Vector2)->bool:
 	var q=(p-Vector2(-325.4,717.)).rotated(deg_to_rad(10.4))
 	return q.x>=(-66.5 if absf(q.y)<48. else -60.) and q.x<=68. and absf(q.y)<=93.
 
+func residence_court(p:Vector2)->bool:
+	# Paved courts between Dingxin and the two Beiyuan entrances. Do not
+	# repopulate their narrow planting strips with full-sized trees.
+	return near(p,Vector2(-171.,92.),30.,74.) or near(p,Vector2(-166.5,367.5),28.5,66.5)
+
+func library_front(p:Vector2)->bool:
+	if not near(p,Vector2(-712.,687.),83.,72.):return false
+	# The diagonal from the north gate meets the round sign tower.
+	var view=Geometry2D.get_closest_point_to_segment(p,Vector2(-785.,628.),Vector2(-694.74,693.88))
+	if view.distance_squared_to(p)<8.0*8.0:return true
+	var local=(p-Vector2(-663.5,714.6)).rotated(deg_to_rad(-171.))
+	return (local.x>27. and local.x<48. and local.y> -34. and local.y<58.) \
+		or (local.x>9. and local.x<=27. and local.y>28. and local.y<59.)
+
 func clear_verge(p:Vector2)->bool:
-	if stadium(p):return false
+	if stadium(p) or residence_court(p) or library_front(p):return false
+	if near(p,Vector2(-777.,917.),105.,63.) or near(p,Vector2(-240.,442.),61.,12.):
+		for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			if surface(p+offset*.93) in [2,3]:return false
 	if not near(p,Vector2(-343.,742.),165.,158.):return true
 	for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		if surface(p+offset*.76) in [2,3]:return false
@@ -257,7 +274,7 @@ func _initialize():
 			if jingxin(p) and (jingxin_bed(p) or block[0]==4):
 				kept.append_array(buf.slice(j,j+16))
 				continue
-			if stadium(p) or surface(p) in [2,3] or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
+			if residence_court(p) or stadium(p) or surface(p) in [2,3] or tree_seats(p) or on_south_path(p,1.18+r) or (in_area(p) and (plaza(p) or north_walk(p,1.32+r) or surface(p) in [2,3,4])):
 				removed+=1
 				continue
 			kept.append_array(buf.slice(j,j+16))

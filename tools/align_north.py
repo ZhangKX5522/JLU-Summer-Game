@@ -7,6 +7,7 @@ from math import sin, cos, pi, radians, hypot, atan2
 import bpy
 import bmesh
 import numpy as np
+from yifu25 import GATE, TIE
 from core import Batch, mat, glass, glass2, ink, steel, silver, paving, sidewalk, asphalt, line, yellow
 
 
@@ -283,12 +284,12 @@ def road(b):
     """The gate opens along the diagonal road just north of the language building."""
     # Blend into the prior road network, turning around the existing tree line.
     # Each turn shares a pair of mitered edges with the next segment.
-    route=np.array([(3.1,-66.),(2.,-52.),(-5.65,-39.),(-5.55,-31.),(-2.3,-19.),(0.,-6.),(0.,67.),(2.,85.),(2.,102.)])
+    route=np.array([(3.1,-66.),(2.,-52.),(-5.65,-39.),(-5.55,-31.),(-2.3,-19.),(0.,-6.),(0.,TIE)])
     d=np.diff(route,axis=0)
     d=d/np.linalg.norm(d,axis=1)[:,None]
     v=np.column_stack((d[:,1],-d[:,0]))
     side=np.vstack((v[0],(v[1:]+v[:-1])/(1+(v[1:]*v[:-1]).sum(axis=1)[:,None]),v[-1]))
-    widths=np.array([3.5,3.7,4.,4.,4.5,5.4,5.4,5.4,4.])
+    widths=np.array([3.5,3.7,4.,4.,4.5,5.4,4.05])
     for i in range(len(route)-1):
         def point(j,lateral,z):
             a=route[i+j]+side[i+j]*lateral
@@ -306,9 +307,9 @@ def road(b):
         for k in range(int(length/6)):
             start=route[i]+d[i]*(1.1+k*6)
             b.line(start,start+d[i]*3.1,.091,.114,yellow)
-    for v in [-14.3,46.,84.]:
+    for v in [-14.3,46.]:
         for k in range(-6,7):
-            b.flat(k*.716+(-1.66 if v<0 else 1.96 if v>70 else 0),v,.096,.39,3.11,line)
+            b.flat(k*.716+(-1.66 if v<0 else 0),v,.096,.39,3.11,line)
     # Split out a pedestrian path to the small planted square.
     b.flat(-10.6,.32,.089,10.7,9.01,sidewalk)
     b.flat(13.5,1.7,.085,16.4,12.3,paving)
@@ -336,7 +337,7 @@ def remove_gate_placeholder():
 def north_gate(root):
     remove_gate_placeholder()
     b=Batch('北门 · 修正路与致远街')
-    axis=(-827.5,602.5,radians(-59))
+    axis=GATE
     frame(b,axis,0,0)
     road(b)
     # West guardhouse, overhanging white tile fascia, glazed seam beneath the

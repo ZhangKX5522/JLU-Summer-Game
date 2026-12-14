@@ -6,6 +6,7 @@ from math import atan2, cos, sin, ceil
 from pathlib import Path
 import bmesh
 import court_layout
+import yifu25
 import bpy
 import numpy as np
 from core import Batch, asphalt, assets, line, mat, paving, plinth, sidewalk, silver, steel, yellow
@@ -207,7 +208,8 @@ def network():
     relocate('前进大街 · 东门环路',[(*world(181,s*60.3)[:2],7*cos(A),7*sin(A)) for s in [-1,1]],.86)
     from streets17 import amend
     from streets24 import correct
-    return correct(amend(roads))
+    import garden25, beiyuan25
+    return beiyuan25.amend(garden25.amend(yifu25.amend(correct(amend(roads)))))
 
 def streets(routes,root):
     edges=[]
@@ -279,6 +281,9 @@ def streets(routes,root):
                     b.flat(0,(k-(count-1)*.5)*.75,z+.016,2.93,.397,line)
         for u in np.arange(16.,d[-1]-5.,32.):
             if free[pose(u)]<6.8:continue
+            # The gate drive flares into the library junction. No pole or
+            # separate foundation on this short approach between crossings.
+            if name==yifu25.DRIVE and d[-1]-u<36.:continue
             h=7.54 if w>=7 else 5.78
             s=r+.245
             b.tube((0,s,0),(0,s,h),.083,steel,6,.046)

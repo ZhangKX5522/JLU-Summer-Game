@@ -3,7 +3,7 @@ import json, os, subprocess
 from collections import defaultdict
 import bpy, bmesh, numpy as np
 from mathutils import Vector
-from core import Batch, sidewalk, paving, mat
+from core import Batch, sidewalk, paving, mat, asphalt, line, yellow
 
 def apply(root):
     q=root/'qa'
@@ -60,6 +60,11 @@ def apply(root):
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()
+    fore=Batch('逸夫图书馆 · 东侧停车带与入口前场')
+    ash=mat('火烧花岗岩 · 逸夫前场浅灰石','acaaa3',.82,noise='c6c5bc',scale=7,bump=.005)
+    for kind,height,tri in json.loads((q/'yifu25.json').read_text()):
+        fore.face([(x,y,height) for x,y in tri],(asphalt,ash,line,yellow)[kind])
+    fore.finish()
     stone=mat('路缘 · 细凿花岗岩','b2aea4',.79,noise='dbd7c9',scale=7,bump=.004)
     side=mat('路缘 · 灰石立面','928f87',.82,noise='aca89e',scale=4,bump=.006)
     b=Batch('校园路网 · 人行道与下沉式过街口')

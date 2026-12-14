@@ -1,5 +1,5 @@
 #!/bin/bash
-# JLU Campus v2.4.0 ｜ 求实路与中心运动场
+# JLU Campus v2.5.0 ｜ 求实路东段与北苑广场
 # Run from the public game's clean master checkout. --build-only stays offline.
 set -eu
 cd "$(dirname "$0")/.."
