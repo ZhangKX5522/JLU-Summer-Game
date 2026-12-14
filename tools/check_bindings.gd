@@ -42,6 +42,12 @@ func exercise_config():
 	layout["hud"] = "invalid"
 	Keys._write(path, layout)
 	check(Keys._read(path) == Keys.DEFAULTS, "Invalid key type survived reload")
+	var legacy=ConfigFile.new()
+	for action in Keys.ACTIONS:
+		if action!="folio":legacy.set_value(Keys.SECTION,action,KEY_J if action=="map" else Keys.DEFAULTS[action])
+	legacy.save(path)
+	var migrated=Keys._read(path)
+	check(migrated.map==KEY_J and migrated.folio!=KEY_J,"2.2 J assignment lost")
 	DirAccess.remove_absolute(path)
 
 func run():
@@ -59,6 +65,7 @@ func run():
 	sample.meta_pressed = true
 	check(Keys.event_code(sample) == KEY_NONE, "System shortcut accepted")
 	var custom := {
+		"folio": KEY_N,
 		"forward": KEY_I, "left": KEY_J, "backward": KEY_K, "right": KEY_L,
 		"run": KEY_R, "brake": KEY_T, "map": KEY_G, "music": KEY_V,
 		"hud": KEY_U, "fullscreen": KEY_F10, "interact": KEY_SPACE, "alternate": KEY_X
@@ -75,6 +82,12 @@ func run():
 		push_error("No playable scene")
 		quit(1)
 		return
+	tap(KEY_J)
+	check(not campus.folio.visible, "Old journal key active")
+	tap(KEY_N)
+	check(campus.folio.visible,"Rebound journal key failed")
+	tap(KEY_ESCAPE)
+	check(not campus.folio.visible,"Escape failed in book")
 	tap(KEY_M)
 	check(not campus.atlas.visible, "Old map key active")
 	tap(KEY_G)

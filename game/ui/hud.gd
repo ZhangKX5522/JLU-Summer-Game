@@ -164,6 +164,21 @@ func _draw():
 	var camera_width:=CN.get_string_size(camera_hint,0,-1,18).x+30.
 	box(Vector2(right+6.-camera_width,107),Vector2(camera_width,35),GLASS,16)
 	txt(Vector2(right-9.,131),camera_hint,CN,18,PAPER,2,false)
+	var book_hint=Bindings.label("folio")+"  手册"
+	var bw=CN.get_string_size(book_hint,0,-1,18).x+31.
+	var edge=right-camera_width-5.
+	box(Vector2(edge-bw,107),Vector2(bw,35),GLASS,16)
+	txt(Vector2(edge-15.,131),book_hint,CN,18,SUN if game.folio.journal.unread else PAPER,2,false)
+	if game.folio.journal.unread:draw_circle(Vector2(edge-5,111),4.5,SUN)
+	if game.folio.journal.unread and game.folio.journal.pages.is_empty() and game.clock<15.:
+		var fade=smoothstep(2.,2.6,game.clock)*(1.-smoothstep(13.,15.,game.clock))
+		var corner=Vector2(right-268.,160.-(1.-fade)*9.)
+		box(corner,Vector2(274,68),Color(GLASS,fade*.81),10)
+		var envelope=corner+Vector2(19,21)
+		draw_rect(Rect2(envelope,Vector2(39,26)),Color(SUN,fade),false,2.,true)
+		draw_polyline(PackedVector2Array([envelope,envelope+Vector2(19.5,15),envelope+Vector2(39,0)]),Color(SUN,fade),2.,true)
+		txt(corner+Vector2(77,29),"来自清湖的信",CN,21,Color(PAPER,fade),0,false)
+		txt(corner+Vector2(77,54),"按 "+Bindings.label("folio")+" 拆开第一封信",CN,17,Color(SUN,fade),0,false)
 	var loc=zones[zone] if zone>=0 else [0,0,"中心校区","South Campus"]
 	if ride:
 		txt(Vector2(right-84,h-93),"%02d"%roundi(absf(game.speed)*3.6),NUM,86,PAPER,2)
@@ -189,6 +204,8 @@ func _draw():
 	if game.mode=="scan":scan_card(w,h,game.phase)
 	var tip=""
 	if game.message_time>0:tip=game.message
+	elif game.mode=="walk" and not game.near and game.greet_ready:
+		tip=Bindings.label("interact")+"    向天鹅打招呼"
 	elif game.mode=="sit" and game.phase>=.97:tip=Bindings.label("interact")+"    起身"
 	elif game.mode=="approach":tip=Bindings.label("interact")+"    取消"
 	elif ride and game.clock<19.:

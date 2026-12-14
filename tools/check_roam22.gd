@@ -14,7 +14,8 @@ func key(code:Key,pressed:bool):
 
 func run():
 	if not OS.get_cmdline_user_args().has("--check") or DisplayServer.get_name()=="headless":quit(2);return
-	var output:=ProjectSettings.globalize_path("res://../qa/v22/roam/")
+	var revision:="v23" if "--v23" in OS.get_cmdline_user_args() else "v22"
+	var output:=ProjectSettings.globalize_path("res://../qa/"+revision+"/roam/")
 	DirAccess.make_dir_recursive_absolute(output)
 	var game=load("res://campus.tscn").instantiate()
 	root.add_child(game)

@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+Campus geometry ready: 721 batches in 744 ms
+Interactive parking and seating: 218  bicycles 105  seats 113
+Play ready 1029ms
+autumn (1920, 1080) m 27.8 FPS 44.8 median / P95 / max ms 22.276 / 24.76 / 26.143
+rain (1920, 1080) m 29.6 FPS 42.1 median / P95 / max ms 23.904 / 26.22 / 29.08
+winter (1920, 1080) m 31.6 FPS 39.4 median / P95 / max ms 25.219 / 28.393 / 31.293

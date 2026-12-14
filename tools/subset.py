@@ -11,3 +11,10 @@ ss.populate(text=text)
 ss.subset(f)
 instantiateVariableFont(f,{'wght':600},inplace=True)
 f.save('game/ui/han.ttf')
+
+# Keep the brush face independent of the UI font and its variable axes.
+pen = TTFont('tools/typeface/MaShanZheng-Regular.ttf',recalcTimestamp=False)
+chars = subset.Subsetter()
+chars.populate(text=''.join(p.read_text() for p in Path('game/ui/folio').glob('*.gd')))
+chars.subset(pen)
+pen.save('game/ui/folio/pen.ttf')

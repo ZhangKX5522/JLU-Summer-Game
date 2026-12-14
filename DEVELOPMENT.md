@@ -19,6 +19,7 @@
 | game/street | 共享单车、长椅、二维码和停车点 |
 | game/nature | 分区植被、实例化、风动和树干碰撞 |
 | game/ui | 校园地图、传送、小地图、提示键、地域字体、模拟扫码卡片、速度表 |
+| game/ui/folio | 纸本绘制、来信、取景叠合、照片可见性与独立进度 |
 | game/sound | 循环配乐、环境分层、材质相关脚步和机械音效 |
 | tools | 检查脚本、可选的离线几何、音频及字体处理工具 |
 | references | 原校园动画工程的参考记录。原文所述离线渲染、图像合成与相对路径只适用于原工程。 |
@@ -26,15 +27,37 @@
 
 ## 从航拍模型到地面漫游
 
-世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 721 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 3,656,290 个外观三角形，254,905 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
+世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 721 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 4,186,954 个外观三角形，264,311 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
 
 校园内 6,613 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、随时刻和季节变化的方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
 
+## 2.3 校园往事
+
+本版使用[建模仓 2ef6346](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/2ef6346a54d8ab187f44ebc2868369ca87f532b5)。参见[实拍与日新楼烘焙](references/rixin23.md)、[天鹅的路径、声音和互动](references/swans23.md)、[十轮复核与限制](references/review23.md)和[插图资料表（剧透）](references/art23.md)。
+
+测试用 `--check` 隔离用户设置、手册和相册。先导入项目，以下命令在仓库根目录执行。图形部分请保留窗口及 GPU。负片工具只写指定目录，可将它的输出与内置照片对照。
+
+```sh
+godot --headless --path game --import
+for check in check_bindings check_climate check_rixin23 check_swans23 check_photo_studio check_map; do
+  godot --headless --path game -s "$PWD/tools/$check.gd" -- --check || exit 1
+done
+mkdir -p qa/v23/sites
+godot --path game --resolution 1600x900 -s "$PWD/tools/negatives23.gd" -- --check "$PWD/qa/v23/prints"
+godot --path game --resolution 1280x720 -s "$PWD/tools/check_sites23.gd" -- --check "$PWD/qa/v23/sites"
+godot --path game --resolution 1280x720 -s "$PWD/tools/check_folio23.gd" -- --check "$PWD/qa/v23/regular" --regular
+godot --path game --resolution 1280x720 -s "$PWD/tools/check_folio23.gd" -- --check "$PWD/qa/v23/complete" --art
+godot --path game --resolution 960x540 --disable-vsync --audio-driver Dummy -s "$PWD/tools/check_continuity22.gd" -- --check ../v23/motion
+godot --path game --resolution 1920x1080 --disable-vsync --audio-driver Dummy -s "$PWD/tools/check_roam22.gd" -- --check --v23
+```
+
+手册使用 `user://Folio/`。照片写入成功后再按取景镜头重建低分辨率可见表面，检查主体投影、占比及成片明暗差。普通留影不检查人物所在地。故事还会核对机位、轴线、横滚、等效焦距、季节和时刻。索引先写临时文件，保留上次可读副本，缩略图独立于相册。保存进度使用固定图版号，调整地标表时不要重新排序。修改中文字后用本地完整 Noto Sans SC 字体 `qa/noto.ttf` 和 fontTools 运行 `python3 tools/subset.py`，更新两种字形子集。
+
 ## 2.1 与 2.2 验收
 
-当前模型来自[建模仓 8c30c11](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/8c30c1143b05029e25488702303421d916f10579)。[门厅与护岸](references/architecture21.md)独立导入，沿用 2.0 的基础几何，不需要用户重做模型。修改校园环境后，按[路线说明](references/life21.md)复查教学楼、餐厅、宿舍、场地和车位，校准 [3D 音效与两条配乐](tools/sound/README.md)。
+2.2 模型来自[建模仓 8c30c11](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/8c30c1143b05029e25488702303421d916f10579)。[门厅与护岸](references/architecture21.md)独立导入，沿用 2.0 的基础几何，不需要用户重做模型。修改校园环境后，按[路线说明](references/life21.md)复查教学楼、餐厅、宿舍、场地和车位，校准 [3D 音效与两条配乐](tools/sound/README.md)。
 
 [十轮记录](references/review22.md)列出渲染机位、限制与测量方法。[工作室](references/studio22.md)附带从 720p 到 4K 的验证步骤。游戏运行时从用户目录读取机位和笔记，测试时写入 qa/v22。摄影用的图片、影片和原有控制配置互不覆盖。
 
@@ -48,7 +71,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.2。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 2.3。
 
 ## 2.0 实时环境和摄影
 
@@ -94,7 +117,7 @@ done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
 
-公开仓库的 `tools/publish_22.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_22.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.2.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_22.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.2.md](references/release-2.2.md)。
+公开仓库的 `tools/publish_23.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_23.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.3.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_23.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.3.md](references/release-2.3.md)。
 
 ## 1.6 启动与设置
 
@@ -186,7 +209,7 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0 与 2.1 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1 与 2.3 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 export C="$(mktemp -d)"

@@ -14,6 +14,8 @@
 
 > 《JLU Campus》模型与美术 © 2026 张凯玄 / [原项目](https://github.com/ZhangKX5522/JLU-Summer-Game) / [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+2.3 手册采用 ImageGen 辅助绘制的地标插图和项目内渲染的四张故事照片。[插图取景表](references/art23.md)、[日新楼资料](references/rixin23.md)及[天鹅观察](references/swans23.md)记录了参考来源与创作取舍。引用的实拍图片未作为游戏素材打包，链接不改变原有权利。天鹅联络声由项目脚本合成。
+
 ## 第三方素材与其他权利
 
 授权范围按内容区分。场景、打包文件或混合资源中包含的第三方内容仍适用其原有条款。

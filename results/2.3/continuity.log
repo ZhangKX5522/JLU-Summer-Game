@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+Campus geometry ready: 721 batches in 743 ms
+Interactive parking and seating: 218  bicycles 105  seats 113
+Play ready 1028ms
+Path 0 frames 96 mean absolute luma difference median / P95 / max 11.3293895747599 / 13.7757201646091 / 14.2133058984911 at 38
+Path 1 frames 120 mean absolute luma difference median / P95 / max 12.3924897119342 / 20.7944958847737 / 21.8083847736626 at 117
+Path 2 frames 96 mean absolute luma difference median / P95 / max 6.65843621399177 / 10.3331618655693 / 11.0958504801097 at 13
+Tree checks 603422 overlap checks 44625 missing 0

@@ -153,6 +153,7 @@ func home():
 	if paused:
 		hint("Esc","继续",521,992)
 		hint(Keys.label("photo"),"漫游中进入摄影模式",712,992)
+		hint(Keys.label("folio"),"吉大漫游手册",1080,992)
 	else:
 		rule(1527,986,1591,Color(GOLD,.59))
 		kite(Vector2(1605,986),6,GOLD)

@@ -15,6 +15,11 @@ walking=steps17.Walking()
 windows=0
 import scene17
 scene17.apply(root)
+# Keep the original 1.8 scene recipe replayable. Only the game needs the
+# 2.3 facade here. The flight runs this same upgrade on its 2.2 master.
+sys.path.insert(0,str(Path(os.environ.get('JLU_MODELS',root.parent/'JLU-Campus-Blender'))/'source'))
+import rixin23
+rixin23.replace(root)
 import align_central,align_ding17,align_law17,align_grade17,align_portals18
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
 chunks=defaultdict(list);coll=[];mapdata=[]

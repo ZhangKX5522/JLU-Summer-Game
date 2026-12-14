@@ -559,6 +559,7 @@ func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
 	sensor.open(self,dim,target==1,samples>1)
 	if shots==1 and samples==1:hide()
 	var completed:=0
+	game.folio.journal.clear_notice()
 	for i in shots:
 		if all_seasons:
 			var c=game.climate
@@ -580,15 +581,18 @@ func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
 			await sensor.sample_frame(j,delay)
 			if j==0:began=Time.get_ticks_msec()
 		if _cancelled:break
-		if not _store_image(sensor.develop()," "+SEASONS[i] if all_seasons else ""):break
+		var print_image=sensor.develop()
+		if not _store_image(print_image," "+SEASONS[i] if all_seasons else ""):break
+		await game.folio.expose(print_image)
 		completed+=1
 	last_samples=sensor.count
 	sensor.close()
 	_end_session()
 	if _cancelled:_message("已取消拍摄    已保存 %d 张"%completed)
 	elif completed<shots:_message("请检查存储空间    已保存 %d 张"%completed)
-	elif all_seasons:_message("四季连拍已保存    同一机位 · 4 张 PNG")
 	elif bookmark:bookmark_requested.emit()
+	elif game.folio.notice()!="":_message(game.folio.notice(),5.)
+	elif all_seasons:_message("四季连拍已保存    同一机位 · 4 张 PNG")
 	else:_message("已保存至相册    %d × %d   PNG"%[dim.x,dim.y])
 
 func _check_keys()->bool:
@@ -825,13 +829,14 @@ func _draw():
 		draw_line(Vector2(24,59),Vector2(24+460.*_progress,59),GOLD,4.)
 		return
 	if not clean:
+		game.folio.guide(self)
 		_guides()
 		draw_set_transform(_origin(),0.,Vector2.ONE*factor)
 		_panel()
 		var keys:="%s%s%s%s  飞行     %s  升降     %s  加速     Ctrl  微调"%[
 			Keys.label("forward"),Keys.label("left"),Keys.label("backward"),Keys.label("right"),
 			"E / Q" if use_qe else "PgUp / PgDn", Keys.label("run")]
-		var hint:="右键拖动  环视     滚轮  变焦     单击  对焦     %s  净屏     Tab  换页"%Keys.label("hud")
+		var hint:="右键拖动  环视     滚轮  变焦     单击  对焦     %s  净屏     Tab  换页     %s  手册"%[Keys.label("hud"),Keys.label("folio")]
 		var width:=maxf(CN.get_string_size(keys,0,-1,20).x,CN.get_string_size(hint,0,-1,20).x)+52.
 		var pos:=Vector2(38.*factor,_origin().y+PANEL.y*factor-99.*factor)
 		draw_set_transform(pos,0.,Vector2.ONE*factor)

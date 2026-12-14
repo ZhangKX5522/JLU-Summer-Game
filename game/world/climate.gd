@@ -137,6 +137,11 @@ func apply(dt:float, snap:=false):
 	var sun:DirectionalLight3D=town.sun
 	# At twilight both contributions reach zero before the shadow map is
 	# aimed at the opposing moon. No rotation across the horizon is visible.
+	# As the sky becomes a diffuse source, soften directional cast shadows.
+	# Release the cascades only at zero opacity. Local contact, SSAO and
+	# mist remain. During clearing the map is back before shadows emerge.
+	sun.shadow_opacity=1.-smoothstep(.76,1.,cloud)
+	sun.shadow_enabled=sun.shadow_opacity>0.
 	var moon:=y<-.028
 	sun.look_at(sun.global_position+(sun_dir if moon else -sun_dir),Vector3.UP)
 	if moon:

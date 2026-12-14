@@ -258,9 +258,8 @@ func setup_light():
 	sun.shadow_normal_bias=.84
 	sun.directional_shadow_max_distance=158.
 	sun.directional_shadow_blend_splits=true
-	sun.directional_shadow_split_1=.057
-	sun.directional_shadow_split_2=.169
-	sun.directional_shadow_split_3=.462
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1=.149
 	sun.light_angular_distance=.88
 	add_child(sun)
 	sun.look_at(-SUN_DIR,Vector3.UP)

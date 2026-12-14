@@ -17,6 +17,7 @@ var audio
 var tracks=preload("res://world/tracks.gd").new()
 var climate=preload("res://world/climate.gd").new()
 var photo=preload("res://ui/photo.gd").new()
+var folio=preload("res://ui/folio/book.gd").new()
 var memories=preload("res://ui/memories.gd").new()
 var swifts=preload("res://world/swifts.gd").new()
 var mode := "walk"
@@ -44,6 +45,7 @@ var contact=preload("res://world/contact.gd").new(1.21,.905,.47)
 var settle := 0.
 var blocked := 0.
 var ready_to_play := false
+var greet_ready:=false
 var message := ""
 var message_time:=0.
 var capsule := CapsuleShape3D.new()
@@ -138,6 +140,8 @@ func _ready():
 	memories.game=self
 	layer.add_child(memories)
 	memories.connect_studio()
+	folio.game=self
+	layer.add_child(folio)
 	add_child(tracks)
 	add_child(climate)
 	build_progress=1.
@@ -149,7 +153,7 @@ func _notification(what):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(e):
-	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active:return
+	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if Bindings.matches(e,"photo"):
 			request=false
@@ -181,7 +185,7 @@ func inform(msg:String):
 	message_time=2.1
 
 func _physics_process(dt):
-	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active:return
+	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
 	clock+=dt
 	look_delay=maxf(0.,look_delay-dt)
 	message_time=maxf(0.,message_time-dt)
@@ -196,6 +200,7 @@ func _physics_process(dt):
 		pitch=clampf(pitch+pan.y*dt*1.2,-.96,.36)
 		look_delay=1.26
 	update_near()
+	greet_ready=mode=="walk" and not near and town.swans.can_greet(avatar.position,cam)
 	if request:
 		interact()
 		request=false
@@ -306,6 +311,8 @@ func interact():
 			return
 		selected=near
 		begin("approach")
+	elif mode=="walk" and town.swans.greet(avatar.position,cam):
+		inform("天鹅向你点了点头")
 	elif mode=="approach":
 		begin("walk")
 		selected=null

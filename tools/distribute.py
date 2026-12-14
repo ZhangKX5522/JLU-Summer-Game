@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '2.2.0'
+VERSION = '2.3.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 光阴收藏家'
-NOTES = Path('references/release-2.2.md')
+TITLE = f'JLU Campus {TAG} ｜ 校园往事'
+NOTES = Path('references/release-2.3.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -98,6 +98,12 @@ WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
 B 开关配乐，环境声仍会播放。H 显示或隐藏界面，F11 切换全屏。
 Esc 打开暂停菜单。以上为默认操作，可在「游戏设置」中按 Tab 切换到「键位调整」。
+
+吉大漫游手册
+按 J 拆开《那年清湖的雪》。把旧照夹进取景框，循照片找回当年的位置、视角和光线。
+用 P 进入摄影模式，在环境页按 Enter 拍照。纸本目录会在相片中出现可辨认的地标时显影。
+按 J 或 Esc 合上手册，Tab 切换书签，方向键翻页。四封回信与二十页地标收齐后，可在终章导出纪念页。
+步行到北清湖，面向附近的天鹅按 E 或 F 打招呼。冬季封冻后天鹅会离开。
 
 摄影工作室
 按 P 进入，按住右键环视，WASD 移动，E / Q 或 PgUp / PgDn 升降。

@@ -7,8 +7,8 @@ func _initialize():
 func run():
 	var args:=OS.get_cmdline_user_args()
 	if not ("--check" in args and "--menu-test" in args) or DisplayServer.get_name()=="headless" \
-			or args[-1] not in ["title","window","reader","geometry","play","paused","photo","movie","journal"]:
-		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused|photo|movie|journal")
+			or args[-1] not in ["title","window","reader","geometry","play","paused","photo","movie","journal","folio"]:
+		push_error("Expected -- --check --menu-test title|window|reader|geometry|play|paused|photo|movie|journal|folio")
 		quit(2)
 		return
 	var phase:=args[-1]
@@ -52,6 +52,10 @@ func run():
 			if not host.game.memories.visible:push_error("Missing journal");quit(1);return
 			host.game.memories.note.text="最后一笔"
 			host.game.memories._changed()
+	if phase=="folio":
+		host.game.folio.open()
+		await process_frame
+		if not host.game.folio.visible:push_error("Missing folio");quit(1);return
 	if phase=="paused":
 		var event:=InputEventKey.new()
 		event.keycode=KEY_ESCAPE
@@ -71,7 +75,9 @@ func run():
 	while timer.time_left>0.:
 		await process_frame
 		if not host.game or not host.game.ready_to_play or host.game.climate.is_processing():continue
-		if host.game.photo.saving or host.game.photo._preview:continue
+		# The book freezes the sky before quitting. Wait until the 0.36 s
+		# curtain has also halted locomotion, then check every audio node.
+		if host.game.is_physics_processing() or host.game.photo.saving or host.game.photo._preview:continue
 		if not host.closing:continue
 		for player in host.find_children("*","AudioStreamPlayer",true,false)+host.find_children("*","AudioStreamPlayer3D",true,false):
 			if player.playing:

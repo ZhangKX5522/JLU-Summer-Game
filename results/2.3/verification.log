@@ -1,0 +1,22 @@
+regress/check_architect21.log   Near views verified, 66180 triangles, 131848 vertices
+regress/check_bindings.log   Bindings tested 14 failures 0
+regress/check_climate.log   Climate checks 58 failures 0
+regress/check_entrances.log   Entrances samples=1277 motion ticks=12387 max lag=0.063 errors=0
+regress/check_map.log   Map checks complete. Failures 0
+regress/check_photo.log   Photo test failures 0
+regress/check_photo_studio.log   Studio test failures 0
+regress/check_rixin23.log   Rixin entries, samples=36 ticks=1224 errors=0
+regress/check_swans.log   Swan route errors 0 minimum separation 2.50477170944214
+regress/check_swans23.log   Swan interaction errors 0
+final/check_arrival.log   Arrival tests complete, failures 0
+final/check_continuity22.log   Tree checks 603422 overlap checks 44625 missing 0
+final/check_memories.log   Memory checks, errors 0
+final/check_photo.log   Photo test failures 0
+final/check_photo_studio.log   Studio test failures 0
+final/check_sound22.log   Sound checks, errors 0
+final/check_swans23.log   Swan interaction errors 0
+final/close-folio.log   Closing from folio
+final/close-journal.log   Closing from journal
+final/close-movie.log   Closing from movie
+final/close-paused.log   Closing from paused
+final/close-photo.log   Closing from photo

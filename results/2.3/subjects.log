@@ -1,0 +1,51 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+Campus geometry ready: 721 batches in 676 ms
+Interactive parking and seating: 218  bicycles 105  seats 113
+Play ready 930ms
+4 pixels 0.0 span (0.004386, 0.007812) contrast 0.0
+0 pixels 0.075 span (0.644737, 0.109375) contrast 0.45
+site 0 -> [0]
+1 pixels 0.283 span (0.877193, 0.554688) contrast 0.77
+site 1 -> [1]
+2 pixels 0.063 span (0.162281, 0.515625) contrast 0.68
+10 pixels 0.001 span (0.057018, 0.054688) contrast 0.67
+19 pixels 0.0 span (0.035088, 0.007812) contrast 0.27
+site 2 -> [2]
+3 pixels 0.232 span (0.675439, 0.5) contrast 0.82
+site 3 -> [3]
+4 pixels 0.532 span (0.912281, 0.671875) contrast 0.85
+site 4 -> [4]
+5 pixels 0.338 span (0.995614, 0.726562) contrast 0.84
+site 5 -> [5]
+6 pixels 0.571 span (0.995614, 0.75) contrast 0.96
+site 6 -> [6]
+7 pixels 0.34 span (0.837719, 0.664062) contrast 0.93
+site 7 -> [7]
+8 pixels 0.115 span (0.70614, 0.21875) contrast 0.62
+site 8 -> [8]
+9 pixels 0.828 span (0.995614, 0.867188) contrast 0.87
+site 9 -> [9]
+10 pixels 0.043 span (0.451754, 0.429688) contrast 0.95
+6 pixels 0.003 span (0.140351, 0.085938) contrast 0.54
+site 10 -> [10]
+11 pixels 0.185 span (0.565789, 0.585938) contrast 0.85
+site 11 -> [11]
+12 pixels 0.042 span (0.346491, 0.289062) contrast 0.51
+site 12 -> [12]
+13 pixels 0.624 span (0.938596, 0.921875) contrast 0.88
+site 13 -> [13]
+14 pixels 0.146 span (0.337719, 0.539062) contrast 0.71
+site 14 -> [14]
+15 pixels 0.297 span (0.697368, 0.476562) contrast 0.7
+site 15 -> [15]
+16 pixels 0.108 span (0.434211, 0.523438) contrast 0.82
+site 16 -> [16]
+17 pixels 0.195 span (0.986842, 0.359375) contrast 0.81
+site 17 -> [17]
+18 pixels 0.717 span (0.995614, 0.828125) contrast 0.87
+site 18 -> [18]
+19 pixels 0.021 span (0.22807, 0.195312) contrast 0.61
+site 19 -> [19]
+landmark errors 0

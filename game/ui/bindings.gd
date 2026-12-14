@@ -6,12 +6,12 @@ const ACTIONS := {
 	"left": "向左", "right": "向右", "run": "跑步",
 	"interact": "交互", "alternate": "备用交互", "brake": "刹车",
 	"map": "校园地图", "music": "配乐开关", "hud": "显示界面",
-	"fullscreen": "切换全屏", "photo": "摄影模式"
+	"fullscreen": "切换全屏", "photo": "摄影模式", "folio": "漫游手册"
 }
 const DEFAULTS := {
 	"forward": KEY_W, "backward": KEY_S, "left": KEY_A, "right": KEY_D,
 	"run": KEY_SHIFT, "interact": KEY_E, "alternate": KEY_F, "brake": KEY_SPACE,
-	"map": KEY_M, "music": KEY_B, "hud": KEY_H, "fullscreen": KEY_F11, "photo": KEY_P
+	"map": KEY_M, "music": KEY_B, "hud": KEY_H, "fullscreen": KEY_F11, "photo": KEY_P, "folio": KEY_J
 }
 const PATH := "user://bindings.cfg"
 const SECTION := "physical_keys"
@@ -30,6 +30,11 @@ static func _read(path: String) -> Dictionary:
 	var loaded := {}
 	for action in ACTIONS:
 		var k = cfg.get_value(SECTION, action, DEFAULTS[action])
+		if action=="folio" and not cfg.has_section_key(SECTION,action) and k in loaded.values():
+			for free in range(KEY_A,KEY_Z+1):
+				if free not in loaded.values():
+					k=free
+					break
 		# Reject a corrupted layout as a whole so a fallback cannot claim
 		# a physical key already reassigned to another action.
 		if k is not int or not _valid(k) or loaded.values().has(k):

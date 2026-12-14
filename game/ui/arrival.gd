@@ -54,7 +54,7 @@ func _input(event):
 		if not busy:menu.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if not playing or game.atlas.visible or game.photo.active or not event is InputEventKey:return
+	if not playing or game.atlas.visible or game.photo.active or game.folio.visible or not event is InputEventKey:return
 	if not event.pressed or event.echo:return
 	if Bindings.event_code(event)==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
@@ -101,7 +101,7 @@ func _shutdown():
 		# Finish a shutter already in flight before releasing its viewport.
 		game.photo.cancel_export()
 		if game.memories.visible:game.memories._save_note()
-		while game.photo.saving:await get_tree().process_frame
+		while game.photo.saving or game.folio.exporting:await get_tree().process_frame
 		game.set_physics_process(false)
 		# The climate mixer can restart wind, insects, water or rain while
 		# the audio server is draining the final samples.
