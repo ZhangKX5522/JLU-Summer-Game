@@ -9,6 +9,8 @@ void vertex(){
  vec2 p=MODEL_MATRIX[3].xz;
  variation=fract(29.*sin(p.x*6.18+p.y));
  float volume=smoothstep(.04,.89,campus_season.y+(.35+variation*.28)*campus_season.z);
+ // Spent flowers leave ochre stems and pads in autumn.
+ if(part>1.5 && part<3.5)volume*=1.-smoothstep(.01,.68,campus_season.z);
  VERTEX*=volume;
  VERTEX.y-=.14*(1.-volume);
  VERTEX.y+=sin(TIME*1.7+p.x*2.+p.y)*.009;

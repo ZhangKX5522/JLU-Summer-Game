@@ -350,6 +350,9 @@ func capture(high_resolution:=false):
 		_message("无法保存照片，请检查存储空间")
 		return
 	saving=true
+	# The shutter can arrive in the same input batch as the season switch.
+	# Settle snow, spray visibility, precipitation and light before drawing.
+	game.climate.apply(0.,true)
 	drag=-1
 	hide()
 	# Wait out any draw submitted before the overlay was hidden.

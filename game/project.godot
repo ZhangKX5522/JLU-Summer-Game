@@ -58,5 +58,5 @@ campus_sun={
 }
 campus_sky={
 "type": "vec4",
-"value": Vector4(0, 0, 0, 0)
+"value": Vector4(0.14, 0.86, 1, 0)
 }

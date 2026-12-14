@@ -41,7 +41,8 @@ vec3 evening(vec3 ray,float lod){
  vec3 sky=mix(clear*clamp(.66+.26*t.b,.76,1.3),vapor,cloud);
  float separation=length(ray-s);
  vec3 aureole=vec3(1.,.501,.103)*(.218*glow+1.31*exp(-separation*6.6));
- vec3 gold=vec3(1.,.526,.149)*max(0.,t.r-2.31)*.132;
+ // Only the moving sun may burn through the clouds. Suppress the baked sun.
+ vec3 gold=vec3(1.,.526,.149)*min(max(0.,t.r-2.31),5.7)*.132*glow;
  sky*=vec3(1.,1.-.32*back,1.-.49*back)*(1.-.37*back);
  sky+=aureole*.51+gold*.47;
  sky=mix(vec3(.81,.384,.25)+back*vec3(.42,.25,.08),sky,smoothstep(-.035,.099,y));
@@ -50,8 +51,17 @@ vec3 evening(vec3 ray,float lod){
  vec3 zenith=mix(vec3(.465,.717,1.02),vec3(.027,.165,.514),pow(blue,.41));
  vec3 white=mix(vec3(.383,.508,.728),vec3(1.32,1.47,1.61),clamp(silver,.0,1.));
  float wisps=textureLod(skytex,vec2(x*.999+TIME*.00009+.43,v*.8+.07),lod+1.1).r;
- vec3 noon=mix(zenith,white,smoothstep(.16,.92,cloud)*mix(.18,.97,smoothstep(.035,.22,y)))+vec3(.32,.25,.18)*pow(mu,8.);
+ // Keep the distant cloud base blue, even on the sunlit side of the HDR.
+ float veil=smoothstep(.03,.38,y);
+ float broken=smoothstep(.13,1.,wisps);
+ white*=.77+.22*broken+.04*mu;
+ vec3 noon=mix(zenith,white,smoothstep(.16,.92,cloud)*mix(.11,.95,veil))+vec3(.32,.25,.18)*pow(mu,8.);
  noon+=vec3(1.,.91,.69)*.78*exp(-separation*7.);
+ // Cooler anti-solar horizon and a thin band of scattered light at sunrise.
+ float away=(1.-back)*smoothstep(.008,.24,y)*(1.-smoothstep(.24,.45,y));
+ sky=mix(sky,vec3(.335,.406,.687)+.14*broken,.36*away);
+ float east=smoothstep(.0,.38,-s.x);
+ sky=mix(sky,sky*vec3(.86,.94,1.14)+vec3(.07,.086,.139),east*.79);
  vec3 clear_day=mix(sky,noon,campus_sky.x);
  vec3 evening_blue=mix(vec3(.69,.37,.265),vec3(.036,.10,.27),smoothstep(-.05,.32,y));
  evening_blue+=cloud*vec3(.132,.082,.057)+vec3(.38,.14,.03)*back;

@@ -138,10 +138,13 @@ func run():
 			check(image.get_pixelv(spot)!=panel.get_pixelv(spot),"Golden shutter button in the photo")
 		print("Exported ",photo.last_photo)
 		var standard:String=photo.last_photo
+		click(Vector2(368,129))
+		click(Vector2(331,192))
 		var large:=key(KEY_ENTER,true)
 		large.shift_pressed=true
 		root.push_input(large,true)
 		root.push_input(key(KEY_ENTER,false),true)
+		check(climate.weights.w==1. and climate.air.y==1. and not game.town.gates.fountain.visible,"Settle winter before the shutter")
 		for i in 26:
 			await process_frame
 			if not photo.saving:break

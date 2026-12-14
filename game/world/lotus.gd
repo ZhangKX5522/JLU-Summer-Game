@@ -74,6 +74,8 @@ func _fan(st:SurfaceTool, origin:Vector3, kind:int, angle:float):
 	for j in depth:
 		for i in width:
 			for tri in [[0,1,2],[2,3,0]]:
+				if j==0 and tri[0]==2:continue # radial origin
+				if petal and j==depth-1 and tri[0]==0:continue # joined tip
 				var corners=[rows[j][i],rows[j+1][i],rows[j+1][i+1],rows[j][i+1]]
 				for k in tri:
 					var v=corners[k]

@@ -57,6 +57,10 @@ func _initialize():
 
 func run():
 	var args:=OS.get_cmdline_user_args()
+	if args.is_empty() or args[0]!="--check" or DisplayServer.get_name()=="headless":
+		push_error("Use a graphical window and -- --check <folder> [views...]")
+		quit(2)
+		return
 	var pass_name:=args[1] if args.size()>=2 else "review"
 	var output:=ProjectSettings.globalize_path("res://../qa/v20/"+pass_name+"/")
 	DirAccess.make_dir_recursive_absolute(output)
@@ -103,6 +107,10 @@ func run():
 		await RenderingServer.frame_post_draw
 		var img:=root.get_texture().get_image()
 		if img.save_png(output+label+".png")!=OK:quit(2);return
+		if args.has("--gallery"):
+			var gallery:=ProjectSettings.globalize_path("res://../docs/2.0/")
+			DirAccess.make_dir_recursive_absolute(gallery)
+			if img.save_jpg(gallery+label+".jpg",.929)!=OK:quit(2);return
 		print(label," ",img.get_size()," ",fps," FPS  ",cam.position,"  sun ",game.climate.sun_dir)
 	game.queue_free()
 	await create_timer(.33).timeout
