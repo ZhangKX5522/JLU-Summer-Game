@@ -211,7 +211,7 @@ func _setup_routes():
 		w.forward=Vector3.FORWARD.rotated(Vector3.UP,-.15*float(court[2]))*float(court[2])
 		w.period=.782+w.seed*.005
 	# Stationary phone users are on the margins, outside the walking lanes.
-	for item in [[0,14.4,99.5,-.91],[6,115.5,805.5,-.89],[12,-88.5,912.,-.67],[13,-1081.,1031.,.85],[41,-13.,280.,2.34],[1,160.,470.,1.73]]:
+	for item in [[0,14.4,99.5,-.91],[6,115.5,805.5,-.89],[12,-88.5,912.,-.67],[13,-1083.3,1032.28,.85],[41,-13.,280.,2.34],[1,160.,470.,1.73]]:
 		var w:=_person(CAMPUS,Visitor.PHONE,item[0],.167)
 		w.center=Vector3(item[1],0,-item[2])
 		w.forward=Vector3.FORWARD.rotated(Vector3.UP,item[3])

@@ -99,11 +99,14 @@ func _shutdown():
 		await get_tree().process_frame
 	if is_instance_valid(game):
 		# Finish a shutter already in flight before releasing its viewport.
+		game.photo.cancel_export()
+		if game.memories.visible:game.memories._save_note()
 		while game.photo.saving:await get_tree().process_frame
 		game.set_physics_process(false)
 		# The climate mixer can restart wind, insects, water or rain while
 		# the audio server is draining the final samples.
 		game.climate.set_process(false)
+	for voice in find_children("*","AudioStreamPlayer3D",true,false):voice.stop()
 	for player in find_children("*","AudioStreamPlayer",true,false):
 		player.stop()
 	await get_tree().create_timer(.22).timeout

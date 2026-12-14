@@ -17,6 +17,7 @@ var audio
 var tracks=preload("res://world/tracks.gd").new()
 var climate=preload("res://world/climate.gd").new()
 var photo=preload("res://ui/photo.gd").new()
+var memories=preload("res://ui/memories.gd").new()
 var swifts=preload("res://world/swifts.gd").new()
 var mode := "walk"
 var phase := 0.
@@ -134,6 +135,9 @@ func _ready():
 		add_child(audio)
 	photo.game=self
 	layer.add_child(photo)
+	memories.game=self
+	layer.add_child(memories)
+	memories.connect_studio()
 	add_child(tracks)
 	add_child(climate)
 	build_progress=1.
