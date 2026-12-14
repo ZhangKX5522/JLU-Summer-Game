@@ -14,6 +14,8 @@ void vertex(){
 vec4 granite(vec3 pos,vec3 blend){
 	return texture(mineral,pos.xy)*blend.z+texture(mineral,pos.zy)*blend.x+texture(mineral,pos.xz)*blend.y;
 }
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 void fragment(){
 	bool east=slab.y>.5;
 	vec3 p=local;
@@ -73,4 +75,9 @@ void fragment(){
 	AO=occlusion;
 	ROUGHNESS=clamp(.688-polish+.20*(rock.a-.5)-.225*bright,.29,.91);
 	SPECULAR=.344+bright*.26;
+
+ float coat=campus_season.w*smoothstep(.29,.82,n.y)*(.86+.13*(grain.r));
+ float wetness=campus_air.x*(1.-coat);
+ ALBEDO=mix(ALBEDO*(1.-.28*wetness),vec3(.68,.758,.842),coat);
+ ROUGHNESS=mix(ROUGHNESS*(1.-.47*wetness),.82,coat);
 }

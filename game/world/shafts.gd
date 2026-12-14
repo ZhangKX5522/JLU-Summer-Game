@@ -3,6 +3,7 @@ extends MeshInstance3D
 ## facing the sun, fading at the edge before samples can leave the screen.
 var toward_sun:Vector3
 var enabled:=true
+var strength:=1.
 var mat:=ShaderMaterial.new()
 func _ready():
 	var screen:=QuadMesh.new()
@@ -25,4 +26,4 @@ func _process(_dt:float):
 	visible=margin>.001
 	if visible:
 		mat.set_shader_parameter("source",uv)
-		mat.set_shader_parameter("blend",smoothstep(.001,.095,margin))
+		mat.set_shader_parameter("blend",strength*smoothstep(.001,.095,margin))

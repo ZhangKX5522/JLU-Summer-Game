@@ -15,7 +15,7 @@ void vertex(){
  float t=TIME;
  float z=UV.y;
  float flow=.012*sin(UV.x*4.8+z*5.3-t*3.9)+.006*sin(UV.x*13.4+z*15.-t*7.7);
- VERTEX.y+=flow*(1.+2.1*exp(-abs(z-1.2)*1.5));
+ VERTEX.y+=(1.-campus_season.w)*flow*(1.+2.1*exp(-abs(z-1.2)*1.5));
  // Sink the outer edges into the two lake meshes, with the same shader on
  // both sides of the junction. Only the spill and plunge pool add foam.
  VERTEX.y+=.027-.096*smoothstep(17.,19.,z)-.096*(1.-smoothstep(-15.9,-13.5,z));
@@ -38,10 +38,10 @@ void fragment(){
  vec3 albedo,light,normal;
  float rough;
  sample_lake(CAMERA_POSITION_WORLD,VIEW_MATRIX,albedo,light,normal,rough);
- float movement=clamp(impact+slope+.11*exp(-.26*abs(z-2.)),0.,1.);
- float aerated=clamp(foam*.9+movement*.09,0.,1.);
+ float movement=(1.-campus_season.w)*clamp(impact+slope+.11*exp(-.26*abs(z-2.)),0.,1.);
+ float aerated=clamp((1.-campus_season.w)*foam*.9+movement*.09,0.,1.);
  ALBEDO=mix(albedo,vec3(.63,.77,.74),aerated);
- EMISSION=mix(light,vec3(.25,.279,.28)*(.65+.41*chop),aerated);
+ EMISSION=mix(light,vec3(.25,.279,.28)*(.15+.85*campus_sky.z)*(.65+.41*chop),aerated);
  NORMAL=normalize(mix(normal,(VIEW_MATRIX*vec4(n,0.)).xyz,movement));
  ROUGHNESS=rough+.26*aerated;
  METALLIC=.015;

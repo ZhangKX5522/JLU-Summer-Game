@@ -34,6 +34,8 @@ var _rng := RandomNumberGenerator.new()
 var _music: AudioStreamPlayer
 var _trees: AudioStreamPlayer
 var _insects: AudioStreamPlayer
+var _rain: AudioStreamPlayer
+var _birds := 1.
 var _water: AudioStreamPlayer
 var _tyre: AudioStreamPlayer
 var _wind: AudioStreamPlayer
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_music = _loop("Score", MUSIC, -16.0)
 	_trees = _loop("Canopy", TREES, -20.0)
 	_insects = _loop("Cicadas", INSECTS, -32.0)
+	_rain = _loop("Rain", preload("res://sound/rain.ogg"))
 	_water = _loop("Shore", WATER)
 	_tyre = _loop("Tyres", TYRE)
 	_wind = _loop("Slipstream", WIND)
@@ -160,7 +163,7 @@ func _events(mode: String, phase: float, surface: int) -> void:
 				_play(FABRIC, -18.0, .91)
 	_last_phase = now
 
-func step_frame(delta: float, mode: String, speed: float, gait: float, phase: float, surface: int, point: Vector3) -> void:
+func step_frame(delta: float, mode: String, speed: float, gait: float, phase: float, surface: int, _point: Vector3) -> void:
 	var riding := mode == "ride"
 	var walking := (mode == "walk" or mode == "approach") and speed > .23
 	var moving := smoothstep(.03, 3.2, speed) if riding else 0.0
@@ -174,21 +177,14 @@ func step_frame(delta: float, mode: String, speed: float, gait: float, phase: fl
 		_play(BRAKE, -18.0, _rng.randf_range(.92, 1.08))
 		_brake_delay = 1.05
 
-	var spot := Vector2(point.x, point.z)
-	var bank := minf(spot.distance_to(Vector2(72, -717)) - 62.0, spot.distance_to(Vector2(86, -599)) - 35.0)
-	var lake := 1.0 - smoothstep(3.0, 44.0, bank)
-	var slow := 1.0 - exp(-delta * 2.45)
 	var fast := 1.0 - exp(-delta * 9.8)
-	_mix(_water, .164 * lake, slow)
-	_mix(_trees, .118 - lake * .032, slow)
-	_mix(_insects, .019 + (.012 if surface == 1 else 0.0), slow)
 	# Keep the song in time during mute. Fade back into the same verse.
 	_music.volume_linear = maxf(.00001, lerpf(_music.volume_linear, (.105 if mode == "scan" else .164) if music_enabled else 0.0, 1.0 - exp(-delta * 6.1)))
 	_call_in -= delta
-	if _call_in <= 0.0:
+	if _call_in <= 0.0 and _birds>.35:
 		_bird = (_bird + _rng.randi_range(1, CALLS.size() - 1)) % CALLS.size()
 		_play(CALLS[_bird], _rng.randf_range(-30.0, -24.0) - moving * 4.0, _rng.randf_range(.84, 1.13))
-		_call_in = _rng.randf_range(3.9, 9.8) - lake * 1.0
+		_call_in = _rng.randf_range(3.9, 9.8) + (1.-_birds)*5.
 
 	if riding or _tyre.playing or _wind.playing or _hub.playing or _track.playing:
 		_tempo = lerpf(_tempo, clampf(speed / 9.7, 0.0, 1.0) if riding else 0.0, fast)
@@ -201,3 +197,15 @@ func step_frame(delta: float, mode: String, speed: float, gait: float, phase: fl
 	_last_mode = mode
 	_last_speed = speed
 	_last_gait = gait
+
+func atmosphere(weights:Vector4, air:Vector4, eye:Vector3, dt:float):
+	var point:=Vector2(eye.x,eye.z)
+	var bank:=minf(point.distance_to(Vector2(72,-717))-62.,point.distance_to(Vector2(86,-599))-35.)
+	bank=minf(bank,point.distance_to(Vector2(-1365,-1071))-59.)
+	var lake:=(1.-smoothstep(3.,44.,bank))*(1.-weights.w)
+	var mix_speed:=1.-exp(-dt*2.8)
+	_birds=(1.-weights.w)*(1.-air.z)*(1.-air.x)
+	_mix(_water,.164*lake,mix_speed)
+	_mix(_rain,.83*air.x,mix_speed)
+	_mix(_trees,(.093+.054*air.w-lake*.023)*(1.-weights.w*.6),mix_speed,1.-.22*weights.w)
+	_mix(_insects,.025*weights.y*(1.-air.x)*(1.-.64*air.z),mix_speed)

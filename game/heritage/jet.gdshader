@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+global uniform vec4 campus_sun;
+global uniform vec4 campus_air;
+global uniform vec4 campus_season;
 uniform int mode;
 varying vec3 radiance;
 varying float opacity;
@@ -26,7 +29,7 @@ void vertex(){
 	vec2 current=dir*(source+reach*t)+t*t*vec2(-.33,.13);
 	float breakup=smoothstep(.24,.83,t);
 	float y=crown*lift;
-	vec3 sun=normalize(vec3(.82,.179,.523));
+	vec3 sun=normalize(campus_sun.xyz);
 	vec3 eye=normalize(CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz);
 	float glow=pow(max(0.,dot(-eye,sun)),4.);
 	vec3 warm=mix(vec3(.89,.91,.965),vec3(1.65,1.22,.78),glow);
@@ -72,5 +75,6 @@ void fragment(){
 		alpha=mode==1?1.-smoothstep(.16,1.,d):pow(max(0.,1.-d),2.);
 		ALBEDO=radiance;
 	}
-	ALPHA=alpha*opacity;
+	ALBEDO*=mix(vec3(1.),vec3(.124,.185,.287),campus_air.z);
+ ALPHA=alpha*opacity*(1.-smoothstep(.0,.56,campus_season.w));
 }

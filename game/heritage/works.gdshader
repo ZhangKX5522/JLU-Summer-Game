@@ -10,6 +10,8 @@ void vertex(){
 	pos=VERTEX;
 	kind=UV2;
 }
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 void fragment(){
 	vec4 stone=texture(grain,pos.xz*1.23+pos.y*.71);
 	if(kind.x<.5){
@@ -65,4 +67,9 @@ void fragment(){
 		vec3 n=normalize(vec3(slope.x*c+slope.y*s,1.,-slope.x*s+slope.y*c));
 		NORMAL=normalize(mat3(VIEW_MATRIX)*n);
 	}
+
+ float coat=campus_season.w*smoothstep(.29,.82,(mat3(INV_VIEW_MATRIX)*NORMAL).y)*(.86+.13*(stone.r));
+ float wetness=campus_air.x*(1.-coat);
+ ALBEDO=mix(ALBEDO*(1.-.28*wetness),vec3(.68,.758,.842),coat);
+ ROUGHNESS=mix(ROUGHNESS*(1.-.47*wetness),.82,coat);
 }

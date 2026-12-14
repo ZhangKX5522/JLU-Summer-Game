@@ -4,6 +4,9 @@ extends Node3D
 const LibrarySteps=preload("res://world/library_steps.gd")
 const Grade=preload("res://world/grade.gd")
 const SUN_DIR = Vector3(.82,.179,.523)
+var gates=preload("res://heritage/gates.gd").new()
+var lotus=preload("res://world/lotus.gd").new()
+var architecture=preload("res://facade/architect20.gd").new()
 var env: Environment
 var survey: PackedByteArray
 var data: PackedByteArray
@@ -44,10 +47,10 @@ func _ready():
 	shafts.toward_sun=SUN_DIR.normalized()
 	add_child(shafts)
 	add_child(preload("res://world/leaf_fall.gd").new())
-	var gates=preload("res://heritage/gates.gd").new()
 	for gate in gates.get_children():
 		if gate is Node3D:gate.position.y+=Grade.at(gate.position)
 	add_child(gates)
+	add_child(architecture)
 	add_child(preload("res://facade/details.gd").new())
 	if staged:
 		build_progress=.06
@@ -56,6 +59,7 @@ func _ready():
 	survey = FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2, FileAccess.COMPRESSION_ZSTD)
 	add_child(meadow)
 	meadow.prepare()
+	add_child(lotus)
 	city.shader=preload("res://world/city.gdshader")
 	city.set_shader_parameter("t_road",preload("res://world/aerial_asphalt_01_Diffuse.jpg"))
 	city.set_shader_parameter("t_stone",preload("res://world/concrete_pavement_02_Diffuse.jpg"))
@@ -81,7 +85,6 @@ func _ready():
 	city.set_shader_parameter("slabs_n",preload("res://world/paving_normal.png"))
 	city.set_shader_parameter("leaf_n",preload("res://world/lawn_normal.png"))
 	city.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
-	city.set_shader_parameter("sunshine",SUN_DIR)
 	city.set_shader_parameter("reflected_campus",preload("res://world/local_sky.jpg"))
 	var shade=FileAccess.get_file_as_bytes("res://world/crown.jlu").decompress(3072*2048,FileAccess.COMPRESSION_ZSTD)
 	var canopy=Image.create_from_data(3072,2048,false,Image.FORMAT_R8,shade)
@@ -94,7 +97,6 @@ func _ready():
 	meadow.build(city)
 	lake.shader=preload("res://world/lake.gdshader")
 	lake.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
-	lake.set_shader_parameter("sunshine",SUN_DIR)
 	lake.set_shader_parameter("banks",preload("res://world/waterline.jpg"))
 	add_child(preload("res://world/cascade.gd").new())
 	var wood=ShaderMaterial.new()
@@ -202,8 +204,7 @@ func setup_light():
 	var pano=ShaderMaterial.new()
 	pano.shader=preload("res://world/evening.gdshader")
 	pano.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
-	pano.set_shader_parameter("sunshine",SUN_DIR)
-	sky.process_mode=Sky.PROCESS_MODE_QUALITY
+	sky.process_mode=Sky.PROCESS_MODE_REALTIME
 	sky.sky_material=pano
 	sky.radiance_size=Sky.RADIANCE_SIZE_256
 	env.sky=sky

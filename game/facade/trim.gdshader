@@ -11,6 +11,8 @@ float hash(vec2 point){
     p+=dot(p,p.yzx+33.33);
     return fract((p.x+p.y)*p.z);
 }
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 void fragment(){
     vec3 base=pow(max(COLOR.rgb,vec3(.001)),vec3(2.2));
     vec3 n=normalize(world_normal);
@@ -25,6 +27,11 @@ void fragment(){
     METALLIC=min(UV.y,.84);
     if(UV.y>1.0){
         METALLIC=.03;
-        EMISSION=base*(UV.y-1.);
+        EMISSION=base*(UV.y-1.)*(.29+campus_air.z*1.43);
     }
+
+ float coat=campus_season.w*smoothstep(.29,.82,n.y)*(.86+.13*(grain+.5));
+ float wetness=campus_air.x*(1.-coat);
+ ALBEDO=mix(ALBEDO*(1.-.28*wetness),vec3(.68,.758,.842),coat);
+ ROUGHNESS=mix(ROUGHNESS*(1.-.47*wetness),.82,coat);
 }

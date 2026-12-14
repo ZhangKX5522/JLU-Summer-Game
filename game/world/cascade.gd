@@ -34,7 +34,7 @@ func _ready():
 	slab.mesh=channel.commit()
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://world/cascade.gdshader")
-	for param in ["skytex","sunshine","banks"]:
+	for param in ["skytex","banks"]:
 		water.set_shader_parameter(param,get_parent().lake.get_shader_parameter(param))
 	slab.material_override=water
 	slab.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

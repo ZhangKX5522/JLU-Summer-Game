@@ -53,7 +53,6 @@ func _init():
 	var water=ShaderMaterial.new()
 	water.shader=WET
 	water.set_shader_parameter("skytex",preload("res://world/sunset.hdr"))
-	water.set_shader_parameter("sunshine",Vector3(.82,.179,.523))
 	water.render_priority=-1
 	apron.material_override=water
 	apron.visibility_range_end=133.

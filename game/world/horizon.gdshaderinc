@@ -1,12 +1,26 @@
 // Shared directional radiance. World XZ azimuth matches the HDR highlight.
 // Limit the peach veil to the low atmosphere, leaving room for blue skylight.
 uniform sampler2D skytex : filter_linear_mipmap,repeat_enable;
-uniform vec3 sunshine;
+global uniform vec4 campus_sun;
+global uniform vec4 campus_air;
+global uniform vec4 campus_sky;
+global uniform vec4 campus_season;
+// Match the baked shoreline/streets to the current illuminant. The captured
+// silhouette is retained, but the sunset in the top of each probe is removed.
+vec3 adapt_probe(vec3 c){
+ float l=dot(c,vec3(.25,.62,.13));
+ float green=smoothstep(.012,.093,c.g-c.r*.96);
+ vec3 autumn=mix(c,l*vec3(1.63,.85,.18),green*.87);
+ c=mix(c,autumn,campus_season.z);
+ c=mix(c,mix(vec3(l),vec3(.55,.67,.76),.24),campus_season.w*.82);
+ c=mix(c,l*vec3(.9,1.,1.13),campus_sky.w*.54);
+ return c*mix(vec3(.066,.125,.268),vec3(1.),campus_sky.z);
+}
 vec3 evening(vec3 ray,float lod){
- vec3 s=normalize(sunshine);
+ vec3 s=normalize(campus_sun.xyz);
  float y=clamp(ray.y,-.12,.99999);
  float mu=max(dot(ray,s),0.);
- float x=.596+(atan(ray.z,ray.x)-atan(s.z,s.x))/TAU;
+ float x=.596+(atan(ray.z,ray.x+.000001)-.568)/TAU+TIME*.00024;
  float v=.5-asin(max(0.,y))/PI;
  vec3 t=textureLod(skytex,vec2(x,v),lod).rgb;
  // Relative warmth separates clouds from the clear blue sky in the HDR.
@@ -31,6 +45,25 @@ vec3 evening(vec3 ray,float lod){
  sky*=vec3(1.,1.-.32*back,1.-.49*back)*(1.-.37*back);
  sky+=aureole*.51+gold*.47;
  sky=mix(vec3(.81,.384,.25)+back*vec3(.42,.25,.08),sky,smoothstep(-.035,.099,y));
+ // Two layers use the same cloud plates in the dome, glass and water.
+ float blue=smoothstep(-.04,.62,y);
+ vec3 zenith=mix(vec3(.465,.717,1.02),vec3(.027,.165,.514),pow(blue,.41));
+ vec3 white=mix(vec3(.383,.508,.728),vec3(1.32,1.47,1.61),clamp(silver,.0,1.));
+ float wisps=textureLod(skytex,vec2(x*.999+TIME*.00009+.43,v*.8+.07),lod+1.1).r;
+ vec3 noon=mix(zenith,white,smoothstep(.16,.92,cloud)*mix(.18,.97,smoothstep(.035,.22,y)))+vec3(.32,.25,.18)*pow(mu,8.);
+ noon+=vec3(1.,.91,.69)*.78*exp(-separation*7.);
+ vec3 clear_day=mix(sky,noon,campus_sky.x);
+ vec3 evening_blue=mix(vec3(.69,.37,.265),vec3(.036,.10,.27),smoothstep(-.05,.32,y));
+ evening_blue+=cloud*vec3(.132,.082,.057)+vec3(.38,.14,.03)*back;
+ clear_day=mix(evening_blue,clear_day,max(campus_sky.x,campus_sky.y));
+ vec3 blue_hour=mix(vec3(.067,.084,.139),vec3(.004,.011,.037),smoothstep(-.02,.58,y));
+ blue_hour+=cloud*vec3(.014,.016,.026)*(.41+.58*silver);
+ sky=mix(blue_hour,clear_day,campus_sky.z);
+ float layer=clamp(.27*cloud+.16*silver+.23*min(wisps,1.),.0,1.);
+ vec3 rain=mix(vec3(.64,.75,.86),vec3(.19,.264,.36),smoothstep(-.05,.59,y));
+ rain*=.68+.71*layer+.16*campus_air.y;
+ rain*=mix(vec3(.071,.093,.14),vec3(1.),campus_sky.z);
+ sky=mix(sky,rain,campus_sky.w);
  sky*=mix(.19,1.,smoothstep(-.12,-.017,y));
  return sky;
 }

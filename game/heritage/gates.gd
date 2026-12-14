@@ -4,6 +4,8 @@ const NORTH_AT := Vector3(0.,0.,-32.)
 const NAMEPLATE := preload("res://heritage/strata.gdshader")
 const SHADOW := preload("res://heritage/footing.gdshader")
 
+var fountain=preload("res://heritage/mayflower.gd").new()
+
 func _init() -> void:
 	var stone:=ShaderMaterial.new()
 	stone.shader=NAMEPLATE
@@ -29,4 +31,4 @@ func _init() -> void:
 	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shade.visibility_range_end=98.
 	slab.add_child(shade)
-	add_child(preload("res://heritage/mayflower.gd").new())
+	add_child(fountain)

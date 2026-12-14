@@ -40,6 +40,7 @@ float noise2(vec2 p){
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);
 }
 #include "res://world/cloth.gdshaderinc"
+#include "res://world/weathering.gdshaderinc"
 vec2 campus(vec2 p){return (vec2(p.x,-p.y)+vec2(1792.5,256.5))/vec2(3072,2048);}
 #include "res://world/grade.gdshaderinc"
 void vertex(){
@@ -101,7 +102,7 @@ vec3 from_campus(vec3 ray, vec3 world, vec3 fallback,float blur){
  vec2 coord=(vec2(col,row)+clamp(uv,vec2(.014),vec2(.986)))/vec2(4.,16.);
  vec3 captured=textureLod(reflected_campus,coord,blur).rgb;
  float weight=(1.-smoothstep(.79,1.02,abs(y)))*mix(.36,1.,1.-smoothstep(depth*.7,depth*2.6,d));
- return mix(fallback,captured*vec3(.93,1.022,1.046),weight*bounce);
+ return mix(fallback,adapt_probe(captured)*vec3(.93,1.022,1.046),weight*bounce);
 }
 void fragment(){
  vec3 n=normalize(wn);
@@ -127,7 +128,7 @@ void fragment(){
   if(lateral<.105*resolved*smoothstep(.23,.93,side)) discard;
   float ribs=1.-smoothstep(.014,.072+aa,lateral);
   float spine=1.-smoothstep(.02,.094+fwidth(side),side);
-  float through=pow(max(0.,dot(normalize(wp-CAMERA_POSITION_WORLD),normalize(sunshine))),3.);
+  float through=pow(max(0.,dot(normalize(wp-CAMERA_POSITION_WORLD),normalize(campus_sun.xyz))),3.);
   col*=.84+.27*UV.y+.27*resolved*(ribs+spine)+.17*noise2(w*6.8+relative_y);
   EMISSION=col*vec3(1.09,.92,.45)*(.056+through*.58);
   rough=.83;
@@ -272,7 +273,9 @@ void fragment(){
   float ceiling=step(stop_at.y,stop_at.x)*step(.99,rear.y);
   float plaster=step(3.44,depth)*.64+ceiling*.73+step(stop_at.x,stop_at.y)*.23;
   float pendant=ceiling*(1.-smoothstep(.11,.165,abs(rear.x-.51)))*(1.-smoothstep(.09,.28,abs(depth-1.65)));
-  float light_on=smoothstep(.762,.794,seed)*smoothstep(2.92,4.5,relative_y);
+  float occupied=campus_air.z+.24*campus_air.x;
+  float light_on=smoothstep(.866,.907,seed+.366*occupied)*smoothstep(.51,2.65,relative_y);
+  light_on*=.36+1.94*occupied;
   vec3 lamp_ink=mix(vec3(1.,.499,.183),vec3(1.,.799,.509),fract(seed*11.173));
   float ceiling_radiance=.047+.259*plaster+.11*rear.y+pendant*1.84;
   vec3 interior=lamp_ink*(ceiling_radiance*light_on*(1.-blinds*.739));
@@ -314,7 +317,7 @@ void fragment(){
   rough=.454+.079*hem-.046*thread+.066*weave.x;
   metal=0.;
   vec3 eye=normalize(CAMERA_POSITION_WORLD-wp);
-  vec3 sun=normalize(sunshine);
+  vec3 sun=normalize(campus_sun.xyz);
   float facing=clamp(dot(n,eye),0.,1.);
   float gleam=pow(1.-facing,2.3);
   float transmission=max(0.,-dot(n,sun))*(1.-.73*hem);
@@ -423,16 +426,47 @@ void fragment(){
   EMISSION=surroundings*(.059+.287*glass+.29*rim);
  }else if(kind==14.){
   // Pearl diffusers are warmest in the shaded base of each luminaire.
-  EMISSION=col*vec3(1.,.623,.28)*(.87+.46*(1.-n.y));
+  EMISSION=col*vec3(1.,.623,.28)*(.18+campus_air.z*5.76)*(.87+.46*(1.-n.y));
  }
+ if(kind==11. && campus_season.w>.2) discard;
+ if(kind==9. || kind==10. || kind==30.)EMISSION*=.09+.91*campus_sun.w;
  if(kind!=5. && kind!=9. && kind!=10. && kind!=11.){
   float ao=texture(shade,(vec2(w.x,-w.y)+vec2(1792,256))/vec2(3072.,2048.)).r;
   occ*=1.-ao*.43*(1.-smoothstep(.1,7.,relative_y));occ*=.84+.16*smoothstep(.04,1.,relative_y);
  }
+ if(kind==1. || kind==7.){
+  col*=vec3(1.)+campus_season.z*vec3(.71,-.17,-.36)+campus_season.x*vec3(.07,.07,-.12);
+ }
+ bool pavement=kind==2. || kind==13.;
+ bool fabric=kind==9. || kind==10.;
+ if(campus_air.x>.001 && !fabric){
+  float wet=campus_air.x;
+  float pool=0.;
+  if(n.y>.65){
+   float patches=noise2(w*.47+.29*noise2(w*1.66));
+   pool=smoothstep(.48,.67,patches)*wet;
+   float drops=(1.-smoothstep(4.,21.,dist))*wet;
+   dn=dn*(1.-.86*pool)+rings20(w*2.36,TIME)*drops*.16;
+  }
+  rough=mix(rough,kind==5.?.16:mix(.396,.119,pool),wet*(.51+.49*max(0.,n.y)));
+  col*=mix(vec3(1.),vec3(.49,.556,.603),wet*(.35+.65*max(0.,n.y)));
+  metal=mix(metal,.19,pool);
+ }
+ if(campus_season.w>.001 && !pavement && !fabric && kind!=5. && kind!=14.){
+  float dust=noise2(w*1.72+.14*relative_y);
+  float cover=smoothstep(.31,.76,n.y+.29*(dust-.5));
+  if(kind==30. || kind==7.)cover=max(cover*.55,smoothstep(.38,.72,dust+.2*n.y));
+  if(kind==3.)cover*=.74+.26*smoothstep(.22,.64,dust);
+  cover*=campus_season.w;
+  col=mix(col,powder20(w,dust),cover);
+  dn*=1.-.82*cover;
+  metal*=1.-cover;
+  rough=mix(rough,.874,cover);
+ }
  NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*(ax*dn.x+ay*dn.y));
  if(relative_y<1.9 && kind!=5.){
   float canopy=texture(crown,campus(w)).r;
-  col*=1.-canopy*.85*(1.-smoothstep(.68,1.95,relative_y));
+  col*=1.-canopy*(.85-.47*campus_season.w)*(1.-smoothstep(.68,1.95,relative_y));
  }
  vec2 grad=clamp(vec2(dFdx(detail),dFdy(detail)),vec2(-.11),vec2(.11));
  NORMAL=normalize(NORMAL+vec3(grad.x,-grad.y,0)*1.31*(1.-smoothstep(4.,28.,dist)));

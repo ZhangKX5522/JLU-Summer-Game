@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="向晚 · 吉林大学"
-config/version="1.8.0"
+config/name="JLU Campus"
+config/version="2.0.0"
 config/icon="res://ui/dusk.svg"
 run/main_scene="res://arrival.tscn"
 boot_splash/bg_color=Color(0.029, 0.068, 0.082, 1)
@@ -41,3 +41,22 @@ occlusion_culling/use_occlusion_culling=false
 
 [editor]
 import/use_multiple_threads=false
+
+[shader_globals]
+
+campus_season={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+campus_air={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.25)
+}
+campus_sun={
+"type": "vec4",
+"value": Vector4(0.82, 0.179, 0.523, 1)
+}
+campus_sky={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -1,0 +1,165 @@
+extends Node3D
+## Local solar time for the four representative seasons in Changchun.
+## The survey's north arrow is rotated 15 degrees from the model's +Z.
+const NORTH := Vector3(.257,0.,.9664)
+const EAST := Vector3(-.9664,0.,.257)
+const LATITUDE := deg_to_rad(43.83)
+const DECLINATIONS := Vector4(14.,21.,-8.,-22.)
+const Grade = preload("res://world/grade.gd")
+
+var hour := 18.14:
+	set(value):hour=fposmod(value,24.)
+var season := 1:
+	set(value):
+		season=clampi(value,0,3)
+		if season!=3 and weather==2:weather=0
+var weather := 0:
+	set(value):weather=clampi(value,0,2) if season==3 or value!=2 else 0
+var rate := 1.0
+var auto_season := true
+var ev := 0.
+var weights:=Vector4(0,1,0,0)
+var air:=Vector4.ZERO
+var sun_dir:=Vector3.UP
+var _time:=0.
+var _fall:=Vector2.ZERO
+var _season_seconds:=1.6
+var _auto_target:=-1
+var _game
+var _lamp_sites:=FileAccess.get_file_as_bytes("res://world/lamps.jlu").to_vector3_array()
+var _pool:Array[OmniLight3D]=[]
+var _last_eye:=Vector3.INF
+var _rain:=preload("res://world/precipitation.gd").new()
+
+func _ready():
+	_game=get_parent()
+	_lamp_sites.append_array(_game.town.architecture.lamps)
+	add_child(_rain)
+	# Only the surrounding fixtures need local lighting. Bulbs remain emissive
+	# at all distances. The positions come from the actual exported fixtures.
+	for i in 36:
+		var lamp:=OmniLight3D.new()
+		lamp.visible=false
+		lamp.light_color=Color("ffcc8b")
+		lamp.light_specular=.49
+		lamp.omni_attenuation=1.48
+		lamp.distance_fade_enabled=true
+		lamp.distance_fade_begin=62.
+		lamp.distance_fade_length=28.
+		add_child(lamp)
+		_pool.append(lamp)
+	apply(0.,true)
+
+func _process(dt:float):
+	if not _game.ready_to_play:return
+	if not _game.waiting_for_intro and not _game.atlas.visible and not _game.photo.active:
+		advance(dt)
+	apply(dt)
+
+func advance(dt:float):
+	var before:=hour
+	hour+=dt*rate/60.
+	if auto_season and hour<before:
+		season=(season+1)%4
+		_auto_target=season
+		_season_seconds=48.
+
+func direction(hours:float, blend:Vector4)->Vector3:
+	var ha:float=(hours-11.65)*PI/12.
+	var dec:=deg_to_rad(blend.dot(DECLINATIONS))
+	var north:=cos(LATITUDE)*sin(dec)-sin(LATITUDE)*cos(dec)*cos(ha)
+	var vertical:=sin(LATITUDE)*sin(dec)+cos(LATITUDE)*cos(dec)*cos(ha)
+	return (NORTH*north-EAST*(sin(ha)*cos(dec))+Vector3.UP*vertical).normalized()
+
+func apply(dt:float, snap:=false):
+	_time+=dt
+	var goal:=Vector4.ZERO
+	goal[season]=1.
+	if _auto_target!=season or _game.photo.active:
+		_auto_target=-1
+		_season_seconds=1.6
+	weights=goal if snap else weights.lerp(goal,1.-exp(-4.2*dt/_season_seconds))
+	if weights.distance_squared_to(goal)<.000001:weights=goal
+	var drops:=Vector2(float(weather==1),float(weather==2))
+	_fall=drops if snap else _fall.lerp(drops,1.-exp(-2.8*dt))
+	if _fall.distance_squared_to(drops)<.000001:_fall=drops
+	var rain:=_fall.x
+	var snow:=_fall.y*weights.w
+	var cloud:=minf(1.,rain+snow)
+	sun_dir=direction(hour,weights)
+	var y:=sun_dir.y
+	var day:=smoothstep(-.155,.075,y)
+	var high:=smoothstep(.065,.47,y)
+	var night:=1.-smoothstep(-.17,.025,y)
+	var warm:=(1.-high)*smoothstep(-.19,.085,y)
+	var direct:=smoothstep(-.028,.135,y)*(1.-cloud*.91)
+	var gust:=.19+.15*sin(_time*.61)+.08*sin(_time*1.14)+.39*cloud
+	gust+=weights.z*.49*pow(maxf(0.,sin(_time*.79)),6.)
+	air=Vector4(rain,snow,night,clampf(gust,0.,1.))
+	RenderingServer.global_shader_parameter_set("campus_season",weights)
+	RenderingServer.global_shader_parameter_set("campus_air",air)
+	RenderingServer.global_shader_parameter_set("campus_sun",Vector4(sun_dir.x,sun_dir.y,sun_dir.z,direct))
+	RenderingServer.global_shader_parameter_set("campus_sky",Vector4(high,warm,day,cloud))
+	var town=_game.town
+	var env:Environment=town.env
+	var sun:DirectionalLight3D=town.sun
+	# At twilight both contributions reach zero before the shadow map is
+	# aimed at the opposing moon. No rotation across the horizon is visible.
+	var moon:=y<-.028
+	sun.look_at(sun.global_position+(sun_dir if moon else -sun_dir),Vector3.UP)
+	if moon:
+		sun.light_energy=.26*night*(1.-.87*cloud)*smoothstep(.028,.23,-y)
+		sun.light_color=Color("91b7ff")
+	else:
+		sun.light_energy=direct*lerpf(2.61,2.08,high)
+		sun.light_color=Color("ff9d54").lerp(Color("fff1d7"),smoothstep(.0,.43,y)).lerp(Color("c6d9f3"),cloud)
+	town.shafts.toward_sun=sun_dir
+	town.shafts.enabled=direct>.12
+	town.shafts.strength=direct
+	var blue:=Color("a4bdf9").lerp(Color("d9e4ff"),day)
+	env.ambient_light_color=blue.lerp(Color("cedff2"),cloud*.8)
+	env.ambient_light_energy=lerpf(.135,.494,day)+cloud*(.17*day+.041)
+	env.background_energy_multiplier=lerpf(.92,.81,day)
+	env.tonemap_exposure=(.903-.061*high+.186*night-.105*weights.w*day)*pow(2.,ev)
+	var mist:=Color("95bce0").lerp(Color("ffd4bc"),warm)
+	mist=mist.lerp(Color("b8c9de"),cloud).lerp(Color("426290"),night)
+	env.fog_light_color=mist
+	env.fog_light_energy=lerpf(.153,.492,day)
+	env.fog_sun_scatter=.085*direct
+	var dawn:=(1.-smoothstep(.03,.33,absf(y)))*float(hour<12.)
+	env.fog_density=.00086+.00037*warm+.0013*dawn+.0039*rain+.0055*snow+.00053*night
+	env.glow_intensity=.395+.21*night
+	env.glow_hdr_threshold=1.18-.48*night
+	env.adjustment_saturation=1.035-.086*cloud-.046*weights.w
+	var eye:Vector3=_game.cam.global_position
+	_update_lights(eye,night)
+	_rain.visible=cloud>.002
+	_rain.position=eye
+	_game.swifts.visible=weights.w<.25 and night<.45 and cloud<.35
+	town.gates.fountain.visible=weights.w<.999
+	town.lotus.visible=weights.y+weights.z>.05
+	if _game.trees.has_method("set_climate"):_game.trees.set_climate(weights,air)
+	if _game.audio:_game.audio.atmosphere(weights,air,eye,dt)
+
+func _update_lights(eye:Vector3,night:float):
+	if night<.003:
+		if _last_eye.is_finite():
+			_last_eye=Vector3.INF
+			for lamp in _pool:lamp.visible=false
+		return
+	if _last_eye.distance_squared_to(eye)>16.:
+		_last_eye=eye
+		var nearby:Array[Vector3]=[]
+		for point in _lamp_sites:
+			if point.distance_squared_to(eye)<90.*90.:nearby.append(point)
+		nearby.sort_custom(func(a,b):return a.distance_squared_to(eye)<b.distance_squared_to(eye))
+		for i in _pool.size():
+			var lamp:=_pool[i]
+			lamp.visible=i<nearby.size()
+			if not lamp.visible:continue
+			var p:=nearby[i]
+			var height:=clampf(p.y-Grade.at(p),.5,9.)
+			lamp.position=p-Vector3.UP*minf(.42,height*.23)
+			lamp.omni_range=2.1+height*1.84
+	for lamp in _pool:
+		if lamp.visible:lamp.light_energy=night*(.36+.128*lamp.omni_range)

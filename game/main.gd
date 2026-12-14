@@ -1,5 +1,5 @@
 extends Node3D
-## 向晚 | Jilin University. Outdoor traversal in metres, Y-up.
+## JLU Campus | Jilin University. Outdoor traversal in metres, Y-up.
 const Bindings=preload("res://ui/bindings.gd")
 const Stops = preload("res://street/stops.gd")
 const HOME := Vector3(15.8,0,-86.3)
@@ -14,6 +14,9 @@ var cam := Camera3D.new()
 var hud
 var atlas=preload("res://ui/atlas.gd").new()
 var audio
+var climate=preload("res://world/climate.gd").new()
+var photo=preload("res://ui/photo.gd").new()
+var swifts=preload("res://world/swifts.gd").new()
 var mode := "walk"
 var phase := 0.
 var clock := 0.
@@ -77,7 +80,7 @@ func _ready():
 		await get_tree().process_frame
 	add_child(street)
 	add_child(extras)
-	add_child(preload("res://world/swifts.gd").new())
+	add_child(swifts)
 	avatar.motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
 	avatar.collision_layer=4
 	avatar.collision_mask=3
@@ -128,6 +131,9 @@ func _ready():
 	if DisplayServer.get_name()!="headless":
 		audio=preload("res://sound/summer.gd").new()
 		add_child(audio)
+	photo.game=self
+	layer.add_child(photo)
+	add_child(climate)
 	build_progress=1.
 	ready_to_play=true
 	if not waiting_for_intro and not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -137,9 +143,13 @@ func _notification(what):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(e):
-	if not ready_to_play or waiting_for_intro or atlas.visible:return
+	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if Bindings.matches(e,"map"):
+		if Bindings.matches(e,"photo"):
+			request=false
+			photo.enter()
+			get_viewport().set_input_as_handled()
+		elif Bindings.matches(e,"map"):
 			atlas.show_chart()
 			get_viewport().set_input_as_handled()
 		elif Bindings.event_code(e)==KEY_ESCAPE:
@@ -165,7 +175,7 @@ func inform(msg:String):
 	message_time=2.1
 
 func _physics_process(dt):
-	if not ready_to_play or waiting_for_intro or atlas.visible:return
+	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active:return
 	clock+=dt
 	look_delay=maxf(0.,look_delay-dt)
 	message_time=maxf(0.,message_time-dt)

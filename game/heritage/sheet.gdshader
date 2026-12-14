@@ -16,8 +16,8 @@ void fragment(){
 	vec3 v=normalize(CAMERA_POSITION_WORLD-wp);
 	vec3 ray=reflect(-v,n);
 	float fres=pow(1.-clamp(dot(v,n),0.,1.),4.);
-	float spark=pow(max(dot(ray,normalize(sunshine)),0.),242.);
+	float spark=pow(max(dot(ray,normalize(campus_sun.xyz)),0.),242.);
 	float foam=smoothstep(.61,1.,swell);
-	ALBEDO=evening(ray,2.)*.68+vec3(2.42,1.64,.86)*spark+vec3(.54)*foam;
-	ALPHA=(.18+.46*fres+.23*foam)*(1.-smoothstep(11.7,14.44,r));
+	ALBEDO=evening(ray,2.)*.68+vec3(2.42,1.64,.86)*spark*campus_sun.w+vec3(.54)*foam;
+	ALPHA=(1.-smoothstep(.0,.76,campus_season.w))*(.18+.46*fres+.23*foam)*(1.-smoothstep(11.7,14.44,r));
 }

@@ -1,0 +1,77 @@
+extends SceneTree
+## Render a reproducible selection of views through the game's live camera.
+## Pose list uses Blender XYZ and degrees, matching tools/landmarks.gd.
+const VIEWS={
+	"lily":[1,7.2,0,[-1337.,1108.,.76,-1338.,1105.,.35,32.]],
+	"lotus":[1,17.76,0,[-1334.,1110.,1.02,-1341.,1103.,.79,36.]],
+	"gateway":[1,18.14,0,[12.,96.,1.64,0.,158.,13.,39.]],
+	"south":[1,17.9,0,[-27.,316.,11.,-3.,240.,10.,48.]],
+	"lecture":[0,9.5,0,[133.86,800.1,2.53,134.78,816.4,5.83,69.]],
+	"frost":[3,11.,2,[-1089.542,1038.094,2.7,-1067.797,1023.844,3.,45.]],
+	"fountain":[1,14.,0,[-1089.542,1038.094,2.7,-1067.797,1023.844,3.,45.]],
+	"sunrise":[0,5.2,0,[68.1,786.75,1.49,69.49,781.35,.94,34.]],
+	"lake":[1,18.36,0,[45.,786.,1.87,71.,762.,1.67,49.]],
+	"yan":[1,12.,0,[-1339.,1114.,2.8,-1365.,1071.,4.,50.]],
+	"blue":[1,20.45,0,[-27.,316.,11.,-3.,240.,10.,48.]],
+	"library":[2,19.5,1,[-116.,225.4,8.2,-90.,223.8,20.,35.]],
+	"lantern":[3,17.,2,[-1318.26,1116.,1.43,-1320.,1108.,1.55,39.]],
+	"night":[1,22.4,0,[12.,96.,1.64,0.,158.,13.,39.]],
+	"autumn":[2,15.9,0,[72.,775.,2.,95.,646.,3.,24.]],
+	"avenue":[2,14.,0,[120.,796.,2.,66.,800.,1.55,51.]],
+	"rain":[1,14.5,1,[120.,796.,2.,66.,800.,1.55,51.]],
+	"snow":[3,11.5,2,[12.,96.,1.64,0.,158.,13.,39.]],
+	"ice":[3,14.5,0,[45.,786.,1.87,71.,762.,1.67,49.]],
+	"winter":[3,10.,0,[-27.,316.,11.,-3.,240.,10.,48.]],
+	"blossom":[0,8.,0,[-29.7,1004.7,2.03,-21.,1033.5,2.7,37.]],
+	"plum":[0,9.,0,[-53.,995.8,2.35,-32.4,985.5,2.75,39.]],
+	"snowman":[3,13.8,2,[-112.91,618.04,1.13,-110.1,619.34,.9,39.]],
+	"tower":[0,11.,0,[-24.,267.,15.,-25.,230.,17.,44.]],
+	"walk":[2,15.,0,[76.7,412.,1.57,70.25,415.8,1.15,47.]],
+	"north":[2,15.7,0,[56.,620.,1.89,86.,627.,1.32,48.]]
+}
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var args:=OS.get_cmdline_user_args()
+	var pass_name:=args[1] if args.size()>=2 else "review"
+	var output:=ProjectSettings.globalize_path("res://../qa/v20/"+pass_name+"/")
+	DirAccess.make_dir_recursive_absolute(output)
+	var game=load("res://campus.tscn").instantiate()
+	root.add_child(game)
+	for i in 24:await process_frame
+	if not game.ready_to_play:quit(1);return
+	game.climate.rate=0.
+	game.photo.enter()
+	game.photo.clean=true
+	game.photo.hide()
+	game.photo.set_process(false)
+	for label in VIEWS:
+		if args.size()>2 and not args.has(label):continue
+		var take=VIEWS[label]
+		var a=take[3]
+		var cam:Camera3D=game.cam
+		cam.position=Vector3(a[0],a[2],-a[1])
+		var target=Vector3(a[3],a[5],-a[4])
+		cam.position.y+=game.town.Grade.at(cam.position)
+		target.y+=game.town.Grade.at(target)
+		cam.look_at(target)
+		cam.fov=a[6]
+		game.trees.update_view(cam.position)
+		game.town.meadow.follow(cam.position)
+		game.climate.season=take[0]
+		game.climate.hour=take[1]
+		game.climate.weather=take[2]
+		game.climate.apply(0.,true)
+		for i in 13:await process_frame
+		var start:=Time.get_ticks_usec()
+		var n:=75 if args.has("--measure") else 8
+		for i in n:await process_frame
+		var fps:=snappedf(n*1.e6/(Time.get_ticks_usec()-start),.1)
+		await RenderingServer.frame_post_draw
+		var img:=root.get_texture().get_image()
+		if img.save_png(output+label+".png")!=OK:quit(2);return
+		print(label," ",img.get_size()," ",fps," FPS  ",cam.position,"  sun ",game.climate.sun_dir)
+	game.queue_free()
+	await create_timer(.33).timeout
+	quit()

@@ -10,6 +10,8 @@ void vertex(){
 float hash(float k){
 	return fract(52.982*fract(k*.0371827));
 }
+global uniform vec4 campus_season;
+global uniform vec4 campus_air;
 void fragment(){
 	// U is the span of each transverse board in metres, V counts planks.
 	float row=floor(UV.y);
@@ -38,4 +40,9 @@ void fragment(){
 	NORMAL=normalize(NORMAL+vec3(along.x,-along.y,0.)*close*(lip*.31+.039*silk));
 	METALLIC=.52*cap;
 	ROUGHNESS=.535+.14*wood+.07*a-.18*cap;
+
+ float coat=campus_season.w*smoothstep(.29,.82,(mat3(INV_VIEW_MATRIX)*NORMAL).y)*(.86+.13*(wood));
+ float wetness=campus_air.x*(1.-coat);
+ ALBEDO=mix(ALBEDO*(1.-.28*wetness),vec3(.68,.758,.842),coat);
+ ROUGHNESS=mix(ROUGHNESS*(1.-.47*wetness),.82,coat);
 }
