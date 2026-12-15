@@ -4,6 +4,8 @@
 
 沿鼎新楼前的花坛骑到清湖，等一场落日。按 P 离开人物视角，去拍南苑的第一枝春花，或在晏湖边等一盏灯亮起来。《JLU Campus》是以吉林大学中心校区为原型的第三人称校园漫游游戏，使用 Godot 4.7.2 制作，支持离线游玩。
 
+后续更新方向包括：建模与场景优化；性能优化；任务、战斗、经济、联机或其他玩法；所有建筑的内部陈设；适配学在吉大等等。如果你对更新感兴趣，欢迎关注本仓库的Release ～
+
 **[下载 Windows / macOS 免安装版](https://github.com/ZhangKX5522/JLU-Summer-Game/releases/latest)** · [按键说明](#控制) · [Blender 场景](https://github.com/ZhangKX5522/JLU-Campus-Blender) · [授权与署名](LICENSING.md)
 
 [![清湖晚照，行人沿叠石护岸走向体育馆](docs/2.2/prom.jpg)](references/review22.md)
