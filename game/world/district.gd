@@ -125,7 +125,8 @@ func _ready():
 			build_progress=.25+.63*c/count
 			await get_tree().process_frame
 			slice_start=Time.get_ticks_usec()
-		var kind=number()
+		var flags:=number()
+		var kind:=flags & 0x7fffffff
 		var total=number()
 		var arr=[]
 		arr.resize(Mesh.ARRAY_MAX)
@@ -134,6 +135,11 @@ func _ready():
 		arr[Mesh.ARRAY_COLOR]=slice_data(total*16).to_color_array()
 		arr[Mesh.ARRAY_TEX_UV]=slice_data(total*8).to_vector2_array()
 		if kind in [3,5]: arr[Mesh.ARRAY_TEX_UV2]=slice_data(total*8).to_vector2_array()
+		# Only surfaces that benefit use an index buffer. Old batches and
+		# the collision stream retain their existing representation.
+		if flags & 0x80000000:
+			var corners:=number()
+			arr[Mesh.ARRAY_INDEX]=slice_data(corners*4).to_int32_array()
 		var am=ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 		var node=MeshInstance3D.new()

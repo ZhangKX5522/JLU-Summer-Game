@@ -12,10 +12,11 @@ from shapely import Polygon, LineString, Point, box
 from shapely.affinity import rotate, translate
 from plots26 import OUTLINES
 from paving17 import triangles, polygons
+import nanyuan27
 
 # Names are material indices in align_walk17.courts. Inlays are regions in
 # the same tessellation as the field, never nearly coincident decals.
-ROSE, BRICK, ASH, LIGHT, BASALT, EDGE, RETURN, SAND = range(8)
+ROSE, BRICK, ASH, LIGHT, BASALT, EDGE, RETURN, SAND, GREY, SETTS, FIELD, COURSE = range(12)
 WEST_IDS = (5610,5633,5634,5636,5639,5640,5646,5647,5653,5656,5660,5664,5667,
             5670,5673,5675,5678,5683,5684,5685,5686,5687,5688,5689,5690,5693,
             5695,5696,5697,5700,5703,5723,5726,5730,5743,5751,5847,5850,5865,
@@ -56,7 +57,7 @@ def planting():
         i=j//2
         y=577.5+9.12*i+(j%2)*1.15
         x=151.-.105*(y-580)+(j%2)*10.
-        rows[k]=[round(x,3),round(y,3)]
+        rows[k]=[round(x,6),round(y,6)]
     return rows
 
 def orchard():
@@ -132,9 +133,14 @@ def design():
     for j in range(1,10):
         k='dorm'+str(j)
         s=frame([k],6.8 if j not in (5,6) else 7.7)
+        pattern=[]
         if j<5:
             x,y=[(-311,971),(-202,951),(-294,1067),(-171,1047)][j-1]
             s=merge([s,rect(x,y,66,18,-9.6)])
+            if j in (2,4):
+                court=j//2-1
+                s=merge([s,nanyuan27.plaza(court),nanyuan27.crossings(court)])
+                pattern=[(COURSE,nanyuan27.courses(court)),(FIELD,nanyuan27.plaza(court))]
         if j==5:
             s=merge([s,rect(-209,1215,43,68,-9.7),rect(-206,1162,176,14,-9.7)])
         if j==6:
@@ -144,17 +150,14 @@ def design():
         if j==8:
             s=merge([s,rect(-65,1014,75,16,-12),rect(-38,1054,18,87,-14)])
         if j==9:
-            s=merge([s,path(6.15,(22.66,979.89),(20.04,968.80)),rect(5,1050,22,103,-16),rect(44,996,62,22,-7),
-                     Polygon([(-13,969),(31,959),(36,980),(-4,994),(-13,987)]).buffer(1.6)])
-        if j==9:
-            # The paired courts include two small planted centres.
-            s=s.difference(merge([rect(42,1010,6.5,9.2,-20),rect(51,1066,11.2,21.5,-9)]))
-        yield '南苑'+str(j)+'公寓',s,BRICK,[]
+            s=nanyuan27.ninth()
+            pattern=[(SETTS,nanyuan27.entrance())]
+        yield '南苑'+str(j)+'公寓',s,GREY,pattern
 
-def build(q,road,walks,apron):
+def build(q,road,walks,apron,edges):
     # Expand the curb mask to ensure no bit of paving can shine through a
     # road or a dropped crossing. No invented rectangular lawn texture.
-    clear=clean(merge([road,walks,apron]).buffer(.012,quad_segs=1))
+    clear=clean(merge([road.buffer(.012),walks.buffer(-.01,quad_segs=2),apron.buffer(.007)]))
     basis=merge(wall(k) for k in OUTLINES)
     keep=merge([basis.buffer(-1.5,quad_segs=2),rect(205.5,659.2,52,149,7.4),
                 *[Point(x,y).buffer(1.44,quad_segs=5) for x,y in orchard()]])
@@ -171,40 +174,63 @@ def build(q,road,walks,apron):
             court=wall('dorm'+name[2]).convex_hull.buffer(7)
             branches=paths.intersection(court).buffer(.48,quad_segs=2)
             shape=merge([shape,branches]).buffer(.89,quad_segs=3).buffer(-.89,quad_segs=3)
-        shape=clean(shape)
+            # Reopen the tree wells after joining paths and rounding returns.
+            if name[2] in '1234':shape=shape-nanyuan27.bed_shapes()
+        if name in ('南苑6公寓','南苑9公寓'):
+            # The two angled rectangles at No.6 extend past the carriageway.
+            # An off-block tip would leave an isolated triangle in No.9's
+            # brickwork. Discard disconnected corners before adding the rim.
+            residence=wall('dorm'+name[2])
+            shape=merge(p for p in polygons(shape-road) if p.intersects(residence))
+        adjacent=edges.nearby(shape)
+        shape=clean(edges.extend(shape,adjacent))
+        apron_band=clean(adjacent.buffer(edges.width,quad_segs=3))
         zone=clean(shape-clear-blocked)
         zone=merge(z for z in polygons(zone) if z.area>1.25)
         if zone.is_empty:raise ValueError(name)
         blocked=merge([blocked,zone])
         # A narrow ashlar border, followed by darker fine aggregate and
         # a short vertical return to ground. Kerbs have their own returns.
-        inner=clean(shape.buffer(-.20,quad_segs=2,join_style='mitre'))
+        # Snap the block once. Keep shared lines in double precision while
+        # cutting the inlays. Re-snapping an interpolated point at every
+        # division can shift a tile sideways into its neighbour.
+        shape=sh.set_precision(shape,0.)
+        zone=sh.set_precision(zone,0.)
+        apron_band=sh.set_precision(apron_band,0.)
+        inner=shape.buffer(-.20,quad_segs=2,join_style='mitre')
         rim=zone-inner
         joint=(zone&inner)-inner.buffer(-.19,quad_segs=2)
         h=.088 if name.startswith('南苑') else .116
         if name.startswith('南苑') and name[2] in '1234569':h=.122
         if name.startswith('匡亚明'):h=.081
         out=[]
+        def subdivide(region,spacing):
+            # Remove coincident vertices below 0.01 mm before triangulating.
+            return triangles(sh.set_precision(sh.segmentize(region,spacing),.00001))
         def add(region,k,height):
-            for tri in triangles(sh.segmentize(clean(region),5.4)):
-                out.append([k,[[round(x,3),round(y,3),height] for x,y in tri]])
+            for tri in subdivide(region,5.4):
+                out.append([k,[[round(x,6),round(y,6),height] for x,y in tri]])
         # Ease the outermost 55 mm down to the bed. The bevel normals
         # produce a fine broken highlight in low light. No opaque skirt
         # lies over the soil, and the kerb lip stays below walking height.
         bevel=rim-shape.buffer(-.055,quad_segs=2,join_style='mitre')
         boundary=shape.boundary
-        for tri in triangles(sh.segmentize(clean(bevel),3.)):
-            out.append([EDGE,[[round(x,3),round(y,3),
+        for tri in subdivide(bevel,3.):
+            out.append([EDGE,[[round(x,6),round(y,6),
                        h+(.009 if boundary.distance(Point(x,y))>.026 else -.017)]
                        for x,y in tri]])
         add(rim-bevel,EDGE,h+.009)
         add(joint,BASALT,h)
         inside=zone-rim-joint
         for k,mask in pattern:
-            hit=inside&clean(mask)
+            hit=inside&sh.set_precision(clean(mask),0.)
             add(hit,k,h)
             inside=inside-hit
-        add(inside,mat,h)
+        # One continuous stone return at the outer walk. The inner edge
+        # of this band remains level where it joins the main court.
+        add(inside-apron_band,mat,h)
+        for tri in subdivide(inside&apron_band,.83):
+            out.append([EDGE,[[round(x,6),round(y,6),h] for x,y in tri]])
         for line in sh.get_parts(sh.segmentize(zone.boundary,4.8)):
             pts=list(line.coords)
             for a,b in zip(pts,pts[1:]):
@@ -212,11 +238,13 @@ def build(q,road,walks,apron):
                 ha=h-.017 if boundary.distance(Point(a))<.025 else h
                 hb=h-.017 if boundary.distance(Point(b))<.025 else h
                 out.append([RETURN,[[*a,ha],[*a,-.03],[*b,-.03],[*b,hb]]])
+        edges.fit(out)
         areas[name]=round(zone.area,1)
         layers.append([name,out])
     assert blocked.intersection(all_beds).area<.03
     (q/'paving26.json').write_text(json.dumps(layers,ensure_ascii=False,separators=(',',':')))
     (q/'west26.json').write_text(json.dumps(planting()))
+    (q/'nanyuan27.json').write_text(json.dumps(nanyuan27.planting()))
     (q/'paving26.wkb').write_bytes(sh.to_wkb(blocked))
     print('2.6 stonework',areas,sum(len(t) for _,t in layers),'faces',len(planting()),'tree wells')
     # The survey raster alone can miss a thin triangular corner. Dilate the

@@ -79,6 +79,8 @@ const NAMES=[
 	["敬信楼 EMBA 教育中心",126.10,807.51,132.46,816.49],
 	["晏湖题名石",-1319.49,1117.77,-1321.05,1111.74],
 	["莘子园餐厅",-238.33,833.6,-235.54,849.0],
+	["鼎新大讲堂",154.,224.,122.,224.],
+	["中心体育馆东侧花园",-525.,968.85,-525.,957.],
 ]
 # Outline follows the playable main campus. Reject the horizon and disconnected
 # contextual buildings. Building and water safety are checked separately.
@@ -106,7 +108,7 @@ func category(i:int)->int:
 	if "餐厅" in title:return 3
 	if title.ends_with("体育馆") or title in ["中心运动场","足球训练场","篮球场","北苑篮球场","北苑小球场"]:return 4
 	if title in ["东门","北门","西北门","西南门"]:return 6
-	if title in ["北清湖","清湖桥","南清湖","晨园","晏湖","鼎新南门","北清湖栈道","清湖水榭","五月花喷泉","鼎新楼旗台"] or title.ends_with("广场") or title.ends_with("环凳") or title.ends_with("题名石"):return 5
+	if title in ["中心体育馆东侧花园","北清湖","清湖桥","南清湖","晨园","晏湖","鼎新南门","北清湖栈道","清湖水榭","五月花喷泉","鼎新楼旗台"] or title.ends_with("广场") or title.ends_with("环凳") or title.ends_with("题名石"):return 5
 	return 1
 
 func group_tab(i:int)->Rect2:

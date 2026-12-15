@@ -67,6 +67,8 @@ func _ready():
 	residence_end=zones.size()
 	zones.append([-229,883,"莘子园餐厅","Shenziyuan"])
 	zones.append([-411,839,"中国银行","Bank of China"])
+	zones.append([135,224,"鼎新大讲堂","Dingxin Auditorium"])
+	zones.append([-530,956,"中心体育馆东侧花园","Gymnasium Garden"])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	chart.texture=preload("res://ui/plan.png")

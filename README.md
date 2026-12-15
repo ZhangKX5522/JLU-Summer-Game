@@ -8,6 +8,14 @@
 
 [![清湖晚照，行人沿叠石护岸走向体育馆](docs/2.2/prom.jpg)](references/review22.md)
 
+## 2.7 花园与庭院
+
+沿南苑的灰砖步道，穿过两列低矮的花坛。拐进九公寓北边的树林，再去中心体育馆东侧花园找张长椅。傍晚从鼎新西路上台阶，可以在大讲堂的玻璃门厅前看落日。
+
+[![南苑灰砖步道与花坛](docs/2.7/nanyuan.jpg)](references/review27.md)
+
+[十轮实机与全图铺装检查](references/review27.md) · [南苑](references/nanyuan27.md) · [花园与大讲堂](references/sites27.md) · [楼前小径](references/aprons27.md) · [校园周边](references/perimeter27.md)
+
 ## 2.6 林荫道与清湖西岸
 
 从明志路转进宋治平体育馆旁的广场，沿两排树池走到清湖边。向东可以在图强路的树荫下看运动场，向南可以去湖畔餐厅等晚霞。南苑七公寓从南侧进门，另外八栋从北侧进门。匡亚明楼与王湘浩楼之间也可以一路骑到南边。

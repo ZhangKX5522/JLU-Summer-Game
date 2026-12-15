@@ -32,15 +32,17 @@ def run(q):
     # roads and the two off-campus boulevards cut openings in these walks.
     apron=unary_union([clean(p) for p in attached]+[box(-27,-30,27,99),box(-30,98,30,111)])
     import yifu25, roads26
-    apron=unary_union([apron, *(clean(p) for p in roads26.mouths())])
+    # Reserve the Wang and Kuang openings for their existing paved landings.
+    # Keep physical surfaces such as the Qing boardwalk separate.
+    mouths=unary_union([clean(p) for p in roads26.mouths()])
     bays=yifu25.forecourt(road)
     apron=unary_union([apron,bays[0][0],bays[1][0]])
     (q/'yifu25.json').write_text(json.dumps([(kind,height,tri) for poly,kind,height in bays for tri in triangles(poly)]))
+    fixed=apron
+    apron=apron.union(mouths)
     gap=road.union(apron).buffer(.003,quad_segs=1,join_style='mitre')
     pavement=unary_union([clean(l[3]) for l in layers]).difference(gap)
     # Pole openings at driveways stay level. Bevel/edging follows the bend.
-    import paving26
-    paving26.build(q,road,pavement,apron)
     lip=road.buffer(.167,quad_segs=3).intersection(pavement)
     red=unary_union([clean(l[3]) for l in layers if l[4]])
     walk=pavement.difference(lip)
@@ -50,7 +52,7 @@ def run(q):
     def emit(poly,kind):
         # The maximum edge length here bounds the crossfall error near zebra
         # crossings. The later terrain pass handles longitudinal changes.
-        for tri in triangles(sh.segmentize(poly,2.2)):
+        for tri in triangles(sh.segmentize(sh.set_precision(poly,0.),2.2)):
             outputs.append((len(stations),kind))
             stations.extend(tri)
     emit(walk.intersection(red),0)
@@ -59,14 +61,14 @@ def run(q):
     caps=[]
     for poly in polygons(pavement):
         for ring in [poly.exterior,*poly.interiors]:
-            line=list(sh.segmentize(ring,2.2).coords)
+            line=list(sh.segmentize(sh.set_precision(ring,0.),2.2).coords)
             for a,b in zip(line,line[1:]):
                 if (a[0]-b[0])**2+(a[1]-b[1])**2<.000001:continue
                 caps.append(len(stations))
                 stations.extend((a,b))
     p=np.array(stations)
     nodes=sh.points(p)
-    k,d=crossing.query_nearest(nodes,return_distance=True,all_matches=False)
+    (k,_),d=crossing.query_nearest(nodes,return_distance=True,all_matches=False)
     blend=np.clip((d-1.57)/1.52,0,1)
     h=np.empty(len(p))
     h[k]=.062+.12*blend**2*(3.-2.*blend)
@@ -75,19 +77,25 @@ def run(q):
     for i,kind in outputs:
         t=v[i:i+3].copy()
         if kind==2:t[:,2]+=.0035
-        faces.append([kind,t.round(5).tolist()])
+        faces.append([kind,t.round(6).tolist()])
     for i in caps:
         a,b=v[i:i+2].tolist()
         faces.append([3,[a,b,[*b[:2],-.075],[*a[:2],-.075]]])
+    import paving26, joints27
+    edges=joints27.Edges(pavement,faces)
+    courts=paving26.build(q,road,pavement,apron,edges)
     # Clip old decorative paths, flat grassy aprons and field connections
     # against the very same road polygon, preserving the original material.
     records=[]
     zone=road.buffer(.004,quad_segs=1,join_style='mitre')
+    import aprons27
+    levels,trims=joints27.legacy(q,edges,extras,zone,courts,fixed,aprons27.additions())
     sh.prepare(zone)
     for oid,idx,points in extras:
         poly=clean(points)
-        if poly.is_empty or not zone.intersects(poly):continue
-        cut=poly.difference(zone)
+        mask=trims.get(oid,zone) if (oid,idx) in levels else zone
+        if poly.is_empty or not mask.intersects(poly):continue
+        cut=poly.difference(mask)
         if poly.area-cut.area<.0001:continue
         records.append((oid,idx,list(triangles(cut))))
     (q/'cut17.json').write_text(json.dumps(records))

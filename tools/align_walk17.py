@@ -7,9 +7,11 @@ from core import Batch, sidewalk, paving, mat, asphalt, line, yellow
 
 def apply(root):
     q=root/'qa'
+    grey=mat('火烧花岗岩 · 南苑灰地砖','80898f',.86,noise='9ba3a7',scale=7,bump=.005)
     attached=[]
     branches=[]
     extras=[]
+    levels=[]
     for ob in bpy.context.scene.objects:
         if ob.type!='MESH' or ob.name.startswith(('校园路网 · 变宽','树 ·','草叶','校园人物','长椅','篮球 ·','足球 ·')):continue
         m=ob.data
@@ -38,7 +40,22 @@ def apply(root):
             if (ob.name.startswith(('南苑 · 组团','南苑 · 南排连院'))
                     and surf.startswith('红陶步道') and .092<z[i]<.100):
                 branches.append(p[:,:2].tolist())
+            # Keep step boxes, grass, sports markings and monuments out of
+            # the grade-matching pass. Their previous road clipping remains.
+            if (.036<=z[i]<=.165 and f.area>.08 and surf.startswith((
+                    '火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','陶土铺装','法学楼 · 铺','逸夫 · 铺'))
+                    and not ob.name.startswith(('中心运动场','中心体育馆','球场','北清湖','南清湖','外围 · ','明志路','鼎新门廊','清湖桥','硅谷大街'))):
+                levels.append((ob.name,int(i),round(float(z[i]),5)))
             extras.append((ob.name,int(i),p[:,:2].tolist()))
+        # Collect the old garden branches before changing their material.
+        # These local slots include the aprons at each staircase, connectors
+        # to the road, both inner courts and the path from the blue pavilion.
+        if ob.name.startswith('南苑'):
+            for slot,mate in enumerate(m.materials):
+                if mate.name.startswith('红陶步道') or (ob.name.endswith(' · 门廊')
+                        and mate.name.startswith('火烧花岗岩')):
+                    m.materials[slot]=grey
+    (q/'levels27.json').write_text(json.dumps(levels))
     (q/'patios26.json').write_text(json.dumps(branches))
     (q/'aprons17.json').write_text(json.dumps([attached,extras]))
     subprocess.run([os.getenv('JLU_PYTHON','python3'),str(root/'tools/paving17.py'),str(q)],check=True)
@@ -65,7 +82,9 @@ def apply(root):
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()
-    courts(q)
+    courts(q,grey)
+    import nanyuan27
+    nanyuan27.planting_mesh()
     fore=Batch('逸夫图书馆 · 东侧停车带与入口前场')
     ash=mat('火烧花岗岩 · 逸夫前场浅灰石','acaaa3',.82,noise='c6c5bc',scale=7,bump=.005)
     for kind,height,tri in json.loads((q/'yifu25.json').read_text()):
@@ -73,6 +92,11 @@ def apply(root):
     fore.finish()
     stone=mat('路缘 · 细凿花岗岩','b2aea4',.79,noise='dbd7c9',scale=7,bump=.004)
     side=mat('路缘 · 灰石立面','928f87',.82,noise='aca89e',scale=4,bump=.006)
+    join=Batch('校园路网 · 铺地顺坡收口')
+    band=mat('火烧花岗岩 · 收口石板','92908a',.8,noise='b2b1aa',scale=5,bump=.004)
+    for k,t in json.loads((q/'joints27.json').read_text()):
+        join.face(t,(band,side)[k])
+    join.finish()
     b=Batch('校园路网 · 人行道与下沉式过街口')
     materials=(sidewalk,paving,stone,side)
     for k,t in json.loads((q/'walk17.json').read_text()):b.face(t,materials[k])
@@ -80,7 +104,7 @@ def apply(root):
     bpy.context.view_layer.update()
 
 
-def courts(q):
+def courts(q,grey):
     """Create one mesh per site. Empty rings in the paving remain soil."""
     colors=[
         ('火烧花岗岩 · 暖粉棕石板','ae8170','caa797'),
@@ -93,6 +117,9 @@ def courts(q):
         ('火烧花岗岩 · 浅砂岩','c1aa90','d4c1a4'),
     ]
     palette=[mat(label,rgb,.83,noise=tone,scale=7,bump=.005) for label,rgb,tone in colors]
+    palette.extend([grey,mat('火烧花岗岩 · 南苑灰地砖分隔带','656d74',.86,noise='868d91',scale=7,bump=.005)])
+    palette.extend([mat('火烧花岗岩 · 南苑庭心错缝砖','80898f',.86,noise='9ba3a7',scale=7,bump=.005),
+                    mat('火烧花岗岩 · 南苑庭心镶边','5d6871',.86,noise='818a90',scale=7,bump=.005)])
     for name,faces in json.loads((q/'paving26.json').read_text()):
         b=Batch('院落 · '+name+' · 分格铺地与收边')
         for k,points in faces:

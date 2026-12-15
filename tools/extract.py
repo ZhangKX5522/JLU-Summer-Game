@@ -38,7 +38,8 @@ def params(m):
    if l.from_node.type=='VALTORGB':
     rgb=np.mean([x.color[:3] for x in l.from_node.color_ramp.elements],axis=0)
  t=0
- if s.startswith('柳树 · 黑褐老枝'):t=24
+ if s.startswith('南苑花序 · '):t=31
+ elif s.startswith('柳树 · 黑褐老枝'):t=24
  elif s.startswith('球场 · 包塑菱网'):t=23
  elif s.startswith('北清湖 · 横铺防腐木'):t=22
  elif s.startswith(('草甸','修剪的草地','球场人造草皮','鼎新楼 | 阶边草坡')):t=1
@@ -108,11 +109,15 @@ for ob in bpy.context.scene.objects:
  elif name==align_grade17.STONE:
   walking.add(name,vs[norm[:,1]>.6],6)
   solid[:]=False
- elif name.startswith('校园路网 · 人行道'):
+ elif name.startswith('院落 · '):
+  # Only the inclined approach triangles override the regular height grid.
+  ramps=(top-bot>.001)&(norm[:,1]>.90)&(top<.32)&(bot>.015)
+  walking.add(name,vs[ramps],3)
+ elif name.startswith(('校园路网 · 人行道','校园路网 · 铺地顺坡收口')):
   walking.add(name,vs[norm[:,1]>.55],3)
  elif name.startswith('校园路网 · 变宽'):
   walking.add(name,vs[(ids==2)&(norm[:,1]>.7)],2)
- elif name.startswith('中心运动场 · 上台步阶'):
+ elif name.startswith(('中心运动场 · 上台步阶','鼎新大讲堂 · 西入口踏步')):
   treads=norm[:,1]>.995
   walking.add(name,vs[treads],5)
   solid[:]=False
@@ -129,14 +134,18 @@ for ob in bpy.context.scene.objects:
   stairs=(np.abs(local[:,0]+.55)<4.3)&(local[:,1]<-77.51)&(local[:,1]>-79.45)&(top<=.481)
   solid &= ~(old_bikes|stairs)
   print('Jingxin bike replacement',int(old_bikes.sum()))
+ if name.startswith(('外围 · 栏杆','外围 · 标线')):
+  # Continuous plinths carry collision. Individual balusters add no detail
+  # to the swept capsule but would add thousands of redundant test faces.
+  solid[:]=False
  if not name.startswith(('湖岸 ·','西北门 · 细叶','五月花 · 水柱','老行政楼前')):
   coll.append(vs[solid][:,::-1])
  # The ground sampling mask also drives minimap, AO and prop placement.
  wall=(top>3.45)&(top<81)&(area>.6)&(abs(norm[:,1])>.57)&(ids!=7)&(ids!=30)&(ids!=11)
  ground=(ids!=30)&(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
  # Narrow joints and stone borders must still register as paved ground.
- if (name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场',
-                      '求实路 · 北侧园路','逸夫图书馆 · 东侧停车带','院落 · '))
+ if (name.startswith(('校园路网 · 铺地顺坡收口','校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场',
+                      '求实路 · 北侧园路','逸夫图书馆 · 东侧停车带','院落 · ','外围 · '))
      or name.endswith('舍 · 鼎新东路石材前庭')):
   ground|=(top<.36)&(area>.003)&(norm[:,1]>.57)&np.isin(ids,[2,3,12])
  if treads is not None:
@@ -147,7 +156,12 @@ for ob in bpy.context.scene.objects:
   if len(floor):mapdata.append(np.column_stack((floor,np.full(len(floor),3),np.full(len(floor),.054))))
  l=wall|ground
  if l.any():
-  mapdata.append(np.column_stack((vs[l][:,:,[0,2]].reshape((-1,6)),ids[l],top[l])))
+  surface_ids=ids[l].copy()
+  if name.startswith('南苑花坛 · 磨面'):
+   # Keep the raised soil walkable and plantable, without tinting it like lawn.
+   soil=np.array([m.name.startswith('南苑 · 种植土') for m in mesh.materials])
+   surface_ids[soil[mi[l]]]=1
+  mapdata.append(np.column_stack((vs[l][:,:,[0,2]].reshape((-1,6)),surface_ids,top[l])))
  if name.startswith(('吉大校名石','JILIN UNIVERSITY','东门 · 中央题名石','东门 · 四字校名')):continue
  # Rework the low-poly rock border without touching the survey or collision.
  gravel=name.startswith('清湖 · 环湖步道 · 北岸浅滩')
@@ -158,7 +172,7 @@ for ob in bpy.context.scene.objects:
   print('Shore rock faces',int(rocks.sum()))
  # Single layer ground, no sides. Stream high and low detail separately.
  small=(ids==30)|(ids==18)|(area<.016)|(ids==7)|(ids==11)
- if name.startswith(("鼎新 · 魏碑","清湖题石","院落 · ")):small[:]=False
+ if name.startswith(("南苑花坛 · 磨面","鼎新 · 魏碑","清湖题石","校园路网 · 铺地顺坡收口","院落 · ","外围 · ")):small[:]=False
  small[ids==29]=False
  if '公寓' in name:
   small[ids==16]=False
@@ -173,7 +187,7 @@ for ob in bpy.context.scene.objects:
  windows+=reveals.panes(vs,norm,ids,bot,top,area,uv,mdata,cell,chunks)
  val=(cell[:,0]+32)*1024+(cell[:,1]+32)*8+special
  norm3=np.repeat(norm[:,None,:],3,axis=1)
- if name.startswith(('五星红旗','蓝旗','清湖南岸','清湖北岸','东区湖面')):
+ if name.startswith(('南苑花坛 · 林下矮植','五星红旗','蓝旗','清湖南岸','清湖北岸','东区湖面')):
   norm3=fetch(mesh.vertices,'normal',3)[f][:,:,[0,2,1]].copy();norm3[:,:,2]*=-1
  if name.startswith('清湖 · 环湖步道'):
   smooth=fetch(mesh.vertices,'normal',3)[f][:,:,[0,2,1]].copy();smooth[:,:,2]*=-1
@@ -197,15 +211,24 @@ for ob in bpy.context.scene.objects:
  uv0=mdata[:,4:]
  # Court faces use the existing UV pair for pattern and laying angle.
  # A value above 1 distinguishes this from ordinary roughness/metalness.
- if name.startswith('院落 · '):
-  axis=next((deg for key,deg in [('宋治平',6.),('唐敖庆',-34.4),('湖畔',-10.3),
+ if name.startswith('院落 · ') or (name.startswith('南苑') and
+          any(m.name.startswith('火烧花岗岩 · 南苑灰地砖') for m in mesh.materials)):
+  axis=next((deg for key,deg in [('鼎新大讲堂',0.),('宋治平',6.),('唐敖庆',-34.4),('湖畔',-10.3),
    ('匡亚明',-10.),('南苑6',-31.),('南苑7',-19.),('南苑8',-13.),
    ('南苑9',-14.)] if key in name),-9.)
-  kinds=np.array([3. if m.name.startswith('红陶步道') else
+  kinds=np.array([3. if m.name.startswith(('红陶步道','火烧花岗岩 · 南苑灰地砖')) else
                   4. if '压边' in m.name or '砾带' in m.name else 2.
                   for m in mesh.materials])
-  uv0[ids==3,0]=kinds[mi[ids==3]]
-  uv0[ids==3,1]=np.radians(axis)
+  local=ids==3
+  if not name.startswith('院落 · '):
+   local&=np.array([m.name.startswith('火烧花岗岩 · 南苑灰地砖') for m in mesh.materials])[mi]
+  uv0[local,0]=kinds[mi[local]]
+  uv0[local,1]=np.radians(axis)
+  if name.startswith('院落 · 南苑'):
+   # The paving fields follow the diagonal through the paired blocks.
+   centre=local&np.array([m.name.startswith('火烧花岗岩 · 南苑庭心') for m in mesh.materials])[mi]
+   uv0[centre,1]=np.arctan2(-44.9,202.)
+   uv0[centre,0]=5.
  # Flat triangles mapped to Godot clockwise winding.
  skip=np.array([m.name.startswith(('绿篱','金盏菊','百日菊','矮牵牛','一串红','鼠尾草')) or (name.startswith('湖岸 ·') and m.name.startswith(('覆盖木屑','铸铁','苇 '))) for m in mesh.materials])[mi]
  for v in np.unique(val):

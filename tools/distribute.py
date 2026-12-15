@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '2.6.0'
+VERSION = '2.7.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 林荫道与清湖西岸'
-NOTES = Path('references/release-2.6.md')
+TITLE = f'JLU Campus {TAG} ｜ 花园与庭院'
+NOTES = Path('references/release-2.7.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -96,6 +96,7 @@ WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
 靠近单车或座椅按 E 或 F 交互，再按一次下车或起身。
 骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
+本版新增「鼎新大讲堂」和「中心体育馆东侧花园」两处地图落点。
 B 开关配乐，环境声仍会播放。H 显示或隐藏界面，F11 切换全屏。
 Esc 打开暂停菜单。以上为默认操作，可在「游戏设置」中按 Tab 切换到「键位调整」。
 

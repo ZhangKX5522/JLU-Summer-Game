@@ -23,6 +23,14 @@ func lane(a:Vector2, b:Vector2, radius:float):
 			prev = v
 
 func entry():
+	# Edges of the Wang landing and both ends of the opposite parking apron.
+	# The central lines alone miss a clipped corner at a reserved opening.
+	for u in [-10.38,-9.95,9.95,10.38,-54.94,50.55]:
+		var first:=38.8 if absf(u)<11. else 47.9
+		for j in 24:
+			var p:=Vector2(-702.51,1172.05)+Vector2(u,first+j*.1).rotated(deg_to_rad(-100.))
+			if game.town.surface(ground(p)) not in [2,3]:problem("Open corner in forecourt",p)
+			samples+=1
 	# Cross the road from the Wang entry to the top of Kuang's paved lot.
 	# The west steps and the central planting bed are outside this strip.
 	for u in [-6.,0.,6.]:

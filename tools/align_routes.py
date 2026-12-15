@@ -8,6 +8,7 @@ import bmesh
 import court_layout
 import yifu25
 import roads26
+import nanyuan27
 import bpy
 import numpy as np
 from core import Batch, asphalt, assets, line, mat, paving, plinth, sidewalk, silver, steel, yellow
@@ -171,10 +172,10 @@ def network():
         ('北苑停车北侧',5.9,[(-263.,206.),(-172.1,206.)]),
         ('北苑停车南侧',5.9,[(-263.,234.),(-173.,234.)]),
     ])
-    # Its decorative walkway begins at a separate height and is retained.
-    strip_mesh(south,lambda f,m:m.startswith(('柏油','道路标线','灰石压顶','琥珀门灯')) or
-               (m.startswith(('火烧花岗岩','铸铁')) and abs(f.calc_center_median().z-.028)>.0001
-                and abs(f.calc_center_median().z-.03)>.0001))
+    # All ten actual streets have been recovered. Retire the whole old
+    # batch including the continuous 8.25 m strip, metal rails and pairs
+    # of tree grates. The two courts are meshed against today's kerbs.
+    south.data.clear_geometry()
     b=Batch('校园路网 · 树阵慢行道')
     for name,pts in lines.items():
         if '小径' in name:
@@ -319,6 +320,7 @@ def streets(routes,root):
             b.box(0,s-1.46,h+.327,.25,.81,.034,bulb)
         b.at()
     crossings.append([(101.5,790.),(102.45,803.)])
+    crossings.extend(nanyuan27.RAMPS)
     (root/'qa'/'ribbons17.json').write_text(json.dumps([layers,crossings],ensure_ascii=False))
     (root/'qa'/'routes17.json').write_text(json.dumps(routes,default=lambda a:a.tolist(),ensure_ascii=False))
     np.save(root/'qa'/'edges.npy',np.concatenate(edges))

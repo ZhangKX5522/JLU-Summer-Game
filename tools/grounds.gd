@@ -6,6 +6,8 @@ const BEDS="res://nature/garden.res"
 var survey:PackedByteArray
 var court_edges:PackedByteArray
 var wells:Dictionary
+var planned:Dictionary
+var fence:PackedByteArray
 var sites:PackedFloat32Array
 var points=PackedVector2Array()
 var boardwalk=PackedVector2Array()
@@ -107,7 +109,12 @@ func library_front(p:Vector2)->bool:
 
 func clear_verge(p:Vector2)->bool:
 	if wells.has(p):return true
-	if court_edges[roundi((p.y+256)*2)*6144+roundi((p.x+1792)*2)]!=0:return false
+	var cell:=roundi((p.y+256)*2)*6144+roundi((p.x+1792)*2)
+	if court_edges[cell]!=0 or fence[cell]!=0:return false
+	# Keep roots away from the stone returns, paths and steps.
+	if near(p,Vector2(146,224),27,44) or near(p,Vector2(-526,959),47,83):
+		for j in 8:
+			if surface(p+Vector2.from_angle(j*TAU/8.)*.94) in [2,3,4,6]:return false
 	if near(p,Vector2(125.,750.),6.,10.):
 		for i in 12:
 			if surface(p+Vector2.from_angle(i*TAU/12.)*.8)!=1:return false
@@ -175,6 +182,24 @@ func sedge_beds(bank:PackedVector2Array)->Array:
 	for origin in cells:out.append([4,origin,PackedFloat32Array(cells[origin])])
 	return out
 
+# Each well is cut around the same point in the floor recipe. Reuse stable
+# IDs rather than deleting trees, so Grove and the Blender instances agree.
+func layout27(path:String)->int:
+	var moved:=0
+	var spec:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path))
+	for key in spec:
+		var i:=int(key)
+		assert(not planned.has(i) and i>=0 and i<points.size())
+		var a:Array=spec[key]
+		var target:=PackedFloat32Array([a[0],.02,-a[1],a[2],a[3],a[4],sites[i*8+6],a[5]])
+		planned[i]=true
+		points[i]=Vector2(target[0],-target[2])
+		wells[points[i]]=true
+		if sites.slice(i*8,i*8+8)!=target:
+			for j in 8:sites[i*8+j]=target[j]
+			moved+=1
+	return moved
+
 func _initialize():
 	survey=FileAccess.get_file_as_bytes("res://world/survey.jlu").decompress(6144*4096*2,FileAccess.COMPRESSION_ZSTD)
 	var out=ProjectSettings.globalize_path("res://../qa/")
@@ -193,11 +218,28 @@ func _initialize():
 	for i in range(0,sites.size(),8):
 		points.append(Vector2(sites[i],-sites[i+2]))
 	court_edges=FileAccess.get_file_as_bytes(out+"clearance26.bin")
-	if court_edges.size()!=6144*4096:
-		push_error("Rebuild paving26 before relocating trunks.")
+	fence=FileAccess.get_file_as_bytes(out+"fence27.bin")
+	if court_edges.size()!=6144*4096 or fence.size()!=6144*4096:
+		push_error("Rebuild paving26 and map.py before relocating trunks.")
 		quit(1)
 		return
 	var changed=replant_jingxin()
+	# Keep both trees from the old glass lobby threshold in the same
+	# row, outside the stair rails on either side of the new landing.
+	for move in [Vector4(-959.773,1079.786,-961.43,1076.266),
+			Vector4(-954.717,1087.711,-950.413,1092.356)]:
+		for i in points.size():
+			if points[i].distance_squared_to(Vector2(move.x,move.y))>.01:continue
+			var q:=Vector2(move.z,move.w)
+			if not open_ground(q) or not available(q,i):
+				push_error("No clear soil at the central library stair return "+str(q))
+				quit(1)
+				return
+			points[i]=q
+			sites[i*8]=q.x
+			sites[i*8+2]=-q.y
+			changed+=1
+			break
 	var canopy=load(get_script().resource_path.get_base_dir().path_join("canopy26.gd"))
 	changed+=canopy.transplant(points,sites)
 	# Shared with the physical openings in the gym terrace.
@@ -212,6 +254,8 @@ func _initialize():
 			sites[idx*8+1]=.02
 			sites[idx*8+2]=-spot.y
 			changed+=1
+	changed+=layout27(out+"nanyuan27.json")
+	changed+=layout27(out+"sites27.json")
 	var willow_sites=JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt"))
 	for pair in willow_sites:rings.append(Vector2(pair[0],pair[1]))
 	# Preserve tree IDs so the same pass can be run on an updated grove.
@@ -253,7 +297,7 @@ func _initialize():
 			break
 	for i in points.size():
 		var p=points[i]
-		if p in rings or jingxin_bed(p):continue
+		if planned.has(i) or p in rings or jingxin_bed(p):continue
 		if absf(absf(p.y-223.9)-3.72)<.05 and p.x>=-133.1 and p.x<=-108.9:continue
 		if not (not clear_verge(p) or south_lawn(p) or surface(p) in [2,3] or on_south_path(p,1.6) or (in_area(p) and (surface(p) in [2,3,4,6] or plaza(p) or north_walk(p,2.03)))):continue
 		var found=false
@@ -299,6 +343,13 @@ func _initialize():
 		for j in range(0,buf.size(),16):
 			var p=Vector2(anchor.x+buf[j+3],-anchor.z-buf[j+11])
 			var r=1.19 if block[0]==0 else .37
+			# A tuft rooted just off the library landing can still reach
+			# over its edge. Account for the clump radius on all four sides.
+			if near(p,Vector2(-956.579,1085.67),10.,11.):
+				var delta:=(p-Vector2(-956.579,1085.67)).rotated(deg_to_rad(-55.6))
+				if absf(delta.x)<7.33+r and absf(delta.y)<1.13+r:
+					removed+=1
+					continue
 			if jingxin(p) and (jingxin_bed(p) or block[0]==4):
 				kept.append_array(buf.slice(j,j+16))
 				continue

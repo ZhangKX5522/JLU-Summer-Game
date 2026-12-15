@@ -27,11 +27,41 @@
 
 ## 从航拍模型到地面漫游
 
-世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。原地标和街道经三角化后拆成 721 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 4,186,954 个外观三角形，264,311 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
+世界单位为米，Godot 的 X、Y、Z 来自 Blender 的 X、Z、−Y。2.7 版地标和街道经三角化后拆成 816 个批次，按约 112 米的平面网格、材质及显示距离组织。单块大地面常驻。静态文件中有 4,496,119 个外观三角形，274,030 个碰撞三角形，另有树干和交互物体碰撞。模型压缩保存在 world/district.jlu。角色用悬浮胶囊体处理横向碰撞，骑行时增加前后轮碰撞。大地形由 world/grade.jlu 提供，局部路面高度和地类来自 world/survey.jlu，分辨率为每米两个采样点，贴地位置平滑过渡。
 
 校园内 6,613 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、随时刻和季节变化的方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
+
+## 2.7 花园与庭院
+
+[实机检查记录](references/review27.md)收录本版主要机位。南苑一至四公寓之间改成两组灰砖步行广场，约 9.8 米宽的主通道两侧设低花坛，九公寓北面的林间分岔与楼外步道相接。地图增加「鼎新大讲堂」与「中心体育馆东侧花园」两个落点。场景与游戏共用[南苑平面](references/nanyuan27.md)、[两处新地标](references/sites27.md)、[外围道路与围栏](references/perimeter27.md)和[入口铺地](references/aprons27.md)的定位数据。
+
+全图院落与人行道的交界由 `tools/joints27.py` 按实际路缘高程裁切接坡。讲堂西广场与体育馆东侧园路由 `tools/siteplan27.py` 读取同一份路缘数据，避开既有车道和树位。离线烘焙时，`tools/index27.py` 对每个场景批次单独建立顶点索引，仅合并坐标、法线、颜色和纹理坐标逐字节相同的顶点。索引展开后与原数据逐项校验，保持三角面顺序和碰撞数据。重建后的批次若占用更大，仍保留原有存储方式。
+
+在仓库根目录完成文末的离线重建后，可运行这些局部检查。`check_sites27.gd` 需要本轮生成的 `qa/sites27.json` 与 `qa/sites27-routes.json`。最后一条命令需图形窗口，省略机位名可拍摄全部 2.7 机位。
+
+```bash
+G="${G:-/Applications/Godot.app/Contents/MacOS/Godot}"
+python3 tools/check_perimeter27.py
+python3 tools/check_paving27.py
+python3 tools/aprons27.py
+python3 tools/check_courts26.py
+for area in nanyuan27 sites27 aprons27 perimeter27
+do
+    "$G" --headless --path game --script "$PWD/tools/check_${area}.gd" -- --check || exit 1
+done
+"$G" --headless --path game --script "$PWD/tools/check_dorms.gd" -- --south-only
+"$G" --path game --windowed --resolution 1280x720 --audio-driver Dummy \
+    --script "$PWD/tools/views27.gd" -- "$PWD/qa/v27/out" \
+    court12 court34 cross nineair wood silver stairs hallnight eastbend gardenrain nw east
+```
+
+### 双平台打包与发行
+
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_27.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v2.7.0/` 下按提交编号区分的目录。
+
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_27.sh`。脚本使用 [2.7 发行说明](references/release-2.7.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 
@@ -120,7 +150,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.6。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 2.7。
 
 ## 2.0 实时环境和摄影
 
@@ -165,8 +195,6 @@ for test in network sidewalks flights entrances portals dorms grade fields lakes
 done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
-
-公开仓库的 `tools/publish_26.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_26.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.6.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_26.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.6.md](references/release-2.6.md)。
 
 ## 1.6 启动与设置
 
@@ -258,16 +286,14 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1、2.3、2.4、2.5 与 2.6 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用截至 2.7 的场景校正。默认情况下，`tools/bake.sh` 将历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 解包到临时目录，避免重复施加地势和新增建筑。脚本结束后自动清理临时目录。下面的命令不改变航拍仓库的工作区。
 
 ```sh
-export C="$(mktemp -d)"
-git -C ../JLU-Campus-Blender archive 3dbeddd928273eebe1508e1c208535146ab0057a JLU.blend assets source | tar -xf - -C "$C"
 godot --headless --path game --import
 B="$(command -v blender)" G="$(command -v godot)" bash tools/bake.sh
 godot --headless --path game --import
 ```
 
-脚本会更新本仓库中的场景、植被、地图和街道资源。停车候选点由 `tools/relocate17.py` 避开车行道和两湖环路。tools/furniture.py 仅用于重新生成停车与长椅候选点，会覆盖经过人工避障调整的 stops.jlu。可以通过 B 和 C 环境变量指定 Blender 和原工程根目录。主角、植被、单车、长椅和声音分别见 tools 下的说明。添加新中文文案时要重新生成 ui/han.ttf 字形子集，tools/subset.py 使用 fontTools 和 qa/noto.ttf 中的完整 Noto Sans SC。游戏运行和日常代码调试无需这些构建步骤。
+脚本会更新本仓库中的场景、植被、地图和街道资源。停车候选点由 `tools/relocate17.py` 避开车行道和两湖环路。tools/furniture.py 仅用于重新生成停车与长椅候选点，会覆盖经过人工避障调整的 stops.jlu。可用 `B` 和 `G` 指定 Blender 与 Godot 可执行文件，用 `JLU_MODELS` 指定建模仓库目录。若已单独解包上述历史基底，可将 `C` 设为该目录，跳过自动解包。主角、植被、单车、长椅和声音分别见 tools 下的说明。添加新中文文案时要重新生成 ui/han.ttf 字形子集，tools/subset.py 使用 fontTools 和 qa/noto.ttf 中的完整 Noto Sans SC。游戏运行和日常代码调试无需这些构建步骤。
 
 如果替换贴图或重建反射，设置 C 为上文解压的基底目录后，用 Godot 从 game 运行 tools/normals.gd 生成法线，再以方形窗口运行 tools/reflections.gd 捕捉反射。tools/nature/trees.raw 保存树木初始位置供 tools/treebase.py 离线计算树下明暗和地面散落物。校名石与排水设施见 tools/heritage/README.md 。

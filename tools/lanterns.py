@@ -11,9 +11,14 @@ heads = defaultdict(list)
 for _ in range(int.from_bytes(data[:4], 'little')):
     kind, n = map(int, np.frombuffer(data, '<u4', 2, cursor))
     cursor += 8
+    indexed = kind >> 31
+    kind &= 0x7fffffff
     points = np.frombuffer(data, '<f4', n*3, cursor).reshape((-1, 3))
     ids = np.frombuffer(data, '<f4', n*4, cursor + n*24)[3::4]
     cursor += (56 if kind in (3, 5) else 48)*n
+    if indexed:
+        # Extrema are unchanged by removal of bit-identical duplicates.
+        cursor += 4 + 4 * int.from_bytes(data[cursor:cursor+4], 'little')
     if kind == 2:
         print('Basin', points.min(0), points.max(0))
     # The same head can straddle a batch boundary. Join by adjacent voxels.

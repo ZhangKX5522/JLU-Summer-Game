@@ -6,6 +6,14 @@ data=np.load('qa/mapdata.npy')
 data=data[data[:,7].argsort()]
 pt=np.rint((data[:,:6].reshape(-1,3,2)*[1,-1]+[1792,256])*2).astype('i')
 shape=6144,4096
+# Walls are too narrow to occupy every cell of the walking survey. Reserve
+# root clearance separately, so this does not turn the verges into pavement.
+from perimeter27 import WALLS
+clear=Image.new('L',shape,0)
+fence=ImageDraw.Draw(clear)
+for chain in WALLS:
+ fence.line([(round((x+1792)*2),round((y+256)*2)) for x,y in chain],fill=1,width=5,joint='curve')
+Path('qa/fence27.bin').write_bytes(clear.tobytes())
 height=Image.new('L',shape,1)
 surface=Image.new('L',shape,1)
 hl=ImageDraw.Draw(height);sl=ImageDraw.Draw(surface)
@@ -21,6 +29,30 @@ for poly,(_,_,_,_,_,_,s,h) in zip(pt,data):
 # the continuous road surface in the no-grass mask. Preserve buildings,
 # water, painted lines and already classified kerbs / pedestrian surfaces.
 import shapely as sh
+# Rasterization can lose a soil-sized pixel between two *contiguous*
+# triangles. Check the centres against the original projected mesh, without
+# dilating the pavers over real lawn cut-outs or filling a hole by majority.
+paved=data[(data[:,7]<.35)&np.isin(data[:,6],[2,3,12])]
+xy=paved[:,:6].reshape(-1,3,2)*[1,-1]
+tree=sh.STRtree(sh.polygons(xy))
+near=surface.point(lambda v:255 if v in (2,3) else 0).filter(ImageFilter.MaxFilter(5))
+row,col=np.where((np.asarray(surface)==1)&(np.asarray(near)>0))
+hits=0
+for start in range(0,len(row),65536):
+ j=row[start:start+65536]
+ i=col[start:start+65536]
+ sample,face=tree.query(sh.points(i*.5-1792,j*.5-256),predicate='intersects')
+ for k in face.argsort():
+  s=sample[k]
+  loc=(int(i[s]),int(j[s]))
+  plane=paved[face[k]]
+  level=min(254,round(400*float(plane[7])+23))
+  if height.getpixel(loc)>level:continue
+  sl.point(loc,fill=2 if plane[6]==2 else 3)
+  hl.point(loc,fill=level)
+ hits+=len(np.unique(sample))
+print('Reconciled paving survey centres',hits)
+del tree,row,col,xy,paved
 road=sh.from_wkb(Path('qa/roads17.wkb').read_bytes())
 edge=road.buffer(.354)
 sh.prepare(edge)

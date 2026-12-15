@@ -256,6 +256,12 @@ void fragment(){
   // between rows must not count as a change in screen-space scale.
   vec2 footprint=fwidth(g);
   float resolved=court ? 1.-smoothstep(.075,.54,max(footprint.x,footprint.y)) : 1.;
+  if(court && pattern==5.){
+   g=q/vec2(.46,.23);
+   baked=1.;
+   footprint=fwidth(g);
+   resolved=1.-smoothstep(.10,.60,max(footprint.x,footprint.y));
+  }
   if(!court || baked>.5)g.x+=.5*mod(floor(g.y),2.);
   vec2 u=fract(g);
   vec2 v=min(u,1.-u);
@@ -263,6 +269,10 @@ void fragment(){
   float edge=smoothstep(.002,.012+fwidth(seam)*.8,seam);
   edge=mix(.951,edge,resolved);
   float cell=mix(.5,h(floor(g)),resolved);
+  if(court && pattern==5.){
+   col*=vec3(.81,.89,.96)*(.92+.16*cell);
+   edge*=mix(1.,smoothstep(.002,.025,seam),resolved);
+  }
   vec2 fe=sign(.5-u)*(1.-smoothstep(vec2(.002),vec2(.016),v));
   col=col*(.53+a*1.52)*(.88+cell*.19)*(.86+.25*noise2(w*.26))*mix(.61,1.,edge);
   dn=(texture(slabs_n,q*.237).rg*2.-1.)*.77+fe*.16*fine*resolved;
@@ -343,8 +353,23 @@ void fragment(){
   metal=.327;rough=mix(.175+.054*seed+.13*runoff,.36,edge);
   EMISSION=(outdoors*f*vec3(.716,.864,1.01)+room*.38+interior+vec3(1.,.74,.43)*lamp*.325)*(1.-.93*edge);
   dn=vec2(deflection,.0035*sin(TAU*pane.y));
+ }else if(kind==31.){
+  if(campus_season.w>.48)discard;
+  col*=mix(vec3(1.),vec3(.82,.48,.22),campus_season.z);
+  rough=.88;
  }else if(kind==7.){
   col*=1.18*mix(.53,1.39,noise2(w*9.4+relative_y*13.2));
+  if(w.x< -170. && w.x> -290. && w.y< -925. && w.y> -1155.){
+   vec2 shrubs=w*1.42+vec2(.91,1.14)*relative_y;
+   vec3 leaves=texture(t_grass,shrubs).rgb;
+   // Small clusters of dark and light leaves break the smooth masses.
+   float buds=noise2(w*31.+vec2(-16.,21.)*relative_y);
+   float cluster=smoothstep(.31,.74,.64*buds+.36*noise2(shrubs*7.3));
+   col*=vec3(.79,.92,.85)*(.65+1.72*leaves.g)*mix(1.,.64+.68*cluster,fine);
+   occ=mix(occ,1.,.37);
+   detail=cluster*.46;
+   dn=(texture(leaf_n,shrubs).rg*2.-1.)*.69*fine;
+  }
   rough=.8;occ*=.88;
  }else if(kind==8.){
   vec3 t=texture(t_stone,q*.48).rgb;
@@ -464,6 +489,15 @@ void fragment(){
   col=mix(col,col*vec3(.44,.695,.27),moss)*(1.-.57*wet);
   rough=.806-.428*wet;
   detail=grains*.681+slab.r;
+ }else if(kind==0. && rough>.96 && abs(relative_y-.131)<.01 &&
+          w.x< -170. && w.x> -290. && w.y< -925. && w.y> -1155.){
+  // Raised topsoil. Patchy ground cover grows between the two outer rows.
+  vec2 soil=w*1.62;
+  float cover=smoothstep(.31,.65,noise2(w*1.7)+.16*noise2(w*7.));
+  float chips=texture(t_grass,soil).g;
+  col=mix(col,vec3(.050,.084,.021)*(1.+campus_season.z*vec3(.7,-.32,-.4)),cover);
+  col*=.44+2.34*chips;
+  dn=(texture(leaf_n,soil).rg-.5)*.91*fine;
  }else if(kind==19.){
   col=vec3(.138,.076,.042)*(.429+texture(t_grass,w*.79).g*2.67);
   dn=texture(leaf_n,w*.79).rg-.5;

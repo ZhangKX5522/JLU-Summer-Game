@@ -113,6 +113,11 @@ def relief(x,y):
     north+=(WING-north)*ramp(-x,396.,455.)
     boundary=np.minimum(619.,619.-.17*(y-409.))
     north*=1.-ramp(-x,boundary,boundary+7.)
+    # The old map ended at the back of Beiyuan. Outside the wall the
+    # extended boulevard descends over the full length of the block.
+    # Ease back into the original grades before reaching the dormitories.
+    avenue_grade=CREST*(1.-ramp(-x,375.,699.))
+    north+=(avenue_grade-north)*(1.-smooth((y+34.)/36.))
     apron=court_shelf(x,y)
     bottom=531.-18.*smooth((x+301.)/24.)+8.*smooth((-x-516.)/26.)
     foot=555.-17.*smooth((-x-349.)/81.)+14.*smooth((-x-516.)/26.)
@@ -127,7 +132,7 @@ def relief(x,y):
         south=np.where((abs(u)<w+1.28)&(abs(v)<d+1.16),COURT,south)
     z+=(south-z)*smooth((-x-149)/42)
     # Soften the shoulders outside the north and west campus boundaries.
-    z*=smooth((448.-x)/146.)*smooth((y+128.)/86.)
+    z*=smooth((448.-x)/146.)*smooth((y+128.)/39.)
     shore=bench(x,y,24,146,561,630,43,31)*smooth((170.-x)/18.)
     z+=shore*ramp(y,544,561)*(.82-z)
     # Return to the southern datum in the gap between the last boardwalk

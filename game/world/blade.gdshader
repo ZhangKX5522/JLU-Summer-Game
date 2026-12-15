@@ -54,6 +54,12 @@ void vertex(){
   // Keep the two open lawns near the willows closely mown.
   float mown=(1.-smoothstep(131.,139.,abs(root.x-4.)))*(1.-smoothstep(51.,55.,abs(root.y+380.)));
   a.y*=1.-.58*mown;
+  // Shorter, tended grass at the planted edges of the two Nanyuan walks.
+  vec2 dorm=root-vec2(-256.6,-941.);
+  float along=dot(dorm,vec2(.217,-.97617));
+  float across=dot(dorm,vec2(.97617,.217))+4.;
+  float garden=(1.-smoothstep(19.,24.,abs(across)))*smoothstep(10.,20.,along)*(1.-smoothstep(200.,210.,along));
+  a.y*=1.-.56*garden;
   // The grass under the residence 7 rack is worn by parked wheels.
   vec2 rack=root-vec2(-56.1384,-993.1094);
   float tread=length(rack-vec2(.93853,.34517)*clamp(dot(rack,vec2(.93853,.34517)),-3.91,3.91));

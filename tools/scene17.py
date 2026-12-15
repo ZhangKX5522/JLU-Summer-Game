@@ -14,5 +14,10 @@ def apply(root):
     signs.regenerate(root)
     # Resolve the full material palette before geometry creation.
     revisions=[import_module('align_'+key) for key in REVISIONS]
-    for mod in revisions:mod.apply(root)
+    import perimeter27, sites27
+    for mod in revisions:
+        if mod.__name__ == 'align_walk17':
+            perimeter27.apply(root)
+        mod.apply(root)
+    sites27.apply(root)
     bpy.context.view_layer.update()
