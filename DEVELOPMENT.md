@@ -33,6 +33,20 @@
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
 
+## 2.6 林荫道、砖石地面和南苑入口
+
+按下文流程烘焙地表后运行局部检查。树池与道路的几何检查需要本次烘焙的 `qa/` 中间文件。Godot 检查可直接使用已提交资源。最后一行打开图形窗口拍摄指定机位，省略机位名称可拍摄全部局部视角。见[区域依据和实机检查记录](references/sites26.md)。
+
+```bash
+G=/Applications/Godot.app/Contents/MacOS/Godot
+python3 tools/check_courts26.py
+"$G" --headless --path game --import
+"$G" --headless --path game --script "$PWD/tools/check_dorms.gd" -- --south-only
+"$G" --headless --path game --script "$PWD/tools/check_roads26.gd" -- --check
+"$G" --headless --path game --script "$PWD/tools/check_canopy26.gd" -- --check
+"$G" --path game --windowed --resolution 1280x720 --audio-driver Dummy --script "$PWD/tools/views26.gd" -- "$PWD/qa/v26/out" lakepath autumn eve bed tangair songair seven lane patio qi east stand caferain labside cuiwalk
+```
+
 ## 2.5 局部道路与广场
 
 沿用下方的场景烘焙流程。以下检查对应求实路东段与花园、北苑两处前庭及宿舍横路、北门至逸夫图书馆的通道与视线。俯视图由游戏正交相机直接渲染，为看清路网关闭雾效与界面，固定远景树冠层级。
@@ -106,7 +120,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.5。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 2.6。
 
 ## 2.0 实时环境和摄影
 
@@ -152,7 +166,7 @@ done
 godot --headless --path game -s "$PWD/tools/reach.gd" -- --check
 ```
 
-公开仓库的 `tools/publish_25.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_25.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.5.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_25.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.5.md](references/release-2.5.md)。
+公开仓库的 `tools/publish_26.sh` 在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。运行 `bash tools/publish_26.sh --build-only` 从当前提交离线打包、解压验证，并写入 `build/GitHub-v2.6.0/` 下按提交编号区分的目录。正式发布由维护者在已推送且干净的 master 上登录 GitHub CLI 后运行 `bash tools/publish_26.sh`。脚本检查标签、草稿、两份应用包和校验文件，核对一致后公开。说明来自 [release-2.6.md](references/release-2.6.md)。
 
 ## 1.6 启动与设置
 
@@ -244,7 +258,7 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1、2.3、2.4 与 2.5 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用 1.8、2.0、2.1、2.3、2.4、2.5 与 2.6 校正，烘焙从历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 开始，以免重复施加地势和新增建筑。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 export C="$(mktemp -d)"

@@ -8,6 +8,14 @@
 
 [![清湖晚照，行人沿叠石护岸走向体育馆](docs/2.2/prom.jpg)](references/review22.md)
 
+## 2.6 林荫道与清湖西岸
+
+从明志路转进宋治平体育馆旁的广场，沿两排树池走到清湖边。向东可以在图强路的树荫下看运动场，向南可以去湖畔餐厅等晚霞。南苑七公寓从南侧进门，另外八栋从北侧进门。匡亚明楼与王湘浩楼之间也可以一路骑到南边。
+
+[![清湖西岸，秋日的砖路与柳荫](docs/2.6/lakepath.jpg)](references/sites26.md)
+
+[实机图与纸本插画](references/sites26.md) · [行道树](references/canopy26.md) · [清湖西岸与南北通路](references/roads26.md) · [南苑门厅](references/doors26.md)
+
 ## 2.5 求实路东段与北苑广场
 
 沿[求实路](references/garden25.md)向东穿过法学楼与吕振羽楼之间的路口，可以一直走到五月花广场西侧。在[北苑](references/beiyuan25.md)，三公寓南侧的横路向西通往鼎新东路。三、四公寓门前恢复石材铺装。由[北门](references/yifu25.md)入校，沿斜路就能看到逸夫图书馆的圆角题字。

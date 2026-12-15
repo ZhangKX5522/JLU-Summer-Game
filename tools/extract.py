@@ -136,7 +136,7 @@ for ob in bpy.context.scene.objects:
  ground=(ids!=30)&(top<.35)&((area>.76)|(ids==6))&(abs(norm[:,1])>.85)
  # Narrow joints and stone borders must still register as paved ground.
  if (name.startswith(('校园路网 · 人行道','校园路网 · 变宽','明志路 · 球场',
-                      '求实路 · 北侧园路','逸夫图书馆 · 东侧停车带'))
+                      '求实路 · 北侧园路','逸夫图书馆 · 东侧停车带','院落 · '))
      or name.endswith('舍 · 鼎新东路石材前庭')):
   ground|=(top<.36)&(area>.003)&(norm[:,1]>.57)&np.isin(ids,[2,3,12])
  if treads is not None:
@@ -158,7 +158,7 @@ for ob in bpy.context.scene.objects:
   print('Shore rock faces',int(rocks.sum()))
  # Single layer ground, no sides. Stream high and low detail separately.
  small=(ids==30)|(ids==18)|(area<.016)|(ids==7)|(ids==11)
- if name.startswith(("鼎新 · 魏碑","清湖题石")):small[:]=False
+ if name.startswith(("鼎新 · 魏碑","清湖题石","院落 · ")):small[:]=False
  small[ids==29]=False
  if '公寓' in name:
   small[ids==16]=False
@@ -195,6 +195,17 @@ for ob in bpy.context.scene.objects:
  rgb=np.clip(mdata[:,:3],.0001,1.)**(1/2.2)
  colors=np.column_stack([rgb,mdata[:,3]/255.]).astype('f')
  uv0=mdata[:,4:]
+ # Court faces use the existing UV pair for pattern and laying angle.
+ # A value above 1 distinguishes this from ordinary roughness/metalness.
+ if name.startswith('院落 · '):
+  axis=next((deg for key,deg in [('宋治平',6.),('唐敖庆',-34.4),('湖畔',-10.3),
+   ('匡亚明',-10.),('南苑6',-31.),('南苑7',-19.),('南苑8',-13.),
+   ('南苑9',-14.)] if key in name),-9.)
+  kinds=np.array([3. if m.name.startswith('红陶步道') else
+                  4. if '压边' in m.name or '砾带' in m.name else 2.
+                  for m in mesh.materials])
+  uv0[ids==3,0]=kinds[mi[ids==3]]
+  uv0[ids==3,1]=np.radians(axis)
  # Flat triangles mapped to Godot clockwise winding.
  skip=np.array([m.name.startswith(('绿篱','金盏菊','百日菊','矮牵牛','一串红','鼠尾草')) or (name.startswith('湖岸 ·') and m.name.startswith(('覆盖木屑','铸铁','苇 '))) for m in mesh.materials])[mi]
  for v in np.unique(val):

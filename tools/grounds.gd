@@ -1,9 +1,11 @@
 extends SceneTree
 ## Offline: after baking the updated survey, move only trunks that conflict
-## with the revised buildings and walks. Keep tree indices and species stable.
+## with the revised buildings and walks. Keep tree IDs stable across relocation and canopy tuning.
 const GROVE="res://nature/grove.res"
 const BEDS="res://nature/garden.res"
 var survey:PackedByteArray
+var court_edges:PackedByteArray
+var wells:Dictionary
 var sites:PackedFloat32Array
 var points=PackedVector2Array()
 var boardwalk=PackedVector2Array()
@@ -104,6 +106,11 @@ func library_front(p:Vector2)->bool:
 		or (local.x>9. and local.x<=27. and local.y>28. and local.y<59.)
 
 func clear_verge(p:Vector2)->bool:
+	if wells.has(p):return true
+	if court_edges[roundi((p.y+256)*2)*6144+roundi((p.x+1792)*2)]!=0:return false
+	if near(p,Vector2(125.,750.),6.,10.):
+		for i in 12:
+			if surface(p+Vector2.from_angle(i*TAU/12.)*.8)!=1:return false
 	if stadium(p) or residence_court(p) or library_front(p):return false
 	if near(p,Vector2(-777.,917.),105.,63.) or near(p,Vector2(-240.,442.),61.,12.):
 		for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
@@ -185,7 +192,26 @@ func _initialize():
 	sites=grove.get_meta("sites").duplicate()
 	for i in range(0,sites.size(),8):
 		points.append(Vector2(sites[i],-sites[i+2]))
+	court_edges=FileAccess.get_file_as_bytes(out+"clearance26.bin")
+	if court_edges.size()!=6144*4096:
+		push_error("Rebuild paving26 before relocating trunks.")
+		quit(1)
+		return
 	var changed=replant_jingxin()
+	var canopy=load(get_script().resource_path.get_base_dir().path_join("canopy26.gd"))
+	changed+=canopy.transplant(points,sites)
+	# Shared with the physical openings in the gym terrace.
+	var west:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(out+"west26.json"))
+	for key in west:
+		var idx:=int(key)
+		var spot:=Vector2(west[key][0],west[key][1])
+		wells[spot]=true
+		if points[idx]!=spot:
+			points[idx]=spot
+			sites[idx*8]=spot.x
+			sites[idx*8+1]=.02
+			sites[idx*8+2]=-spot.y
+			changed+=1
 	var willow_sites=JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt"))
 	for pair in willow_sites:rings.append(Vector2(pair[0],pair[1]))
 	# Preserve tree IDs so the same pass can be run on an updated grove.
@@ -258,6 +284,8 @@ func _initialize():
 			quit(1)
 			return
 		changed+=1
+	changed+=canopy.settle(self)
+	var resized=canopy.grow(grove,points,sites)
 	grove.set_meta("sites",sites)
 	var blocks=[]
 	var removed=0
@@ -287,7 +315,7 @@ func _initialize():
 	# Do not reserialize unchanged committed resources on a repeat bake.
 	var save=OK
 	var save_beds=OK
-	if changed or input!="res://nature":
+	if changed or resized or input!="res://nature":
 		save=ResourceSaver.save(grove,GROVE,ResourceSaver.FLAG_COMPRESS)
 	if dirty or removed or input!="res://nature":
 		save_beds=ResourceSaver.save(garden,BEDS,ResourceSaver.FLAG_COMPRESS)

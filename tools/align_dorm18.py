@@ -1,4 +1,4 @@
-"""Residence entrances in campus metres. See references/dorm18.md.
+"""Residence entrances in campus metres. See references/dorm18.md and doors26.md.
 
 Anchor the retrofit to the actual roof slab of each vestibule, not to
 the displaced roof icons on the oblique map. b's outward normal is -Y.
@@ -40,7 +40,7 @@ def glyph(letter):
     return xyz,faces
 
 
-def portal(b,title,group,number,f,style):
+def portal(b,title,group,number,style):
     gold,bronze,brown,blue,sand,gray,ivory,aqua,light,blush,stone=style
     south=group=='南'
     wen=group=='文'
@@ -49,7 +49,7 @@ def portal(b,title,group,number,f,style):
     depth=-1.14 if south else (-.46 if wen else -1.04)
     w=7.92 if south else (5.8 if wen else 10.14)
     wide=north or (south and number==7)
-    if south and number==7 and f: w=10.38
+    if south and number==7: w=10.38
     height=3.58 if south else (3.30 if wen else 3.72)
     glass_span=5.16 if south else (4.62 if wen else 6.12)
     face=1.64 if south else (1.58 if wen else 2.33)
@@ -76,7 +76,7 @@ def portal(b,title,group,number,f,style):
             b.tube((s*6.58, .706,.27),(s*6.58,.706,19.80),.074,ivory)
             for z in range(1,20,4):
                 b.tube((s*6.58,.706,z),(s*6.58,.706,z+.059),.09,bronze)
-    elif south and number==7 and f:
+    elif south and number==7:
         # The two-storey central return within the grey courtyard.
         b.box(0,0,3.735,11.16,3.48,.38,wall)
         b.box(0,1.15,5.19,12.27,1.89,3.09,wall)
@@ -196,8 +196,122 @@ def north_blocks(style):
         b.at(*p,rotation)
         b.flat(0,-5.61,.071,8.80,11.38,paving)
         for k in (-1,1):b.flat(k*4.068,-5.61,.077,.129,11.38,gray)
-        portal(b,title,'北',number,True,style)
+        portal(b,title,'北',number,style)
         b.finish()
+
+
+# (building number, roof centre, outward XY normal, length to the public walk).
+# Positions are campus metres. Map Y increases south. Geometry anchors are
+# checked against these numbers again after the original wing recipe runs.
+NANYUAN = {
+    1: (-312.69, 974.87, -.168, -.986, 8.6),
+    2: (-203.94, 954.42, -.134, -.991, 14.1),
+    3: (-296.82, 1071.25, -.197, -.980, 15.1),
+    4: (-171.39, 1050.87, -.182, -.983, 12.3),
+    5: (-271.59, 1161.70, -.174, -.985, 6.5),
+    6: (153.33, 1021.58, -.514, -.858, 19.4),
+    7: (-68.54, 994.78, .345, .939, 9.4),
+    8: (-69.86, 1013.61, -.215, -.977, 5.3),
+    9: (22.66, 979.89, -.230, -.973, 11.4),
+}
+
+
+def on_approach(x, y):
+    """Leave room for pedestrians and for reading the sign across the road."""
+    for a,b,u,v,length in NANYUAN.values():
+        dx,dy=x-a,y-b
+        if -1.<dx*u+dy*v<max(12.,length+1.) and abs(dx*v-dy*u)<3.25:
+            return True
+    return False
+
+
+def rebuild_nanyuan(south):
+    """Re-run the original mitred wings, retaining exactly one door per hall.
+
+    Choosing the vestibule at window-generation time fills all former door
+    openings and suppresses windows at the new positions. The assembly also
+    regenerates its canopy, landing, lamps and three collision-indexed steps.
+    Preserve the already realigned streets, auxiliary blocks and mesh owners.
+    """
+    import gym
+    import re
+
+    # gym._wing uses a stable seed for each distinct run of walls.
+    # Each item maps a wing seed to the span index and exposed side of it.
+    entrances={1:{0:1}, 4:{0:-1}, 6:{0:1}, 8:{0:1},
+               9:{1:1}, 10:{1:1}, 11:{1:1}, 12:{1:1}, 14:{1:1}}
+    original=gym._wing
+
+    def revised(batch,*args,**kwargs):
+        if batch.name.split(' · ')[1] in south:
+            kwargs['vestib']=entrances.get(kwargs['seed'],{})
+        original(batch,*args,**kwargs)
+
+    materials={m.name:m for m in bpy.data.materials}
+    try:
+        gym._wing=revised
+        rebuilt=gym.dorms()
+    finally:
+        gym._wing=original
+    replaced=set()
+    for obj in rebuilt:
+        name=re.sub(r'\.\d{3}$','',obj.name)
+        key=name.split(' · ')[1]
+        if key in south:
+            owner=bpy.data.objects[name]
+            assert owner!=obj and key not in replaced,name
+            old=owner.data
+            for i,m in enumerate(obj.data.materials):
+                obj.data.materials[i]=materials[re.sub(r'\.\d{3}$','',m.name)]
+            owner.data=obj.data
+            if old.users==0:bpy.data.meshes.remove(old)
+            owner.data.name=name
+            replaced.add(key)
+        mesh=obj.data
+        bpy.data.objects.remove(obj,do_unlink=True)
+        if mesh.users==0:bpy.data.meshes.remove(mesh)
+    assert replaced==set(south),replaced
+    bpy.context.view_layer.update()
+
+
+def panelled_facade(bm,mesh):
+    """Dark ground floor and ash-grey panels on Nanyuan 7–9.
+
+    Split only the solid wall faces, including the sawtooth returns. Windows,
+    mullions, reflective glass, gutters and the roof seals stay independent.
+    No coplanar skin over the old finish and no change to the footprints.
+    """
+    wallids={i for i,m in enumerate(mesh.materials)
+             if m.name.startswith(('宿舍白釉砖','宿舍细灰缝'))}
+    trim={i for i,m in enumerate(mesh.materials) if m.name.startswith('宿舍白釉砖')}
+    cement={i for i,m in enumerate(mesh.materials) if m.name.startswith('水泥面')}
+    upper=len(mesh.materials)
+    mesh.materials.append(PANELS[0])
+    mesh.materials.append(PANELS[1])
+    walls=[]
+    for f in bm.faces:
+        if f.material_index in cement and f.normal.z>.99 and f.calc_area()>60.:
+            # The exposed plinth is below the knee, not as high as the sill.
+            if abs(f.calc_center_median().z-1.02)<.001:
+                for v in f.verts:v.co.z=.44
+        if f.material_index not in wallids or abs(f.normal.z)>.01:continue
+        z=[v.co.z for v in f.verts]
+        if min(z)>.26 or max(z)<6.5 or f.calc_area()<5.:continue
+        f.material_index=upper
+        walls.append(f)
+    assert walls,mesh.name
+    edges={e for f in walls for e in f.edges}
+    bmesh.ops.bisect_plane(bm,geom=walls+sorted(edges,key=lambda e:e.index),dist=.0001,
+                           plane_co=(0.,0.,3.14),plane_no=(0.,0.,1.))
+    for f in bm.faces:
+        if f.material_index==upper and f.calc_center_median().z<3.14:
+            f.material_index=upper+1
+        elif f.material_index in trim:
+            # The original recipe also used the old glazed brick for jambs,
+            # parapets and narrow window trim. Finish the deep door reveals
+            # to match the dark plinth, and keep the other returns light.
+            dark=f.calc_center_median().z<3.26 and f.calc_area()>4.
+            f.material_index=upper+int(dark)
 
 
 def existing(group,idx,ob,style):
@@ -212,6 +326,13 @@ def existing(group,idx,ob,style):
         m.vertices.foreach_get('co',old.ravel())
         remove=[]
     for f in m.polygons:
+        # New brickwork follows both faces of every wing. Retire the
+        # redundant 2.86 m concrete strips (the old top was 1–3 mm below
+        # the brick surface). Both faces of each box use distinct vertices.
+        if south and abs(f.normal.z)>.99 and (.025<f.center.z<.027 or .085<f.center.z<.087):
+            if m.materials[f.material_index].name.startswith('火烧花岗岩'):
+                remove.extend(f.vertices)
+                continue
         if f.normal.z<.98 or abs(f.center.z-z)>.012 or abs(f.area-target)>.05:continue
         x,y,_=f.center
         if not south and idx==9 and y<840:continue
@@ -236,7 +357,9 @@ def existing(group,idx,ob,style):
             gone=np.flatnonzero((abs(u)<2.58)&(v>.91)&(v<1.19)&(h>.24)&(h<2.96))
             if len(gone)!=120:raise RuntimeError('Check original door geometry: '+label)
             remove.extend(gone.tolist())
-        front=(not south or num!=7 or y>990)
+            px,py,nx,ny,length=NANYUAN[num]
+            assert abs(x-px)<.015 and abs(y-py)<.015,(label,x,y)
+            assert abs(sin(a)-nx)<.002 and abs(-cos(a)-ny)<.002,(label,a)
         if group=='文':
             b.flat(0,-5.44,.091,8.26,11.65,paving)
             for s in (-1,1):
@@ -246,15 +369,12 @@ def existing(group,idx,ob,style):
                     v=-1.41-1.33*j
                     b.tube((s*3.79,v,.27),(s*3.79,v,.56),.141,brown,8,.193)
                     b.ball(s*3.79,v,.59,.219,.197,.124,blush if j%2 else gold,7,3)
-        elif num in (4,7,8):
-            # A short, centred connector below the existing red landing,
-            # clipped back at the road edge by the shared paving pass.
-            # The eighth residence sits further back from the kerb.
-            length=7.3 if num==8 else 4.8
-            b.flat(0,-4.53-length*.5,.103,5.20,length,paving)
-        elif (num in (1,2,3,5,6,9)) and (num!=9 or x>89):
-            b.flat(0,-5.3,.084,5.20,9.00,paving)
-        portal(b,label,group,num,front,style)
+        elif south and num not in (6,9):
+            # Six and nine meet the new continuous brick courts directly.
+            # Leave the original red apron and the high treads untouched.
+            # walk17 clips the flat connector back to the road edge.
+            b.flat(0,-(4.53+length)*.5,.103,5.20,length-4.53,paving)
+        portal(b,label,group,num,style)
         b.finish()
         count+=1
     if south and remove:
@@ -262,6 +382,9 @@ def existing(group,idx,ob,style):
         bm.from_mesh(m)
         bm.verts.ensure_lookup_table()
         bmesh.ops.delete(bm,geom=[bm.verts[i] for i in remove],context='VERTS')
+        if idx in (7,8,9):
+            bm.edges.index_update()
+            panelled_facade(bm,m)
         bm.to_mesh(m)
         bm.free()
         m.update()
@@ -269,6 +392,9 @@ def existing(group,idx,ob,style):
 
 
 def apply(root):
+    global PANELS
+    PANELS=(mat('南苑 · 银灰石立板','d0cec5',.74,noise='e1dfd6',scale=8,bump=.003),
+            mat('南苑 · 深灰石立板','616164',.65,noise='737477',scale=8,bump=.003))
     style=(mat('公寓 · 铜字','f4ce85',.29,.52),mat('公寓 · 深古铜铝板','514338',.37,.45),
            mat('公寓 · 绛色门楣','692825',.44,.30),mat('公寓 · 蓝色搪瓷','1b3658',.48),
            mat('公寓 · 暖色砂岩','d7c6aa',.73,0,'f9e5cb',4,.008),
@@ -279,15 +405,18 @@ def apply(root):
     north_blocks(style)
     south={'六公寓':6,'双院公寓':9,'围合公寓':8,'北侧灰楼':7,'南排连院':5,
            '组团 1':2,'组团 2':1,'组团 3':4,'组团 4':3}
+    rebuild_nanyuan(south)
     total=0
     for obj in list(bpy.context.scene.objects):
         if obj.name.startswith('南苑 · ') and obj.name.split(' · ')[1] in south:
-            total+=existing('南',south[obj.name.split(' · ')[1]],obj,style)
+            count=existing('南',south[obj.name.split(' · ')[1]],obj,style)
+            assert count==1,obj.name
+            total+=count
         elif obj.name.startswith('中区 · 生活组团 '):
             total+=existing('文',int(obj.name[-1]),obj,style)
         elif obj.name.startswith('中区 · 南排宿舍'):
             total+=existing('文',9,obj,style)
-    assert total==37,total
+    assert total==18,total
     print('Residence portals:',total+4,'buildings: 22')
 
 # Custom Wei stele outlines. 1000 units per square, clockwise Y down.

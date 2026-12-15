@@ -34,6 +34,28 @@ func walk(dest:Vector2,label:String)->bool:
 			return false
 	return true
 
+func resident_walks():
+	# Sample the live return arcs too, not just the centreline on the map.
+	var seen:={}
+	var samples:=0
+	for w in game.extras._walkers:
+		if w.pin<61 or w.pin>69 or seen.has(w.pin):continue
+		seen[w.pin]=true
+		var length:float=2.*(w.line+PI*w.radius)
+		var count:=ceili(length/.19)
+		var prev:=Vector3.INF
+		for j in count+1:
+			var p:Vector3=w.sample(length*j/count).origin
+			p.y=game.town.level(p)
+			samples+=1
+			if game.town.surface(p)!=3 or not game.extras._clear(p,game.town) \
+					or (prev.is_finite() and absf(p.y-prev.y)>=.11):
+				fail("Resident route %d interrupted at %s"%[w.pin,p])
+				break
+			prev=p
+	if seen.size()!=9:fail("Expected nine Nanyuan routes")
+	print("Resident routes=",seen.size()," samples=",samples)
+
 func run():
 	game=load("res://campus.tscn").instantiate()
 	root.add_child(game)
@@ -47,19 +69,34 @@ func run():
 	game.set_wheels(false)
 	await physics_frame
 	var seen:={}
+	resident_walks()
+	var south_only:=OS.get_cmdline_user_args().has("--south-only")
 	for row in Atlas.NAMES:
 		var name:String=row[0]
 		if not name.ends_with("公寓") or name.length()!=5:continue
+		if south_only and not name.begins_with("南苑"):continue
 		var a:=Vector2(row[1],row[2])
 		var target:=Vector2(row[3],row[4])
 		var direction:=a.direction_to(target)
 		var zone=game.hud.zone_at(a)
 		if zone<0 or game.hud.zones[zone][2]!=name:fail(name+" incorrect HUD address")
-		if name in ["南苑四公寓","南苑七公寓","南苑八公寓"]:
+		if name.begins_with("南苑"):
+			var toward_door:= -1. if name=="南苑七公寓" else 1.
+			if direction.y*toward_door<.8:fail(name+" incorrect facade")
+			var shift:float=game.travel_to(a,atan2(-direction.x,direction.y))
+			if shift<0. or shift>.02:fail(name+" could not arrive at the actual pin")
+			# Three treads, checked at centre and either side of the door.
+			for side in [-1.8,0.,1.8]:
+				var prev:=-INF
+				for k in 3:
+					var p:=target+direction*(.4*k)+direction.orthogonal()*float(side)
+					var tread:Vector2=game.town.paths.sample(at(p))
+					if tread.y!=3. or tread.x-prev<.08:fail(name+" missing step at "+str(p))
+					prev=tread.x
 			# Stop at the start of the flight. The higher steps live in
 			# the tread index and are not part of the survey texture.
 			for k in range(1,int((a.distance_to(target)-2.5)*4.)):
-				if game.town.surface(at(a+direction*k*.25))==1:
+				if game.town.surface(at(a+direction*k*.25)) not in [2,3]:
 					fail(name+" missing path")
 					break
 		game.avatar.velocity=Vector3.ZERO
@@ -74,7 +111,8 @@ func run():
 		beyond.y=game.avatar.position.y
 		if game.clear_segment(game.avatar.position,beyond):fail(name+" missing door")
 		walk(a,name)
-	if seen.size()!=22:fail("Expected 22 unique residence halls")
+	var expected:=9 if south_only else 22
+	if seen.size()!=expected:fail("Expected %d unique residence halls"%expected)
 	print("Residence pins=",seen.size()," ticks=",ticks," errors=",errors)
 	game.queue_free()
 	await create_timer(.2).timeout

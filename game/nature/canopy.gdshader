@@ -15,6 +15,7 @@ varying float tint;
 varying float blade;
 varying float transmission;
 varying float lower_bark;
+varying float chalk_height;
 varying flat float form;
 varying float sky_facing;
 varying float sunward;
@@ -56,7 +57,22 @@ void vertex(){
 		}
 		// Individual growth habit, continuous in both mesh levels. Anchor
 		// the bole while letting the leader lean and the outer tips fan out.
+		float avenue = floor(INSTANCE_CUSTOM.b*.5);
+		chalk_height = 4.;
 		float habit = smoothstep(1.75,9.6,VERTEX.y);
+		if(avenue>.5){
+			// Grow towards the light over the lane. Keep roots, first branches
+			// and collision aligned, also on the intermediate and distant models.
+			vec2 compass=vec2(mod(avenue-1.,3.),floor((avenue-1.)/3.))-1.;
+			vec3 direction=vec3(compass.x,0.,compass.y)/max(1.,length(compass));
+			VERTEX.xz+=(direction*mat3(MODEL_MATRIX)).xz*(habit*(.79+.081*seed));
+			// Keep the flare of the root plate in its bed when the mature
+			// crown spreads. Leave the bole inside the trunk collider unchanged.
+			float root=1.-smoothstep(.12,.66,VERTEX.y);
+			VERTEX.xz*=1.-.45*root*smoothstep(.24,.70,length(VERTEX.xz));
+			// Measure whitewash from grade, independent of the tree's scale.
+			chalk_height=VERTEX.y*length(MODEL_MATRIX[1].xyz)-1.09-.067*seed;
+		}
 		float fan = sin(seed*4.71 + VERTEX.y*.63);
 		float lean = cos(seed*3.95+origin.z*.133);
 		VERTEX.xz *= 1.+vec2(fan,lean)*(.067+.032*habit);
@@ -83,7 +99,7 @@ void vertex(){
 			blade = clamp(.52+flutter*.065+.34*tip,0.,1.);
 		}
 		VERTEX += (vec3(-.84,0.,.39) * mat3(MODEL_MATRIX)) * (gust * cap * sway);
-		COLOR.rgb *= INSTANCE_CUSTOM.rgb-vec3(form*2.,0.,0.);
+		COLOR.rgb *= INSTANCE_CUSTOM.rgb-vec3(form*2.,0.,avenue*2.);
 		tint = smoothstep(1.2,10.,VERTEX.y);
 	}
 }
@@ -115,6 +131,12 @@ void fragment(){
 		ALBEDO = (bark*.89+vec3(.019,.015,.012))*COLOR.rgb*(1.-tint*.2);
 		// Dark green moisture and moss settle in the hollows at ground level.
 		ALBEDO *= mix(vec3(1.),vec3(.52,.68,.39),lower_bark*(.69+clamp(bark.g,0.,.30)));
+		// Broken lime coating on the roadside trunks observed in the May
+		// panoramas. Let it recede before the crossed crown images blend in.
+		float wash=(1.-smoothstep(-.03,.026,chalk_height+.14*(bark.g-.17)))
+			*(1.-smoothstep(55.,84.,shade_distance));
+		vec3 lime=vec3(.58,.56,.52)*clamp(.61+1.42*bark.g,.62,1.20);
+		ALBEDO=mix(ALBEDO,lime*(1.-.47*lower_bark),.84*wash);
 		float frost=campus_season.w*smoothstep(.32,.82,sky_facing+.56*bark.g);
 		ALBEDO=mix(ALBEDO*vec3(1.-.24*campus_air.x),vec3(.64,.71,.82),frost*.92);
 		ROUGHNESS=.86-.29*campus_air.x;

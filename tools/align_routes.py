@@ -7,6 +7,7 @@ from pathlib import Path
 import bmesh
 import court_layout
 import yifu25
+import roads26
 import bpy
 import numpy as np
 from core import Batch, asphalt, assets, line, mat, paving, plinth, sidewalk, silver, steel, yellow
@@ -209,9 +210,12 @@ def network():
     from streets17 import amend
     from streets24 import correct
     import garden25, beiyuan25
-    return beiyuan25.amend(garden25.amend(yifu25.amend(correct(amend(roads)))))
+    for update in (amend,correct,yifu25.amend,garden25.amend,beiyuan25.amend,roads26.amend):
+        roads=update(roads)
+    return roads
 
 def streets(routes,root):
+    from align_dorm18 import on_approach
     edges=[]
     layers=[]
     crossings=[]
@@ -228,18 +232,27 @@ def streets(routes,root):
     owner=np.array(owner);radii=np.array(radii)
     starts=np.array(starts);extent=np.array(ends)-starts
     inv=1/(extent**2).sum(axis=1)
+    walk_widths=[1.87 if w>=7.4 else 1.34 for name,w,pts in routes]
+    turns=roads26.elbow(routes,curves,walk_widths)
     for i,((name,w,_),(p,n,d)) in enumerate(zip(routes,curves)):
         z=.039+i*.00046 if i<52 else .042+(i-52)*.00039
         if name=='文苑路':z=.0472  # level crossing on Mingzhi Road
         r=w/2
-        sidewalk_width=1.87 if w>=7.4 else 1.34
+        sidewalk_width=walk_widths[i]
         if name=='体育场北侧':
             np.column_stack((p,n)).astype('<f4').tofile(root/'qa'/'mingzhi.xy')
+        def cap(width):
+            if i not in turns:return p
+            index,road_corner,walk_corner=turns[i]
+            adjusted=p.copy()
+            adjusted[index]=(road_corner if width==r else walk_corner)+n[index]*width
+            return adjusted
         def contour(width):
-            return np.concatenate([p-n*width,(p+n*width)[::-1]]).round(5).tolist()
+            path=cap(width)
+            return np.concatenate([path-n*width,(path+n*width)[::-1]]).round(5).tolist()
         layers.append([name,z,contour(r),contour(r+sidewalk_width),w>=7.4])
 
-        ribbon(b,p,n,-r,r,z,asphalt)
+        ribbon(b,cap(r),n,-r,r,z,asphalt)
         # Remove markings and curbs inside crossing lanes, including T junctions.
         candidates=np.flatnonzero((owner!=i)&((starts>p.min(0)-22)&(starts<p.max(0)+22)).all(1))
         mid=(p[:-1]+p[1:])*.5
@@ -256,7 +269,7 @@ def streets(routes,root):
             pieces=np.column_stack((edge[:-1],edge[1:],-sign*(n[1:]+n[:-1])*.5*[1,-1],
                                     np.full(len(free),z),np.full(len(free),w)))
             edges.append(pieces[open_lane])
-            if w>=6.2:
+            if w>=6.2 and name!=roads26.COURT_ROAD:
                 k=sign*(r-.225)
                 ribbon(b,p,n,k-.055,k+.055,z+.01,line,open_lane)
         def pose(u):
@@ -266,11 +279,17 @@ def streets(routes,root):
             pt=p[j]+t*(u-d[j])/(d[j+1]-d[j])
             b.at(*pt,0.,a)
             return j
-        if w>=7.25:
+        if name==roads26.LAKE_STUB:
+            # The narrow approach crosses the foot traffic along Mingzhi.
+            pose(d[-1]-8.)
+            crossings.append([b.tr(0,-r-2)[:2],b.tr(0,r+2)[:2]])
+            for k in range(8):
+                b.flat(0,(k-3.5)*.75,z+.016,2.93,.397,line)
+        if w>=7.25 or name==roads26.COURT_ROAD:
             for u in np.arange(4.5,d[-1]-3.,7.6):
                 j=pose(u)
                 if free[j]>5.:b.flat(0,0,z+.012,3.61,.125,yellow)
-        if w>=7 and d[-1]>50:
+        if (w>=7 or name==roads26.COURT_ROAD) and d[-1]>50:
             for j in range(1,len(free)):
                 if not free[j-1]<=4.<free[j]:continue
                 if d[j]<5. or d[j]>d[-1]-5.:continue
@@ -284,8 +303,16 @@ def streets(routes,root):
             # The gate drive flares into the library junction. No pole or
             # separate foundation on this short approach between crossings.
             if name==yifu25.DRIVE and d[-1]-u<36.:continue
+            if name==roads26.COURT_ROAD and abs(roads26.local(b.origin)[0])<15.:continue
             h=7.54 if w>=7 else 5.78
             s=r+.245
+            # Slide the complete light along its original kerb. Never put
+            # the mast or its shadow directly in front of a residence door.
+            if on_approach(*b.tr(0,s)[:2]):
+                for shifted in (u+6.8,u-6.8):
+                    if shifted<5. or shifted>d[-1]-5.:continue
+                    if free[pose(shifted)]>=6.8 and not on_approach(*b.tr(0,s)[:2]):break
+                else:continue
             b.tube((0,s,0),(0,s,h),.083,steel,6,.046)
             b.tube((0,s,h),(0,s-1.31,h+.4),.043,steel,5)
             b.box(0,s-1.46,h+.39,.31,.93,.11,silver)
@@ -415,6 +442,7 @@ def apply(root):
     bulb=mat('路灯 · 乳白玻璃','efe1cb')
     roads=network()
     streets(roads,root)
+    roads26.finish()
     from align_beiyuan import landscape
     landscape()
     courts()

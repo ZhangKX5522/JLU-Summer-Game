@@ -46,7 +46,7 @@ func set_climate(season:Vector4,_air:Vector4) -> void:
 	if _sculptures:_sculptures.set_winter(season.w)
 	_fall.visible=season.x+season.z>.002
 
-func _plant(p:Vector3,size:Vector3,angle:float,kind:int,form:int):
+func _plant(p:Vector3,size:Vector3,angle:float,kind:int,form:int,avenue:int=0):
 	var key:=_key(p)
 	if not _sectors.has(key):
 		var s:=Sector.new()
@@ -60,6 +60,9 @@ func _plant(p:Vector3,size:Vector3,angle:float,kind:int,form:int):
 	var bias:=sin(angle*12.+p.z*.307)
 	# Store the form ID in the upper bits of the per-instance red gain.
 	item.hue=Color(2.*form+.981+.192*bias,.96+.106*bias,.963-.134*bias,sin(p.x-p.z)*1.75)
+	# Encode local avenue treatment in the unused integral part of blue.
+	# The same tree, phase and growth direction feed every detail level.
+	item.hue.b+=2.*avenue
 	item.radius=clampf(.184*maxf(size.x,size.z),.115,.306)
 	sector.trees.append(item)
 
@@ -79,6 +82,8 @@ func _ready() -> void:
 	var town = host.get("town") if "town" in host else null
 	if town != null and not town.has_method("rise"):town = null
 	var data: PackedFloat32Array = TREE_BANK.get_meta("sites")
+	var avenues:PackedByteArray=TREE_BANK.get_meta("avenues26",PackedByteArray())
+	if avenues.is_empty():avenues.resize(data.size()/8)
 	for j in range(0,data.size(),8):
 		var p := Vector3(data[j],data[j+1],data[j+2])
 		if town != null:p.y += town.rise(p)
@@ -89,7 +94,7 @@ func _ready() -> void:
 				form=Form.PINE
 			elif p.x> -264. and p.x< -239. and p.z< -958. and p.z> -990. and data[j+4]<1.:
 				form=Form.FRUIT
-		_plant(p,Vector3(data[j+3],data[j+4],data[j+5]),data[j+6],kind,form)
+		_plant(p,Vector3(data[j+3],data[j+4],data[j+5]),data[j+6],kind,form,avenues[j>>3])
 	add_child(_fall)
 	if town and town.has_method("level"):
 		for site in preload("res://nature/orchard.gd").sites():
@@ -168,7 +173,7 @@ func _rebuild(s: Sector) -> void:
 			mm.use_custom_data = true
 			batch.multimesh = mm
 			batch.material_override = _material
-			batch.extra_cull_margin = .86
+			batch.extra_cull_margin = 3.65 # leader lean, tall crown sway and gusts
 			if id%3 == 2:batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(batch)
 			s.batches[id] = batch
