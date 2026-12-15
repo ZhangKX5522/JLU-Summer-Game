@@ -23,6 +23,7 @@ python3 tools/relocate17.py
 python3 tools/landforms.py
 G="${G:-/Applications/Godot.app/Contents/MacOS/Godot}"
 "$G" --headless --path game --script "$PWD/tools/grounds.gd"
+python3 tools/camera28.py
 python3 tools/treebase.py
 python3 tools/atlas.py
 mkdir -p tools/heritage/stage/heritage

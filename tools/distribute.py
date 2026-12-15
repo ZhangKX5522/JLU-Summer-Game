@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '2.7.0'
+VERSION = '2.8.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 花园与庭院'
-NOTES = Path('references/release-2.7.md')
+TITLE = f'JLU Campus {TAG} ｜ 御风'
+NOTES = Path('references/release-2.8.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -96,9 +96,16 @@ WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
 靠近单车或座椅按 E 或 F 交互，再按一次下车或起身。
 骑行时 W 加速，A / D 转向，S 减速或后退，空格刹车。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
-本版新增「鼎新大讲堂」和「中心体育馆东侧花园」两处地图落点。
 B 开关配乐，环境声仍会播放。H 显示或隐藏界面，F11 切换全屏。
 Esc 打开暂停菜单。以上为默认操作，可在「游戏设置」中按 Tab 切换到「键位调整」。
+
+无人机
+按 V 起飞，再按 V 回到角色身边。WASD 平飞，E / Q 或 PgUp / PgDn 上升和下降。
+按住 Shift 加速，Ctrl 慢飞。按鼠标中键切换定速巡航，按空格刹停。
+鼠标或方向键控制云台，滚轮变焦，F 回正。按 H 可以收起界面。
+把地标放到画面中央，单击右键锁定，再按 A 或 D 环绕。再点一次右键解除锁定。
+飞行时按 M 通过地图移动无人机，角色留在原处。按 P 从空中机位进入摄影工作室。
+离校园过远时，向外的速度会逐渐减小。顺着引导转向校内即可继续游览。
 
 吉大漫游手册
 按 J 拆开《那年清湖的雪》。把旧照夹进取景框，循照片找回当年的位置、视角和光线。
@@ -117,7 +124,7 @@ Shift 加速，Ctrl 微调。滚轮变焦，左键单击景物对焦。Home 重�
 「延时」可以拍昼夜或四季。想移动镜头，先在起点按「加入机位」，再移到终点重复一次。
 可依次加入 2 至 6 个机位。选好时长和画质后点「预览影片」，在「延时」页按 Enter 导出。
 影片为无声 AVI（MJPEG，24 帧/秒）。初次建议选 3 秒、720p。渲染中按 Esc 取消。
-空闲时按 P 或 Esc 返回人物身边。本次漫游沿用摄影时选定的季节、天气和时刻。
+空闲时按 P 或 Esc 退出摄影工作室。本次漫游沿用摄影时选定的季节、天气和时刻。
 
 相册与记忆地图
 照片与影片默认保存到系统图片目录下的 JLU Campus 文件夹，点「相册」再点「打开目录」查看。

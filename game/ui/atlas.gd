@@ -82,9 +82,6 @@ const NAMES=[
 	["鼎新大讲堂",154.,224.,122.,224.],
 	["中心体育馆东侧花园",-525.,968.85,-525.,957.],
 ]
-# Outline follows the playable main campus. Reject the horizon and disconnected
-# contextual buildings. Building and water safety are checked separately.
-const BORDER=[Vector2(366,-37),Vector2(-363,-39),Vector2(-547,459),Vector2(-1164,628),Vector2(-1532,1005),Vector2(-1378,1319),Vector2(-492,1263),Vector2(-324,1247),Vector2(208,1130),Vector2(278,569)]
 var game
 var center=OVERVIEW
 var scale_map=.511
@@ -135,9 +132,11 @@ func _ready():
 	hide()
 
 func player()->Vector2:
-	return Vector2(game.avatar.position.x,-game.avatar.position.z)
+	var eye:Vector3=game.cam.position if game.flight.active else game.avatar.position
+	return Vector2(eye.x,-eye.z)
 
 func show_chart():
+	if game.flight.active:game.flight.hover()
 	was_captured=Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	game.request=false
@@ -198,10 +197,10 @@ func choose(i:int):
 func confirm():
 	if not chosen:
 		warning="请先选择地图位置或地标"
-	elif not Geometry2D.is_point_in_polygon(spot,PackedVector2Array(BORDER)):
+	elif game.boundary.distance_out(Vector3(spot.x,0,-spot.y))>game.boundary.BEGIN:
 		warning="该位置在校园范围外"
 	else:
-		var look=game.yaw
+		var look=game.flight.yaw if game.flight.active else game.yaw
 		if pick>=0:
 			var direction=Vector2(NAMES[pick][3],NAMES[pick][4])-spot
 			look=atan2(-direction.x,direction.y)
@@ -395,7 +394,12 @@ func _draw():
 		draw_dashed_line(me,aim,Color(GOLD,.65),2.,7.)
 		draw_circle(aim,23.,GOLD,false,2.6,true)
 		if pick<0:draw_circle(aim,5.,GOLD,true,-1,true)
-	var dir=Vector2(sin(game.yaw),cos(game.yaw))
+	var heading:float=game.flight.yaw if game.flight.active else game.yaw
+	if game.flight.active:
+		var home=screen(Vector2(game.avatar.position.x,-game.avatar.position.z))
+		draw_circle(home,12,INK,true,-1,true)
+		draw_circle(home,26 if home.distance_to(me)<32. else 8,GOLD,false,3,true)
+	var dir=Vector2(sin(heading),cos(heading))
 	draw_circle(me,16,INK,true,-1,true)
 	draw_circle(me,22,Color(MINT,.34),true,-1,true)
 	draw_colored_polygon(PackedVector2Array([me+dir*17,me+dir.rotated(2.42)*14,me-dir*6,me+dir.rotated(-2.42)*14]),MINT)
@@ -413,7 +417,7 @@ func _draw():
 	box(CLOSE,Color("2a3b3f"))
 	var close_text=Bindings.label("map")+"   关闭"
 	text_at(CLOSE.get_center().x-CN.get_string_size(close_text,0,-1,21).x*.5,65,close_text,CN,21,WHITE)
-	text_at(73,178,"快速传送",CN,27,WHITE)
+	text_at(73,178,"无人机移位" if game.flight.active else "快速传送",CN,27,WHITE)
 	text_at(314,176,"%02d – %02d  /  %d"%[first+1,mini(first+ROWS,places.size()),places.size()],NUM,21,DIM)
 	draw_line(Vector2(71,201),Vector2(407,201),Color("34494a"))
 	for row in mini(ROWS,places.size()-first):
@@ -443,6 +447,7 @@ func _draw():
 	text_at(68,1031,title if chosen else game.hud.zones[game.hud.zone][2] if game.hud.zone>=0 else "中心校区",CN,28,GOLD if chosen else WHITE)
 	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
-	text_at(504,1029,warning if warning else "传送到附近可通行的地面，骑行时单车同行",CN,20,GOLD if warning else DIM)
+	var hint:="仅移动无人机，金色圆环为起飞点" if game.flight.active else "传送到附近可通行的地面，骑行时单车同行"
+	text_at(504,1029,warning if warning else hint,CN,20,GOLD if warning else DIM)
 	box(GO,GOLD if chosen else Color("30454a"))
-	text_at(1547,1005,"ENTER    确认传送",CN,25,INK if chosen else DIM)
+	text_at(1547,1005,"ENTER    移动机位" if game.flight.active else "ENTER    确认传送",CN,25,INK if chosen else DIM)

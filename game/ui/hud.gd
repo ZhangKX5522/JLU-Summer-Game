@@ -36,6 +36,7 @@ const ZONES=[
 	[-906,676,"麦克德尔米德实验室","MacDiarmid Laboratory"],[-96,225,"鼎新图书馆","Dingxin Library"],
 	[203,993,"西南门","Southwest Gate"]]
 var game
+var instruments=preload("res://ui/flight_hud.gd").new()
 var chart:=TextureRect.new()
 var radar:=ShaderMaterial.new()
 var dial:=Control.new()
@@ -84,7 +85,9 @@ func _ready():
 func _process(dt):
 	if not visible:return
 	stamp+=dt
-	var p:Vector3=game.avatar.position
+	chart.visible=not game.flight.active
+	dial.visible=chart.visible
+	var p:Vector3=game.cam.position if game.flight.active else game.avatar.position
 	point=Vector2(p.x,-p.z)
 	var y:float=game.yaw
 	east=Vector2(cos(y),sin(y))
@@ -153,6 +156,10 @@ func draw_dial():
 	dial.draw_polyline(tri,INK,2.3,true)
 
 func _draw():
+	if game.flight.active:
+		instruments.draw(self)
+		return
+	instruments.edge(self)
 	var w=size.x
 	var h=size.y
 	var right=w-69.
@@ -183,6 +190,11 @@ func _draw():
 	var edge=right-camera_width-5.
 	box(Vector2(edge-bw,107),Vector2(bw,35),GLASS,16)
 	txt(Vector2(edge-15.,131),book_hint,CN,18,SUN if game.folio.journal.unread else PAPER,2,false)
+	var pilot:=Bindings.label("flight")+"  无人机"
+	var pilot_width:=CN.get_string_size(pilot,0,-1,18).x+31.
+	var slot=edge-bw-11.
+	box(Vector2(slot-pilot_width,107),Vector2(pilot_width,35),GLASS,16)
+	txt(Vector2(slot-15,131),pilot,CN,18,MINT,2,false)
 	if game.folio.journal.unread:draw_circle(Vector2(edge-5,111),4.5,SUN)
 	if game.folio.journal.unread and game.folio.journal.pages.is_empty() and game.clock<15.:
 		var fade=smoothstep(2.,2.6,game.clock)*(1.-smoothstep(13.,15.,game.clock))

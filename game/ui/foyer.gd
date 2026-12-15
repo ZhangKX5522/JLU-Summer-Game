@@ -182,7 +182,7 @@ func settings():
 			var action:String=Keys.ACTIONS.keys()[i]
 			var listen:bool=listening==action
 			label(Keys.ACTIONS[action],left+32,bottom-25,26,col)
-			var keybox:=Rect2(r.end.x-160,r.position.y+11,127,48)
+			var keybox:=Rect2(r.end.x-160,r.position.y+7,127,48)
 			line_box(keybox,JADE if listen else Color(col,.56))
 			label("按下新键" if listen else Keys.label(action),keybox.position.x,bottom-26,23,JADE if listen else col,TEXT,127,CENTER)
 		else:
@@ -197,7 +197,7 @@ func settings():
 			"让画面更新跟随显示器刷新，减少画面撕裂。",
 			"同时调节环境声、配乐和交互音效。",
 			"关闭配乐后，校园环境声仍会播放。",
-			"调节步行和骑行时鼠标转动镜头的速度。"]
+			"调节步行和骑行时鼠标转动镜头的速度，飞行时同样生效。"]
 		track("0"+str(focus+1)+"   /   06",1163,393,24,4.,GOLD)
 		label(prefs.NAMES[focus],1163,464,35)
 		draw_multiline_string(TEXT,Vector2(1163,526),details[focus],LEFT,429,23,-1,tint(SOFT))

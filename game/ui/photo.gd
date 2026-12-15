@@ -156,12 +156,13 @@ func _ready():
 
 func enter():
 	if active or game.atlas.visible or game.waiting_for_intro:return
+	if game.flight.active:game.flight.hover()
 	active=true
 	tab=0
 	suspended=false
 	use_qe=true
 	for action in Keys.ACTIONS:
-		if action not in ["interact","alternate","brake"] and Keys.code(action) in [KEY_E,KEY_Q]:
+		if action not in ["interact","alternate","brake","descend"] and Keys.code(action) in [KEY_E,KEY_Q]:
 			use_qe=false
 	saved={
 		"pose":game.cam.transform, "angle":game.cam.fov, "lens":game.cam.attributes,
@@ -211,7 +212,7 @@ func _reset():
 	game.cam.transform=saved.pose
 	yaw=game.cam.rotation.y
 	pitch=game.cam.rotation.x
-	roll=0.
+	roll=rad_to_deg(game.cam.rotation.z) if game.flight.active else 0.
 	# A 36 mm horizontal gate. Camera3D uses vertical FOV (KEEP_HEIGHT).
 	focal=clampf(_half_height()/tan(deg_to_rad(saved.angle)*.5),WIDE,TELE)
 	depth=12.
@@ -300,7 +301,7 @@ func _process(dt):
 			var direction:=basis*Vector3(motion.x,0,motion.z)+Vector3.UP*motion.y
 			var point:Vector3=game.cam.position+direction.limit_length()*speed
 			point=point.clamp(Vector3(-1640,-8,-1790),Vector3(1030,260,88))
-			point.y=maxf(point.y,game.town.level(point)+.14)
+			point.y=maxf(point.y,game.clearance.floor_y(game,point)+.2)
 			game.cam.position=point
 			_stream()
 	queue_redraw()

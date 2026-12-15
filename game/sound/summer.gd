@@ -95,7 +95,9 @@ func pause_motion(paused: bool) -> void:
 		source.stream_paused = paused
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and Bindings.matches(event, "music"):
+	if not event is InputEventKey or not event.pressed or event.echo:return
+	if get_parent().flight.active:event=Bindings.pilot_event(event)
+	if Bindings.matches(event, "music"):
 		music_enabled = not music_enabled
 		music_changed.emit(music_enabled)
 
@@ -196,12 +198,14 @@ func step_frame(delta: float, mode: String, speed: float, gait: float, phase: fl
 		space.cue(CALLS[_bird],space._branch, _rng.randf_range(-30.0, -24.0) - moving * 4.0, _rng.randf_range(.84, 1.13))
 		_call_in = _rng.randf_range(3.9, 9.8) + (1.-_birds)*5.
 
-	if riding or _tyre.playing or _wind.playing or _hub.playing or _track.playing:
+	var wind:float=get_parent().boundary.strength(_point)
+	if riding or mode=="flight" or wind>0. or _tyre.playing or _wind.playing or _hub.playing or _track.playing:
 		_tempo = lerpf(_tempo, clampf(speed / 9.7, 0.0, 1.0) if riding else 0.0, fast)
 		var pedaling := absf(angle_difference(_last_gait, gait)) > .0001
 		var roughness := .22 if surface == 1 else (.031 if surface == 2 else .077)
 		_mix(_tyre, moving * (.143 + .129 * _tempo), fast, .64 + .94 * _tempo)
-		_mix(_wind, .218 * _tempo * _tempo, fast, .86 + _tempo * .27)
+		var airspeed:=smoothstep(0.,28.,speed) if mode=="flight" else _tempo
+		_mix(_wind, .218 * airspeed * airspeed + .19 * wind, fast, .86 + airspeed * .27)
 		_mix(_track, moving * roughness, fast, .68 + .84 * _tempo)
 		_mix(_hub, moving * (.052 if pedaling else .148), fast, .38 + _tempo * 1.41)
 	_last_mode = mode

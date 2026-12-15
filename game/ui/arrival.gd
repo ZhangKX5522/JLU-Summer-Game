@@ -56,9 +56,11 @@ func _input(event):
 		return
 	if not playing or game.atlas.visible or game.photo.active or game.folio.visible or not event is InputEventKey:return
 	if not event.pressed or event.echo:return
+	if game.flight.active:event=Bindings.pilot_event(event)
 	if Bindings.event_code(event)==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		game.request=false
+		if game.flight.active:game.flight.hover()
 		get_tree().paused=true
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		create_tween().tween_property(game.hud,"modulate:a",0.,.16)

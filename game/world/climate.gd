@@ -22,6 +22,7 @@ var ev := 0.
 var wetness:=0.
 var _iris:=1.
 var _clearing:=0.
+var _aerial_mist:=false
 var _steam:=0.
 var _late:=0.
 var weights:=Vector4(0,1,0,0)
@@ -170,8 +171,29 @@ func apply(dt:float, snap:=false):
 	env.fog_sun_scatter=.085*direct
 	var dawn:=(1.-smoothstep(.03,.33,absf(y)))*float(hour<12.)
 	env.fog_density=.00086+.00037*warm+.00108*dawn+.0039*rain+.0055*snow+.00053*night
-	# Short near-field volume catches real shadow cascades, atmospheric fog
-	# carries the far shore. Preserve a continuous fade at the cutoff.
+	# The wind thickens the horizon beyond the last street. Turning back
+	# opens the view toward campus even before the pilot flies home.
+	env.fog_sky_affect=.012
+	var horizon:=0.
+	if not _game.photo.active or _game.flight.active:
+		var observer:Vector3=_game.cam.position if _game.flight.active else _game.avatar.position
+		if _game.flight.active:
+			var aerial:=smoothstep(20.,110.,observer.y)
+			env.fog_density+=.00136*aerial
+			horizon=smoothstep(10.,73.,observer.y)
+			env.fog_sky_affect+=.22*aerial
+		var edge:float=_game.boundary.strength(observer)
+		if edge>.0:
+			var toward:float=-_game.cam.basis.z.dot(_game.boundary.inward(observer))
+			var veil:=edge*lerpf(1.,.095,smoothstep(-.42,.88,toward))
+			env.fog_density+=.016*veil
+			env.fog_sky_affect=lerpf(env.fog_sky_affect,.95,sqrt(veil))
+			horizon=maxf(horizon,sqrt(veil))
+	if horizon>0. or _aerial_mist:
+		_aerial_mist=horizon>0.
+		var sky_tint:Color=mist.srgb_to_linear()*(env.fog_light_energy/env.background_energy_multiplier)
+		env.sky.sky_material.set_shader_parameter("flight_horizon",Vector4(sky_tint.r,sky_tint.g,sky_tint.b,horizon))
+	# Short near-field volume catches real shadow cascades.
 	var volume:=_steam*.0054
 	env.volumetric_fog_enabled=volume>.000035
 	if env.volumetric_fog_enabled:

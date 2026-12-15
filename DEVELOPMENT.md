@@ -33,6 +33,24 @@
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
 
+## 2.8 御风
+
+`game/actor/flight.gd` 管理独立的飞行速度、云台、镜头和锁定点。起飞时保存原镜头，暂停角色的移动和交互。飞行中按相机位置更新附近的场景、声场与地图。地图移位先由上向下探测屋面或湖面，人物与单车留在原地。飞行高度上限为世界坐标 Y = 120 米。界面显示的离地高度按采样地表或水面计算。
+
+`game/world/camera_clearance.gd` 使用半径 0.19 米的球体扫掠。镜头与地表、水面至少相隔 0.34 米。跟随镜头沿整段摇臂采样，遇阻时收回，离开障碍后逐渐伸展。飞行镜头碰墙时保留切向分量。碰撞层掩码 8 留给相机外壳，不参与角色行走。更新建筑或水面后，用 `tools/bake.sh` 重建场景。只更新相机数据时可执行 `python3 tools/camera28.py`，从现有游戏几何和地形生成 `game/world/airspace.jlu`。压缩文件包含 226,498 个三角形和水面高度索引。
+
+`game/world/campus_boundary.gd` 按围墙和校门连线计算最近距离。外侧 32 米起逐渐削弱外向速度，保留悬停与侧移，72.5 米处有异常位移保护。轮廓调整后，在建模仓运行 `python3 tools/boundary28.py --game ../JLU-Summer-Game` 核对两端。详见[校界与航线](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/master/docs/Revision28.md)。
+
+从游戏仓库根目录运行以下专项检查。最后一条需要图形环境，可将末尾的 10 换成 1 至 9 复拍对应机位。第 10 组可追加 `--record` 保存连续环绕序列。输出在 `qa/v28/`，详见[十轮记录](references/review28.md)。
+
+```sh
+G=/Applications/Godot.app/Contents/MacOS/Godot
+for item in flight camera boundary; do
+  "$G" --headless --path game --script "$PWD/tools/check_${item}28.gd" -- --check || break
+done
+"$G" --path game --windowed --resolution 256x144 --disable-render-loop --fixed-fps 60 --disable-vsync --audio-driver Dummy --script "$PWD/tools/views28.gd" -- --check 10
+```
+
 ## 2.7 花园与庭院
 
 [实机检查记录](references/review27.md)收录本版主要机位。南苑一至四公寓之间改成两组灰砖步行广场，约 9.8 米宽的主通道两侧设低花坛，九公寓北面的林间分岔与楼外步道相接。地图增加「鼎新大讲堂」与「中心体育馆东侧花园」两个落点。场景与游戏共用[南苑平面](references/nanyuan27.md)、[两处新地标](references/sites27.md)、[外围道路与围栏](references/perimeter27.md)和[入口铺地](references/aprons27.md)的定位数据。
@@ -59,9 +77,9 @@ done
 
 ### 双平台打包与发行
 
-在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_27.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v2.7.0/` 下按提交编号区分的目录。
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_28.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v2.8.0/` 下按提交编号区分的目录。
 
-正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_27.sh`。脚本使用 [2.7 发行说明](references/release-2.7.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_28.sh`。脚本使用 [2.8 发行说明](references/release-2.8.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 
@@ -150,7 +168,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.7。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 2.8。
 
 ## 2.0 实时环境和摄影
 

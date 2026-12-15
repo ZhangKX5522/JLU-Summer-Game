@@ -76,6 +76,7 @@ func open():
 	var p=game.photo
 	if p.saving or p._preview or p.suspended or game.memories.visible:return
 	game.request=false
+	if game.flight.active:game.flight.hover()
 	restore_clock=game.climate.is_processing()
 	restore_hud=game.hud.visible
 	previous_mouse=Input.mouse_mode
@@ -120,6 +121,7 @@ func close():
 
 func _input(e):
 	var key=e is InputEventKey and e.pressed and not e.echo
+	if key and game.flight.active and not game.photo.active:e=Keys.pilot_event(e)
 	if not visible:
 		if key and Keys.matches(e,"folio"):
 			open()

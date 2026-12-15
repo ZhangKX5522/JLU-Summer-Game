@@ -3,7 +3,7 @@ extends Control
 signal accepted(action:String)
 signal changed
 const Keys=preload("res://ui/bindings.gd")
-const KEY_ROWS:=7
+const KEY_ROWS:=8
 const FIELD:=Rect2(0,0,1920,1080)
 const BACK:=Rect2(126,79,157,55)
 const DEFAULT:=Rect2(1270,883,260,61)
@@ -73,7 +73,7 @@ func rect_for(i:int)->Rect2:
 	match page:
 		"home":return Rect2(134,532+i*88,455,78)
 		"options":return Rect2(136,338+i*84,947,78)
-		"keys":return Rect2(136+(i/KEY_ROWS)*717,327+(i%KEY_ROWS)*76,680,70)
+		"keys":return Rect2(136+(i/KEY_ROWS)*717,323+(i%KEY_ROWS)*69,680,63)
 		"error","confirm":return Rect2(142+i*266,605,244,78)
 	return Rect2()
 

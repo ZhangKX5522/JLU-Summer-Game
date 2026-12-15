@@ -20,6 +20,9 @@ var photo=preload("res://ui/photo.gd").new()
 var folio=preload("res://ui/folio/book.gd").new()
 var memories=preload("res://ui/memories.gd").new()
 var swifts=preload("res://world/swifts.gd").new()
+var flight=preload("res://actor/flight.gd").new()
+var clearance=preload("res://world/camera_clearance.gd").new()
+var boundary=preload("res://world/campus_boundary.gd").new()
 var mode := "walk"
 var phase := 0.
 var clock := 0.
@@ -78,6 +81,7 @@ func _ready():
 			await get_tree().process_frame
 		build_progress=.74
 		await get_tree().process_frame
+	clearance.prepare(self)
 	add_child(trees)
 	if staged:
 		build_progress=.84
@@ -149,13 +153,18 @@ func _ready():
 	if not waiting_for_intro and not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	print("Play ready ",Time.get_ticks_msec()-launch_time,"ms")
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ready_to_play:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ready_to_play and not headless_test:
+		if flight.active:flight.hover()
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(e):
 	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if Bindings.matches(e,"photo"):
+		if flight.active:e=Bindings.pilot_event(e)
+		if Bindings.matches(e,"flight"):
+			flight.toggle(self)
+			get_viewport().set_input_as_handled()
+		elif Bindings.matches(e,"photo"):
 			request=false
 			photo.enter()
 			get_viewport().set_input_as_handled()
@@ -167,10 +176,14 @@ func _unhandled_input(e):
 		elif Bindings.matches(e,"fullscreen"):
 			var win=get_window()
 			win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		elif flight.active and not Bindings.matches(e,"hud"):
+			flight.input(self,e)
 		elif Bindings.matches(e,"interact") or Bindings.matches(e,"alternate"):
 			request=true
 		elif Bindings.matches(e,"hud") and hud:
 			hud.visible=not hud.visible
+	elif flight.active:
+		flight.input(self,e)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index==MOUSE_BUTTON_LEFT and not headless_test:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -187,6 +200,16 @@ func inform(msg:String):
 func _physics_process(dt):
 	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
 	clock+=dt
+	if flight.active:
+		message_time=maxf(0.,message_time-dt)
+		if not headless_test and (not get_window().has_focus() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED):
+			flight.hover()
+			return
+		flight.poll(self,dt)
+		photo._stream()
+		extras.update_local(dt,cam.position,town)
+		if audio:audio.step_frame(dt,"flight",flight.ground_speed,0.,0.,0,cam.position)
+		return
 	look_delay=maxf(0.,look_delay-dt)
 	message_time=maxf(0.,message_time-dt)
 	settle=maxf(0.,settle-dt)
@@ -352,6 +375,7 @@ func approach(dt:float):
 		begin("scan" if selected.is_bike else "sit")
 
 func walk(wanted:Vector3,dt:float,automatic:=false):
+	wanted=boundary.guide(avatar.position,wanted,false)
 	avatar.velocity=avatar.velocity.move_toward(wanted,dt*13.)
 	if automatic or wanted.length_squared()<.001 and avatar.velocity.length()<.11:avatar.velocity=wanted
 	avatar.velocity.y=0.
@@ -364,8 +388,7 @@ func walk(wanted:Vector3,dt:float,automatic:=false):
 func advance(dt:float)->float:
 	var old=avatar.position
 	avatar.move_and_slide()
-	avatar.position.x=clampf(avatar.position.x,-1640.,1030.)
-	avatar.position.z=clampf(avatar.position.z,-1790.,88.)
+	avatar.position=boundary.limit(avatar.position)
 	if town.surface(avatar.position)==6 and town.surface(old)!=6:
 		avatar.position=old
 		avatar.velocity=Vector3.ZERO
@@ -394,7 +417,12 @@ func ride(input:Vector2,dt:float):
 	heading+=rate*dt
 	lean=lerpf(lean,clampf(atan(rate*speed/9.81)*.47,-.35,.35),1.-exp(-dt*6.))
 	avatar.rotation.y=heading
-	avatar.velocity=-avatar.basis.z*speed
+	var travel:Vector3=boundary.guide(avatar.position,-avatar.basis.z*speed,false)
+	if travel.length_squared()>.001 and boundary.strength(avatar.position)>0.:
+		var aligned:=travel*signf(speed)
+		heading=rotate_toward(heading,atan2(-aligned.x,-aligned.z),dt*1.38)
+		avatar.rotation.y=heading
+	avatar.velocity=travel
 	var moved=advance(dt)*signf(speed)
 	if absf(moved)<absf(speed*dt)*.87:speed=moved/dt
 	selected.wheel=fposmod(selected.wheel+moved/.34,TAU)
@@ -456,11 +484,14 @@ func follow(dt:float):
 	var rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 	var origin=focus+Vector3.UP*elevator
 	var end=origin+rot*Vector3(shoulder,0,boom)
-	var trace=PhysicsRayQueryParameters3D.create(origin,end,1)
-	var hit=get_world_3d().direct_space_state.intersect_ray(trace)
-	if hit:
-		var delta:Vector3=hit.position-origin
-		end=origin+delta.normalized()*maxf(.1,delta.length()-.19)
+	end=clearance.follow(self,origin,end,dt)
+	# Once the ground lifts the boom, a steep look-up can crop the feet.
+	# Recompose toward the shoulder without changing the player's input.
+	var run:=Vector2(origin.x-end.x,origin.z-end.z).length()
+	if pitch>0. and run>.66:
+		var aim:=atan2(origin.y-end.y,run)
+		var settle_pitch:=pitch-clampf(pitch-aim,0.,.34)*smoothstep(.66,1.6,run)*.7
+		rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,settle_pitch)
 	cam.transform=Transform3D(rot,end)
 	hero.visible=origin.distance_to(end)>.66
 
@@ -479,8 +510,8 @@ func landing(at:Vector2,angle:float)->Vector3:
 		var n=maxi(1,mini(56,ring*7))
 		for i in n:
 			var p2=at+Vector2.from_angle(TAU*(i+ring*.382)/n)*ring
-			if not Geometry2D.is_point_in_polygon(p2,PackedVector2Array(atlas.BORDER)):continue
 			var p=Vector3(p2.x,0,-p2.y)
+			if boundary.distance_out(p)>boundary.BEGIN:continue
 			if town.surface(p) not in [1,2,3]:continue
 			p.y=town.level(p)
 			var ok=true
@@ -497,6 +528,20 @@ func landing(at:Vector2,angle:float)->Vector3:
 	return Vector3.INF
 
 func travel_to(at:Vector2,angle:float)->float:
+	if flight.active:
+		# An aircraft can hold a position above water and rooftops. Cast down
+		# from the ceiling so no intervening storey can contain the lens.
+		var top:=Vector3(at.x,flight.CEILING,-at.y)
+		if boundary.distance_out(top)>boundary.BEGIN:return -1.
+		var aim:=PhysicsRayQueryParameters3D.create(top,top-Vector3.UP*160.,11)
+		var hit:=get_world_3d().direct_space_state.intersect_ray(aim)
+		var ground:float=clearance.floor_y(self,top)
+		top.y=maxf(ground,hit.position.y if hit else ground)
+		if top.y+5.2>flight.CEILING:return -1.
+		flight.place(self,top,angle)
+		photo._stream()
+		extras.update_local(.04,cam.position,town)
+		return 0.
 	var p=landing(at,angle)
 	if not p.is_finite():return -1.
 	route.clear()
