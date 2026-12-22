@@ -12,7 +12,9 @@ const INK=Color("111f24")
 const DIM=Color("a1b6b3")
 const PANEL=Color("101f25fa")
 const ROWS=11
-const GROUPS=["全部","教学","宿舍","餐饮","运动","风景","校门"]
+const Doors=preload("res://interiors/doors.gd")
+const INDOORS=7
+const GROUPS=["全部","教学","宿舍","餐饮","运动","风景","校门","室内"]
 # IDs are stable across filters. Map pins and keyboard input both index NAMES.
 var group:=0
 var places:Array[int]=[]
@@ -109,13 +111,13 @@ func category(i:int)->int:
 	return 1
 
 func group_tab(i:int)->Rect2:
-	return Rect2(901.+i*102.,29.,92.,54.)
+	return Rect2(885.+i*102.,29.,92.,54.)
 
 func filter_places(index:int):
 	group=posmod(index,GROUPS.size())
 	places.clear()
 	for i in NAMES.size():
-		if group==0 or category(i)==group:places.append(i)
+		if group==0 or category(i)==group or (group==INDOORS and Doors.SITES.has(NAMES[i][0])):places.append(i)
 	first=0
 	focus_row=-1
 	group_hover=-1
@@ -172,6 +174,7 @@ func world(p:Vector2)->Vector2:
 	return center+(p-ORIGIN)/Vector2(-scale_map,scale_map)
 
 func label(i:int)->Vector2:
+	if group==INDOORS:return Doors.threshold(Doors.SITES[NAMES[i][0]])
 	return Vector2(NAMES[i][1],NAMES[i][2])
 
 func choose(i:int):
@@ -206,6 +209,7 @@ func confirm():
 			look=atan2(-direction.x,direction.y)
 			# Compose small inscriptions to the right of the player.
 			if NAMES[pick][0].ends_with("题名石"):look+=.35
+		if pick>=0 and group==INDOORS:look=deg_to_rad(Doors.SITES[NAMES[pick][0]][4])
 		var distance=game.travel_to(spot,look)
 		if distance>=0:
 			dismiss()
@@ -448,6 +452,8 @@ func _draw():
 	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
 	var hint:="仅移动无人机，金色圆环为起飞点" if game.flight.active else "传送到附近可通行的地面，骑行时单车同行"
+	if group==INDOORS and not game.flight.active:
+		hint=(Doors.SITES[title][1]+"    /    " if pick>=0 else "")+"步行到门前按 "+Bindings.label("interact")+" 进入室内"
 	text_at(504,1029,warning if warning else hint,CN,20,GOLD if warning else DIM)
 	box(GO,GOLD if chosen else Color("30454a"))
 	text_at(1547,1005,"ENTER    移动机位" if game.flight.active else "ENTER    确认传送",CN,25,INK if chosen else DIM)

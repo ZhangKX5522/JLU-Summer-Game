@@ -6,6 +6,9 @@ const CAMPUS:="res://campus.tscn"
 var prefs=preload("res://ui/preferences.gd").new()
 var menu
 var game
+var room
+var visit:={}
+const Doors=preload("res://interiors/doors.gd")
 var ambience:AudioStreamPlayer
 var busy:=false
 var closing:=false
@@ -47,6 +50,7 @@ func _ready():
 func _apply():
 	prefs.apply_to_window(get_window())
 	prefs.apply_to_game(game)
+	if room:room.apply_settings()
 
 func _input(event):
 	if not menu or closing:return
@@ -54,16 +58,18 @@ func _input(event):
 		if not busy:menu.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if not playing or game.atlas.visible or game.photo.active or game.folio.visible or not event is InputEventKey:return
+	if not playing or busy or not event is InputEventKey:return
+	if game and (game.atlas.visible or game.photo.active or game.folio.visible):return
 	if not event.pressed or event.echo:return
-	if game.flight.active:event=Bindings.pilot_event(event)
+	if game and game.flight.active:event=Bindings.pilot_event(event)
 	if Bindings.event_code(event)==KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		game.request=false
-		if game.flight.active:game.flight.hover()
+		if game:
+			game.request=false
+			if game.flight.active:game.flight.hover()
 		get_tree().paused=true
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-		create_tween().tween_property(game.hud,"modulate:a",0.,.16)
+		create_tween().tween_property(room.hud if room else game.hud,"modulate:a",0.,.16)
 		menu.open_pause()
 	elif Bindings.matches(event,"fullscreen"):
 		get_viewport().set_input_as_handled()
@@ -156,6 +162,7 @@ func _load_campus():
 	game=scene.instantiate()
 	game.process_mode=Node.PROCESS_MODE_PAUSABLE
 	game.staged=true
+	game.start_music=bool(prefs.values[4])
 	game.waiting_for_intro=true
 	add_child(game)
 	while not game.ready_to_play:
@@ -166,6 +173,32 @@ func _load_campus():
 		if game.build_progress>.7:menu.stage=2
 		await get_tree().process_frame
 	if closing:return
+	game.entering.connect(_enter)
+	if visit:
+		var c=game.climate
+		c.season=visit.season
+		c.weather=visit.weather
+		c.hour=visit.hour
+		c.rate=visit.rate
+		c.auto_season=visit.auto_season
+		c.ev=visit.ev
+		c.settle_shutter()
+		c.wetness=visit.wetness
+		c.apply(0.)
+		game.zoom=visit.zoom
+		game.clock=visit.clock
+		game.hud.visible=visit.hud
+		game.street.restore_bikes(visit.bikes)
+		game.photo.timeline=visit.timeline
+		game.photo.grid=visit.grid
+		game.photo.quality=visit.quality
+		game.photo.last_photo=visit.last_photo
+		if game.travel_to(visit.point,visit.yaw)<0.:
+			game.travel_to(Doors.threshold(Doors.SITES[visit.title]),visit.yaw)
+		game.pitch=visit.pitch
+		game.follow(2.)
+		game.inform("已返回  ·  "+visit.title)
+		visit.clear()
 	prefs.apply_to_game(game)
 	if game.audio:game.audio.music_changed.connect(prefs.set_music)
 	menu.stage=3
@@ -182,7 +215,7 @@ func _reveal(duration:float):
 	busy=true
 	var t:=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(menu,"modulate:a",0.,duration)
-	t.tween_property(game.hud,"modulate:a",1.,duration)
+	t.tween_property(room.hud if room else game.hud,"modulate:a",1.,duration)
 	if is_instance_valid(ambience):
 		t.tween_property(ambience,"volume_db",-65.,duration)
 	await t.finished
@@ -190,7 +223,76 @@ func _reveal(duration:float):
 	if is_instance_valid(ambience):ambience.queue_free()
 	menu.hide()
 	get_tree().paused=false
-	game.waiting_for_intro=false
+	if room:room.active=true
+	else:game.waiting_for_intro=false
 	if not checking and get_window().has_focus():Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	playing=true
 	busy=false
+
+func _cover():
+	busy=true
+	playing=false
+	menu.paused=false
+	menu.page="loading"
+	menu.next=""
+	menu.stage=0
+	menu.progress=0.
+	menu.target=.1
+	menu.show()
+	await create_tween().tween_property(menu,"modulate:a",1.,.24).finished
+	await RenderingServer.frame_post_draw
+
+func _enter(title:String):
+	if busy or closing:return
+	var p:Vector3=game.avatar.position
+	var c=game.climate
+	visit={
+		"title":title,"point":Vector2(p.x,-p.z),"yaw":game.yaw,"pitch":game.pitch,
+		"zoom":game.zoom,"clock":game.clock,"hud":game.hud.visible,"hour":c.hour,
+		"season":c.season,"weather":c.weather,"rate":c.rate,"auto_season":c.auto_season,
+		"ev":c.ev,"wetness":c.wetness,
+		"bikes":game.street.parked_bikes(),
+		# The timeline contains numeric snapshots only, never the live camera.
+		"timeline":game.photo.timeline,"quality":game.photo.quality,
+		"grid":game.photo.grid,"last_photo":game.photo.last_photo,
+	}
+	game.waiting_for_intro=true
+	menu.destination=title+"  /  "+Doors.SITES[title][1]
+	await _cover()
+	if closing:return
+	# Load and check the small room file before giving up the outdoor world.
+	var next=load("res://interiors/room.tscn").instantiate()
+	if not next.prepare(visit,prefs):
+		next.free()
+		visit.clear()
+		menu.destination=""
+		game.inform("无法读取室内场景")
+		_reveal(.25)
+		return
+	game.queue_free()
+	game=null
+	menu.target=.46
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if closing:
+		next.free()
+		return
+	room=next
+	room.process_mode=Node.PROCESS_MODE_PAUSABLE
+	room.leaving.connect(_leave)
+	add_child(room)
+	menu.stage=3
+	menu.target=1.
+	for frame in 4:await RenderingServer.frame_post_draw
+	_reveal(.38)
+
+func _leave():
+	if busy or closing:return
+	room.active=false
+	menu.destination=""
+	await _cover()
+	if closing:return
+	room.queue_free()
+	room=null
+	await get_tree().process_frame
+	if not closing:_load_campus()

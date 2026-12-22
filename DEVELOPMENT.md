@@ -12,6 +12,7 @@
 | --- | --- |
 | game/arrival.tscn | 游戏入口、加载进度和暂停菜单 |
 | game/main.gd | 输入、胶囊体、步行与骑行动力学、互动状态和镜头 |
+| game/interiors | 十处内景、门前落点、碰撞、室内光照、窗景与出入提示 |
 | game/world | 城市几何和高度查询、HDR 天空、湖水、布旗、阴影、清湖桥、跌水、飞鸟 |
 | game/facade | 门廊、入口平台、灯具、墙面五金与分级网格 |
 | game/heritage | 西北门校名石、广场旱喷泉、路缘石、雨水篦子及检查井盖 |
@@ -32,6 +33,34 @@
 校园内 6,613 棵树使用分级网格和实例化，清湖周围少量与岸线或步道冲突的树做了移位。补充花境、低矮灌木和草丛。树冠、国旗、湖面和喷泉采用顶点动画。光照使用 Forward+、随时刻和季节变化的方向光、级联阴影、环境遮蔽、屏幕空间反射、HDR 天空与 ACES 色调映射。水面包含几何微波、叠加法线和天空反射近似。受屏幕空间反射限制，离开视野的物体无法持续正确倒映。
 
 扫码时先对候选接近路线做胶囊扫掠，必要时从两侧绕行。人物掏出手机、完成模拟扫码，再跨上车。骑行根据车轮半径、曲柄传动比、转角和轴距计算运动，最高设计车速约 35 km/h。下车前会刹停并检查车左侧空间。座椅使用前方接近点、转向及坐姿混合。角色动作由程序求解，未使用动作捕捉或实时衣物解算。
+
+## 3.0 室内建模与检查
+
+[十处内景、照片依据和实机对照](references/review30.md) · [同版 Blender 源文件](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/source/interiors)
+
+入口表位于 `game/interiors/doors.gd`。坐标顺序为校园 X、−Z，后接门前朝向、室内朝向和窗外地面至室内基准面的估算高差。地图「室内」和步行检测读取同一张表。门前需同时通过水平范围、地面高差和视线检查。切换由 `game/ui/arrival.gd` 驱动，切换遮挡期间验证房间数据，通过后释放室外场景。返回时重新载入校园并验证落点。除必要的数值、设置、单车变换和摄影机位草稿外，不保留室外节点。
+
+`game/interiors/room.tscn` 逐室加载。每个 `JIR3` 文件在 8 字节标头后使用 zlib 压缩，首行 JSON 储存门、视角、碰撞盒和标注，其后是按材质与形状分组的 MultiMesh 变换和颜色。室内走动用半径 0.255 米的胶囊体和脚下射线处理横向碰撞与阶梯，眼高 1.62 米。太阳方向由 `game/world/solar.gd` 统一计算。九处窗景只取附近地表、相邻建筑和原有树位，楼外地面按当地标高简化。逸夫五阶的高窗采用不透视衬板。
+
+已经提交游戏可直接读取的数据。需要修改时，把两个仓库放到同一目录，在游戏仓根目录执行相应命令。第一条使用 Python 3 标准库，可在末尾追加房间名只更新一处。只有外景、窗向或门前定位变更时才需要第二条，依赖 NumPy、Pillow 和 zstd。
+
+```bash
+python3 ../JLU-Campus-Blender/source/interiors/rooms.py game/interiors
+python3 tools/garden30.py
+```
+
+新增中文标注时，准备 `qa/noto.ttf` 和 fontTools，执行 `python3 tools/subset.py` 再重建 Blender 工程。不要直接修改二进制模型。[Blender 重建和逐顶点校验](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/docs/Revision30.md)
+
+以下命令只检查入口和内景。首次运行先导入资源，图形检查输出到 `qa/v30/`。`views30.gd` 的参数依次是输出子目录、从零开始的机位编号或 all、小时、季节、天气，可继续追加房间名与 hud。季节从春到冬为 0 至 3，晴、雨、雪为 0 至 2。`visit30.gd` 默认走完十处，可在末尾追加房间名指定路线，允许重复。
+
+```bash
+G=/Applications/Godot.app/Contents/MacOS/Godot
+"$G" --headless --path game --import
+"$G" --headless --path game --script "$PWD/tools/check_doors30.gd" -- --check
+"$G" --headless --fixed-fps 60 --path game --script "$PWD/tools/check_rooms30.gd" -- --check
+"$G" --path game --windowed --resolution 256x144 --disable-render-loop --fixed-fps 60 --disable-vsync --audio-driver Dummy --script "$PWD/tools/views30.gd" -- --check final all 9.5 1 0
+"$G" --path game --windowed --resolution 960x540 --fixed-fps 60 --disable-vsync --audio-driver Dummy --script "$PWD/tools/visit30.gd" -- --check --menu-test dingxin central law hupan shenzi jingxin lisiguang yifu third cuiwen dingxin
+```
 
 ## 2.8 御风
 
@@ -77,9 +106,9 @@ done
 
 ### 双平台打包与发行
 
-在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_28.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v2.8.0/` 下按提交编号区分的目录。
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_30.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.0.0/` 下按提交编号区分的目录。
 
-正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_28.sh`。脚本使用 [2.8 发行说明](references/release-2.8.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_30.sh`。脚本使用 [3.0 发行说明](references/release-3.0.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 
@@ -168,7 +197,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 2.8。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 3.0。
 
 ## 2.0 实时环境和摄影
 

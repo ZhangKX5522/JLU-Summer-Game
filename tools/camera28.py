@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 WORLD = Path(__file__).resolve().parents[1] / "game/world"
 
 
-def batches():
+def batches(palette=False):
     data = (WORLD / "district.jlu").read_bytes()
     raw = subprocess.check_output(["zstd", "-dqc"], input=data[4:])
     if len(raw) != int.from_bytes(data[:4], "little"):
@@ -41,7 +41,8 @@ def batches():
         if index is not None:
             points = points[index]
             colors = colors[index]
-        yield kind, points.reshape(-1, 3, 3), np.rint(255 * colors[::3, 3]).astype(int)
+        batch = kind, points.reshape(-1, 3, 3), np.rint(255 * colors[::3, 3]).astype(int)
+        yield (*batch, colors[::3, :3]) if palette else batch
 
 
 def lake_levels(triangles):

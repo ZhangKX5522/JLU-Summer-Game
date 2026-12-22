@@ -217,7 +217,9 @@ func _draw():
 		var py=h-100.+12.*(1.-opacity)
 		txt(Vector2(right,py),loc[3],SCRIPT,67,Color(PAPER,opacity),2)
 		txt(Vector2(right,py+44.),"吉林大学    /    "+loc[2],CN,24,Color(SUN,opacity),2)
-	if game.near:
+	if game.doorway!="" and game.mode=="walk":
+		draw_action(Vector2(w*.5,h-156.),"进入"+game.doorway,false)
+	elif game.near:
 		var s=game.near
 		var target=s.pos()+Vector3.UP*(1.31 if s.is_bike else 1.09)
 		if not game.cam.is_position_behind(target):
@@ -253,7 +255,7 @@ func draw_action(center:Vector2,label:String,bike:bool):
 	var key_name=Bindings.label("interact")
 	var key_size=28 if key_name.length()==1 else 21
 	var key_width=maxf(43.,CN.get_string_size(key_name,0,-1,key_size).x+17.)
-	var breadth=(149. if bike else 97.)+key_width
+	var breadth=ceilf(CN.get_string_size(label,0,-1,26).x)+45.+key_width
 	var left=center-Vector2(breadth*.5,32.)
 	box(left+Vector2(0,3),Vector2(breadth,63),Color(0,0,0,.195),15)
 	box(left,Vector2(breadth,63),GLASS,15)

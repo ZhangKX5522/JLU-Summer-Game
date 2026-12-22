@@ -21,6 +21,7 @@ var lower:GradientTexture2D
 var highlight:GradientTexture2D
 var shade:=0.
 var alpha:=1.
+var destination:=""
 var version:=ProjectSettings.get_setting("application/config/version","") as String
 
 func _ready():
@@ -217,10 +218,13 @@ func settings():
 
 func loading():
 	logo()
-	var tip:="按 %s 打开校园地图，选择地标或点击地图传送。"%Keys.label("map")
+	var tip:="按 %s 打开校园地图，在「室内」分类选择入口。"%Keys.label("map")
 	label(tip,153,939,23,SOFT)
-	label("按 %s 进入摄影模式，调整四季、天气和时间。"%Keys.label("photo"),153,979,23,SOFT)
-	label(STAGES[stage],152,838,31)
+	if destination!="":
+		label("到门口按 %s 出门，也可以随时按 %s 返回校园。"%[Keys.label("interact"),Keys.label("map")],153,979,23,SOFT)
+	else:
+		label("按 %s 进入摄影模式，调整四季、天气和时间。"%Keys.label("photo"),153,979,23,SOFT)
+	label(destination if destination!="" else STAGES[stage],152,838,31)
 	label("%d%%"%floori(progress*100.),667,838,35,GOLD,LATIN,88,RIGHT)
 	rule(153,875,753,Color("edf3db49"),3.)
 	var end:=153.+600.*progress

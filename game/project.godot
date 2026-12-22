@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="JLU Campus"
-config/version="2.8.0"
+config/version="3.0.0"
 config/icon="res://ui/dusk.svg"
 run/main_scene="res://arrival.tscn"
 boot_splash/bg_color=Color(0.029, 0.068, 0.082, 1)

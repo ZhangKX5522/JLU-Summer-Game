@@ -1,5 +1,8 @@
 extends Node3D
 ## JLU Campus | Jilin University. Outdoor traversal in metres, Y-up.
+signal entering(title:String)
+const Doors=preload("res://interiors/doors.gd")
+var doorway:=""
 const Bindings=preload("res://ui/bindings.gd")
 const Stops = preload("res://street/stops.gd")
 const HOME := Vector3(15.8,0,-86.3)
@@ -58,6 +61,7 @@ var test_shape := PhysicsShapeQueryParameters3D.new()
 var headless_test:=false
 var launch_time:=0
 var staged:=false
+var start_music:=true
 var waiting_for_intro:=false
 var look_speed:=1.
 var build_progress:=0.
@@ -138,6 +142,7 @@ func _ready():
 	layer.add_child(atlas)
 	if DisplayServer.get_name()!="headless":
 		audio=preload("res://sound/summer.gd").new()
+		audio.music_enabled=start_music
 		add_child(audio)
 	photo.game=self
 	layer.add_child(photo)
@@ -274,7 +279,11 @@ func begin(next:String):
 
 func update_near():
 	near=null
+	doorway=""
 	if mode!="walk" or settle>0:return
+	if entering.has_connections():
+		doorway=Doors.nearby(self)
+		if doorway!="":return
 	var value:=3.55
 	for s in street.all:
 		if s.is_ring:s.face_lawn(avatar.position)
@@ -327,7 +336,12 @@ func plan_path(s:Stops.Stop)->Array[Vector3]:
 	return best
 
 func interact():
-	if mode=="walk" and near:
+	if mode=="walk" and doorway!="":
+		if photo.saving or folio.exporting:
+			inform("请等待导出完成")
+			return
+		entering.emit(doorway)
+	elif mode=="walk" and near:
 		route=plan_path(near)
 		if route.is_empty():
 			inform("请靠近单车左侧" if near.is_bike else "请移动到长椅前方")
@@ -545,6 +559,7 @@ func travel_to(at:Vector2,angle:float)->float:
 	var p=landing(at,angle)
 	if not p.is_finite():return -1.
 	route.clear()
+	doorway=""
 	request=false
 	stopping=false
 	speed=0.

@@ -21,6 +21,7 @@ class Stop:
 	var body:StaticBody3D
 	var wheel:=0.
 	var crank:=PI
+	var rack:Transform3D
 	func pos() -> Vector3: return visual.position
 	func heading() -> float: return visual.rotation.y
 	func onto() -> Vector3:
@@ -36,6 +37,26 @@ var intro_bike:Stop
 var intro_seat:Stop
 var spot_shape:=CylinderShape3D.new()
 var check:=PhysicsShapeQueryParameters3D.new()
+
+# A campus reload must leave bikes where the player parked them. Carry only
+# the changed poses across a doorway, keyed by their original rack positions.
+func parked_bikes()->Dictionary:
+	var poses:={}
+	for s in all:
+		if s.is_bike and not s.rack.is_equal_approx(s.visual.transform):
+			poses[s.rack.origin]=[s.visual.transform,s.wheel,s.crank]
+	return poses
+
+func restore_bikes(poses:Dictionary):
+	for s in all:
+		if not s.is_bike or not poses.has(s.rack.origin):continue
+		var saved:Array=poses[s.rack.origin]
+		s.visual.transform=saved[0]
+		s.wheel=saved[1]
+		s.crank=saved[2]
+		s.visual.roll(s.wheel,s.crank,0.,true)
+		s.active(true)
+
 func fill(district,trees,home:Vector3,yaw:float):
 	town=district
 	forest=trees
@@ -106,6 +127,7 @@ func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
 	s.visual.position=p
 	s.visual.rotation.y=ang
 	if bike:
+		s.rack=s.visual.transform
 		s.visual.roll(0.,PI,0.,true)
 		for z in [-.54,.54]:
 			var tyre=Contact.new(.42,.76,.65)

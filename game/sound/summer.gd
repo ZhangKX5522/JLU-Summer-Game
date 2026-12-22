@@ -73,8 +73,9 @@ func _ready() -> void:
 	_rng.randomize()
 	space.game=get_parent()
 	add_child(space)
-	_music = _loop("Score", MUSIC, -16.0)
-	strings=_loop("Strings",preload("res://sound/strings.ogg"),-23.)
+	# Keep both stems running in phase even when returning from a muted room.
+	_music = _loop("Score", MUSIC, -16.0 if music_enabled else -79.)
+	strings=_loop("Strings",preload("res://sound/strings.ogg"),-23. if music_enabled else -79.)
 	_trees = _loop("Canopy", TREES, -20.0)
 	_insects = _loop("Cicadas", INSECTS, -32.0)
 	_rain = _loop("Rain", preload("res://sound/rain.ogg"))

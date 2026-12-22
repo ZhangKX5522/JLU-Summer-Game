@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '2.8.0'
+VERSION = '3.0.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 御风'
-NOTES = Path('references/release-2.8.md')
+TITLE = f'JLU Campus {TAG} ｜ 推门'
+NOTES = Path('references/release-3.0.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -98,6 +98,11 @@ WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
 M 打开地图，Tab 切换分类。点击地图或选取地标，按 Enter 确认传送。
 B 开关配乐，环境声仍会播放。H 显示或隐藏界面，F11 切换全屏。
 Esc 打开暂停菜单。以上为默认操作，可在「游戏设置」中按 Tab 切换到「键位调整」。
+
+室内漫游
+按 M 打开地图，在「室内」分类选择建筑，按 Enter 到门口。步行时按 E 或 F 进门。
+室内使用第一人称，WASD 移动，鼠标环视，滚轮变焦。到门前按 E 或 F 出门，或随时按 M 返回校园。
+本次开放三馆、两座餐厅和五间教室的局部空间。室外摄影、手册与无人机在返回校园后可用。
 
 无人机
 按 V 起飞，再按 V 回到角色身边。WASD 平飞，E / Q 或 PgUp / PgDn 上升和下降。

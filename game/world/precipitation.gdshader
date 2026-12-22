@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode unshaded,blend_mix,cull_disabled,depth_draw_never,shadows_disabled;
 global uniform vec4 campus_air;
+// Optional horizontal exclusion rectangle for windows viewed from indoors.
+uniform vec4 shelter = vec4(0.);
+uniform float ground_y = -10000.;
 varying vec2 strength;
 void vertex(){
  vec4 a=INSTANCE_CUSTOM;
@@ -20,6 +23,13 @@ void vertex(){
  center.xy+=axis*xy.y*h+vec2(-axis.y,axis.x)*xy.x*w;
  POSITION=PROJECTION_MATRIX*vec4(center,1.);
  strength=vec2(flake,(1.-smoothstep(9.,17.,d))*smoothstep(.81,2.31,d)*(campus_air.x+campus_air.y));
+ if(shelter.z>shelter.x){
+   vec3 world=CAMERA_POSITION_WORLD+p;
+   if(world.y<ground_y || (all(greaterThan(world.xz,shelter.xy)) && all(lessThan(world.xz,shelter.zw)))){
+     POSITION=vec4(2.,2.,2.,1.);
+     strength=vec2(0.);
+   }
+ }
 }
 void fragment(){
  vec2 p=UV*2.-1.;
