@@ -259,6 +259,7 @@ func _draw():
 		tip="%s %s %s %s  移动     %s  跑步     鼠标  环视"%[
 			Bindings.label("forward"),Bindings.label("left"),Bindings.label("backward"),
 			Bindings.label("right"),Bindings.label("run")]
+		if game.session:tip+="     "+Bindings.label("brake")+"  短跳"
 	if not game.headless_test and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:tip="单击画面继续环视"
 	if tip:
 		var space=CN.get_string_size(tip,0,-1,22).x

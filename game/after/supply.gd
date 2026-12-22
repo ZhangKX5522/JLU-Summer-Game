@@ -179,6 +179,7 @@ func phone(id:String):
 	if s.d.race!="" and id!="dispatch_cancel":
 		s.say("计时中，请先完成骑行或在地图上结束计时")
 		return
+	if id in ["dispatch_film","dispatch_focus"]:s.d.community.focus=false
 	match id:
 		"dispatch_focus":
 			order.focus=true
@@ -308,6 +309,7 @@ func act(id:String):
 					s.say("已签收一箱，还差另一箱")
 	order.focus=true
 	guide()
+	s.d.community.focus=false
 	if id.begins_with("supply_take"):
 		# Only recommend a nearby rack with a spare cargo slot. On foot the
 		# runner can still select the receiving desk in the phone.

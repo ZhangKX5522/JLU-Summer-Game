@@ -93,7 +93,7 @@ func _activate(action:String):
 			session=null
 			menu.after=false
 			_load_campus()
-		"continue_after","after_sun","after_rain","after_wheels":
+		"continue_after","after_sun","after_rain","after_wheels","after_life":
 			session=Campaign.new()
 			if action=="continue_after":
 				if not session.restore():
@@ -101,7 +101,7 @@ func _activate(action:String):
 					menu.can_continue=false
 					menu.message("无法读取存档或备份")
 					return
-			else:session.start(action=="after_rain",action=="after_wheels")
+			else:session.start(action=="after_rain",action=="after_wheels",action=="after_life")
 			menu.after=true
 			_load_campus()
 		"title":_title()

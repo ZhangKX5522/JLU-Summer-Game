@@ -1,0 +1,120 @@
+extends RefCounted
+## Stable indices in save data. "to" is a photo subject for photo jobs,
+## otherwise a second contact. New entries are appended, never reordered.
+const STORE=[0,4,7,11,13,14,17,20,22,24,27,30]
+const ROLE={"box":"校邮站","tape":"广播站","fix":"修理社","letter":"失物招领","photo":"校报社"}
+const COLOR={"box":"21716f","tape":"b84739","fix":"bc7825","letter":"675790","photo":"285894"}
+const JOB={"box":"运送","tape":"专访","fix":"维修","letter":"寻人","photo":"约稿"}
+const PAY={"box":32,"tape":40,"fix":18,"letter":24,"photo":28}
+# Outdoor positions with a tested sight line, indexed by folio subject.
+# Players can still compose their own shot anywhere the camera recognises it.
+const VIEWS={
+	1:Vector2(-1096,970),3:Vector2(-.75,105),8:Vector2(-1339,1114),10:Vector2(105,631),
+	11:Vector2(-841.6,584.9),13:Vector2(156.9,471.3),15:Vector2(-851.6,791.17),18:Vector2(-489,720)}
+const PEOPLE=[
+	{"place":"鼎新楼","person":"迟夏","at":Vector2(9.5,114.25),"turn":0,
+		"kind":"photo","to":3,"title":"楼前的天光",
+		"ask":"我想把楼正中的那面玻璃印在新生刊封面。","line":"开学那天，我在旗台下等到了第一位室友。"},
+	{"place":"鼎新图书馆","person":"小栗","at":Vector2(-112,222),"turn":0,
+		"kind":"box","to":4,"title":"换书箱",
+		"ask":"基础园有人在等这批旧课本，路上别淋湿了。","line":"最旧的那本书里还夹着一张手写课表。"},
+	{"place":"西北门","person":"常青","at":Vector2(25,34.75),"turn":1,
+		"kind":"tape","to":0,"title":"第一天进校",
+		"ask":"去问迟夏还记不记得报到的那一天。","line":"当年我找错门，新生接待处陪我走了半个校园。"},
+	{"place":"北苑北区","person":"阿钟","at":Vector2(-196.5,116.75),"turn":0,
+		"kind":"fix","to":4,"title":"宿舍小台灯",
+		"ask":"灯管没坏，电源线的接头松了。","line":"赶完第一份作业，我才注意到窗外天亮了。"},
+	{"place":"基础园","person":"贺文","at":Vector2(-332,292.75),"turn":0,
+		"kind":"letter","to":5,"title":"遗落的借书证",
+		"ask":"有人在托盘边落了借书证，问问北苑南区的林雀。","line":"一顿热饭比一整天的安慰都有用。"},
+	{"place":"北苑南区","person":"林雀","at":Vector2(-190,395.5),"turn":0,
+		"kind":"box","to":1,"title":"毕业笔记",
+		"ask":"这是学长整理的笔记，请替我送到鼎新图书馆。","line":"第一本笔记上画满了我认不出的星座。"},
+	{"place":"李四光楼","person":"小岑","at":Vector2(172,461.25),"turn":0,
+		"kind":"photo","to":13,"title":"门廊的影子",
+		"ask":"给地学社拍张楼前照，记得拍到门廊。","line":"傍晚从教室出来，连石头的影子都有了棱角。"},
+	{"place":"北清湖","person":"柚子","at":Vector2(112.25,569),"turn":0,
+		"kind":"tape","to":8,"title":"清湖的风",
+		"ask":"带录音机去水榭，找许舟聊聊湖边最安静的时刻。","line":"起风的时候，水面会从桥下往两边亮起来。"},
+	{"place":"清湖水榭","person":"许舟","at":Vector2(91.75,658.25),"turn":0,
+		"kind":"photo","to":10,"title":"白帆倒影",
+		"ask":"水榭像一张帆，我想留一张它和倒影的合照。","line":"第一场雨来时，檐下挤了十几个陌生人。"},
+	{"place":"敬信楼","person":"温然","at":Vector2(101,806),"turn":0,
+		"kind":"fix","to":11,"title":"社团投影机",
+		"ask":"转接线接触不良，今晚的分享会还等着开场。","line":"在最后一排也能把黑板上的字看得很清楚。"},
+	{"place":"西南门","person":"小麦","at":Vector2(221.25,988.75),"turn":2,
+		"kind":"box","to":11,"title":"迎新物料",
+		"ask":"把新生地图装好，南苑接待点还差一箱。","line":"每年的迎新牌都换颜色，问路的人总是一样多。"},
+	{"place":"南苑东区","person":"乔木","at":Vector2(-65,977),"turn":0,
+		"kind":"letter","to":12,"title":"一把蓝伞",
+		"ask":"这把伞借出快一个月了，帮忙找主人对一下暗号。","line":"宿舍窗沿上的一盆薄荷，撑过了整个寒假。"},
+	{"place":"南苑西区","person":"文心","at":Vector2(-288,1066),"turn":0,
+		"kind":"tape","to":13,"title":"毕业的晚餐",
+		"ask":"替我问日新楼的小禾，毕业聚餐最想点什么。","line":"最后一顿聚餐，我还按平常的习惯给室友留了座。"},
+	{"place":"日新楼","person":"小禾","at":Vector2(-320,861),"turn":0,
+		"kind":"box","to":31,"title":"夜读点心",
+		"ask":"湖畔夜读会快开始了，替我捎去这箱点心吧。","line":"每次关门前，我都会多留两份刚出炉的面包。"},
+	{"place":"鸿鹄餐厅","person":"苏叶","at":Vector2(-485.75,712),"turn":0,
+		"kind":"photo","to":18,"title":"午间小报",
+		"ask":"今天轮到我们上校报了，帮我拍张餐厅门脸。","line":"我最熟悉的声音是窗口阿姨问今天吃什么。"},
+	{"place":"晨园","person":"思远","at":Vector2(-543.75,664.25),"turn":2,
+		"kind":"letter","to":16,"title":"旧胶片",
+		"ask":"捡到一卷没冲洗的胶片，文苑那边有人在找。","line":"晨园的长椅上，偶尔能听到有人背诗。"},
+	{"place":"文苑","person":"路遥","at":Vector2(-527.75,855),"turn":2,
+		"kind":"fix","to":14,"title":"收音机",
+		"ask":"寝室那台收音机怎么调都只有沙沙声，帮忙看看。","line":"夜里关灯后，大家都在等同一档节目。"},
+	{"place":"法学楼","person":"闻墨","at":Vector2(-624,951),"turn":3,
+		"kind":"box","to":22,"title":"模拟法庭卷宗",
+		"ask":"这箱公开案例要交给中心图书馆的周齐。","line":"第一次模拟开庭，大家都紧张得忘了坐下。"},
+	{"place":"匡亚明楼","person":"南乔","at":Vector2(-596,1112),"turn":0,
+		"kind":"tape","to":17,"title":"一场辩论",
+		"ask":"去采访闻墨，问问他第一次站上辩论席的感受。","line":"我最喜欢的环节是散场后围在走廊里接着聊。"},
+	{"place":"萃文","person":"冉冉","at":Vector2(-733,728.5),"turn":2,
+		"kind":"letter","to":29,"title":"手写译稿",
+		"ask":"外语楼的朋友在找一份有批注的译稿。","line":"把一本诗集翻译完，我们才终于有空去散步。"},
+	{"place":"北门","person":"老林","at":Vector2(-838,611),"turn":1,
+		"kind":"photo","to":11,"title":"门外与门里",
+		"ask":"替广播站拍一张北门，想给毕业生做回校指南。","line":"早上第一辆单车进门时，校园就醒了。"},
+	{"place":"逸夫教学楼","person":"叶笙","at":Vector2(-854.25,837.5),"turn":2,
+		"kind":"photo","to":15,"title":"下课铃响",
+		"ask":"校报缺一张逸夫楼的照片，你来掌镜怎么样？","line":"下课时一整排窗户忽然都亮起来，像一艘船。"},
+	{"place":"中心图书馆","person":"周齐","at":Vector2(-940,1045.25),"turn":3,
+		"kind":"box","to":23,"title":"流动书架",
+		"ask":"请把这批参考书带去三教，放到流动书架上。","line":"借阅卡上两个相邻的名字，后来成了朋友。"},
+	{"place":"第三教学楼","person":"小川","at":Vector2(-970,1153.25),"turn":0,
+		"kind":"fix","to":22,"title":"讲座话筒",
+		"ask":"声音断断续续，可能得换一段线。","line":"话筒试音时，最后一排先鼓起了掌。"},
+	{"place":"五月花广场","person":"白露","at":Vector2(-1064,1035),"turn":0,
+		"kind":"tape","to":25,"title":"实验室的灯",
+		"ask":"唐敖庆楼有人通宵做实验，听听她的故事。","line":"我常在喷泉旁边录节目，把水声留在片头。"},
+	{"place":"唐敖庆楼","person":"沈星","at":Vector2(-1105.25,951.75),"turn":0,
+		"kind":"photo","to":1,"title":"玻璃与云",
+		"ask":"拍张唐敖庆楼的远景，我们给实验室做张明信片。","line":"等数据的时候，窗玻璃里映出了第一缕晨光。"},
+	{"place":"晏湖","person":"泽安","at":Vector2(-1318,1103.5),"turn":1,
+		"kind":"photo","to":8,"title":"晏湖倒影",
+		"ask":"站到岸边拍下对岸，湖面也请留在画面里。","line":"湖边最好看的不是晚霞，是晚霞过后那几分钟。"},
+	{"place":"东门","person":"洛洛","at":Vector2(-1368,1230.75),"turn":0,
+		"kind":"letter","to":26,"title":"未寄的明信片",
+		"ask":"落款只写了晏湖，找泽安问问是谁的。","line":"每年都有毕业生在门外回头拍最后一张照片。"},
+	{"place":"东荣大厦","person":"何夕","at":Vector2(-1092.5,1115.5),"turn":1,
+		"kind":"box","to":27,"title":"校友信件",
+		"ask":"东门接待处要办展，老照片和信件都装在这了。","line":"信封上有一枚比我年纪还大的邮票。"},
+	{"place":"外语楼","person":"鹿鸣","at":Vector2(-863,712),"turn":0,
+		"kind":"tape","to":20,"title":"早安，北门",
+		"ask":"问问老林，北门的早晨是什么声音。","line":"第一次念双语广播，我把自己的名字也念错了。"},
+	{"place":"鼎新南广场","person":"阿柠","at":Vector2(22,304),"turn":0,
+		"kind":"fix","to":0,"title":"唱片机",
+		"ask":"草地分享会等着放唱片，唱针支架却卡住了。","line":"每一张唱片都有独属于它的底噪。"},
+	{"place":"湖畔","person":"魏蓝","at":Vector2(-44,886),"turn":0,
+		"kind":"letter","to":9,"title":"放映座位卡",
+		"ask":"一张写着敬信楼的座位卡，交给温然确认一下。","line":"一场露天放映，把两个陌生社团凑成了朋友。"}]
+
+static func stand(i:int)->Vector3:
+	var p:Vector2=PEOPLE[i].at
+	return Vector3(p.x,0,-p.y)
+
+static func side(i:int)->Basis:
+	return Basis(Vector3.UP,PEOPLE[i].turn*PI/4.)
+
+static func tag(i:int)->String:
+	return PEOPLE[i].place+" · "+PEOPLE[i].person

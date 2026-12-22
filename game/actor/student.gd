@@ -154,7 +154,7 @@ func _arm(i:int,s:float,shoulder:Vector3,wrist:Vector3,bend:float,hand_to_grip:f
 	else:
 		_hide(i+6,wrist)
 
-func pose(mode:String,phase:float,gait:float,speed:float,steer:float,_lean:float,clock:float) -> void:
+func pose(mode:String,phase:float,gait:float,speed:float,steer:float,_lean:float,clock:float,compression:=0.) -> void:
 	if not rig:
 		_prepare()
 	phase=clampf(phase,0.,1.)
@@ -185,6 +185,7 @@ func pose(mode:String,phase:float,gait:float,speed:float,steer:float,_lean:float
 	var crank:=sin(gait)*smoothstep(.28,2.2,speed)*bike
 	var wobble:=sin(mount*PI) if cycle else 0.
 	var hip:=Vector3(.003*sin(clock*1.7)+.029*rolling+.022*pause,.932+.0027*breathing-.003*absf(pause),.006*pause)
+	hip.y-=compression
 	hip.y+=pace*(-.046-.023*cos(2.*gait-.23)+.004*sin(4.*gait-.19)+run*(-.012-.028*cos(2.*gait-.62)))
 	hip.z+=pace*.018
 	if seated:
@@ -359,3 +360,26 @@ func drive(phase:float,steer:float,clock:float,side:float):
 		var reach:=smoothstep(.36,.92,phase)
 		var wrist:=(hip+Vector3(.25*sign_x,.025,-.1)).lerp(grip+Vector3(0,.034,.047),reach)
 		_arm(b,sign_x,shoulder,wrist,.42,reach,grip,wheel*Basis(Vector3.BACK,sign_x*1.36),false,0.)
+
+## Keep the student's centre of mass on the physical arc. Fold the legs,
+## lead with one knee and use both arms for balance before landing.
+func leap(lift:float,vertical:float,brace:float,clock:float):
+	_update_motion("jump",0.,clock)
+	var tuck:=smoothstep(.0,.42,lift)
+	var upswing:=smoothstep(-2.,2.,vertical)
+	var hip:=Vector3(0,.932-.124*brace-.043*tuck,0)
+	var chest:=Basis(Vector3.RIGHT,-.054-.26*brace-.142*tuck)
+	var upper:=hip+chest*Vector3(0,.05,0)
+	_part(0,hip)
+	_part(1,upper,chest)
+	_part(2,upper+chest*Vector3(0,.51,-.023),Basis(Vector3.RIGHT,-.105-.09*brace))
+	_part(20,upper+chest*Vector3(0,.405+.019*tuck,.11),chest)
+	_hide(17,hip)
+	for i in 2:
+		var b:=3+i*7
+		var side:=float(i*2-1)
+		var ankle:=Vector3(.135*side,.083+.179*tuck,-.048*side+.191*tuck*side)
+		_leg(b,side,hip+Vector3(.093*side,0,0),ankle,Basis(Vector3.RIGHT,-tuck*(.31+.16*side)),.14)
+		var shoulder:=upper+chest*Vector3(.195*side,.443,0)
+		var wrist:=shoulder+Vector3((.09+.19*tuck)*side,-.491+.318*tuck,-.085-tuck*(.074+.242*side*upswing))
+		_arm(b,side,shoulder,wrist,.6,0.,Vector3.ZERO,Basis.IDENTITY,false,0.)

@@ -86,6 +86,8 @@ static func deadline(s,minute:float):
 			if d.loan!="":s.post("小满  ·  音箱还在外面。请带回来，押金可以补退。")
 
 static func target(s,title:String,point:Vector2):
+	s.d.community.focus=false
+	s.d.dispatch.focus=false
 	s.d.destination=title
 	s.d.target=point
 	s.changed()

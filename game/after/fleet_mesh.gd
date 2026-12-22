@@ -90,6 +90,28 @@ func lettering(parent:Node3D,at:Vector3,angle:float,word:String,color:Color,h:fl
 	plate.visibility_range_end=31.
 	parent.add_child(plate)
 
+# Short corner markings keep the entrance clear and remain visible after
+# the vehicle leaves. Omit corners which would hang over a raised curb.
+func bay(parent:Node3D,rack:Transform3D,town,cart:bool):
+	var width:=.878 if cart else .49
+	var length:=1.535 if cart else 1.12
+	for side in [-1.,1.]:
+		for end in [-1.,1.]:
+			var corner:=Vector3(side*width,0,end*length)
+			var axle:=Vector3(-side*.28,0,0)
+			var edge:=Vector3(0,0,-end*.42)
+			var h:float=town.level(rack*corner)
+			if absf(h-town.level(rack*(corner+axle)))>.024 or absf(h-town.level(rack*(corner+edge)))>.024:continue
+			corner.y=h-rack.origin.y+.009
+			box(corner+axle*.5,Vector3(.281,.004,.053),CREAM)
+			box(corner+edge*.5,Vector3(.053,.004,.42),CREAM)
+			box(corner+edge*.78+axle*.36,Vector3(.042,.005,.18),TEAL)
+	if v.is_empty():return
+	var lines:=part(parent)
+	lines.transform=rack
+	lines.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.visibility_range_end=50.
+
 func crate(parent:Node3D,p:Vector3,color:Color)->MeshInstance3D:
 	# Foam-lined flight case with aluminium edging and recessed latches.
 	box(Vector3(0,.169,0),Vector3(.42,.326,.49),color)
@@ -108,7 +130,7 @@ func crate(parent:Node3D,p:Vector3,color:Color)->MeshInstance3D:
 	node.visible=false
 	return node
 
-func assist(bike:Node3D)->MeshInstance3D:
+func assist(bike:Node3D,number:=4)->MeshInstance3D:
 	# Keep the original steering, pedals and fork geometry for hand and
 	# shoe contact. The battery is under the deck, above the rear tyre.
 	for side in [-1.,1.]:
@@ -131,7 +153,7 @@ func assist(bike:Node3D)->MeshInstance3D:
 	tube(Vector3(-.076,.34,.54),Vector3(.076,.34,.54),.078,BLUE,20)
 	part(bike)
 	for side in [-1.,1.]:
-		lettering(bike,Vector3(side*.159,.724,.605),side*PI*.5,"助 力",WHITE,.042)
+		lettering(bike,Vector3(side*.159,.724,.605),side*PI*.5,"助力  %02d"%number,WHITE,.042)
 	return crate(bike,Vector3(0,.816,.626),GOLD)
 
 func wheel(parent:Node3D,x:float,z:float)->Node3D:
@@ -161,7 +183,7 @@ func wheel(parent:Node3D,x:float,z:float)->Node3D:
 	part(pivot)
 	return pivot
 
-func hull(parent:Node3D):
+func hull(parent:Node3D,number:=3):
 	# Centre steering console, low running boards and independent rear bed.
 	box(Vector3(0,.254,.03),Vector3(1.014,.153,2.52),INK)
 	box(Vector3(0,.341,-.435),Vector3(1.166,.052,1.47),RUBBER)
@@ -174,7 +196,7 @@ func hull(parent:Node3D):
 	box(Vector3(0,.603,-1.298),Vector3(.704,.148,.052),INK)
 	for row in 3:
 		box(Vector3(0,.55+row*.05,-1.326),Vector3(.666,.009,.015),STEEL)
-	lettering(parent,Vector3(0,.784,-1.298),PI,"J L U    /    0 3",WHITE,.073)
+	lettering(parent,Vector3(0,.784,-1.298),PI,"J L U   /   %02d"%number,WHITE,.073)
 	for side in [-1.,1.]:
 		var x:float=side*.553
 		box(Vector3(side*.471,.672,-1.3),Vector3(.238,.132,.052),INK)
@@ -213,7 +235,7 @@ func hull(parent:Node3D):
 			box(Vector3(.61*side,.869,z),Vector3(.046,.388,.047),STEEL)
 		bar(Vector3(.61*side,1.06,.274),Vector3(.61*side,1.06,1.305),.043,.047,STEEL)
 		bar(Vector3(.61*side,.967,.274),Vector3(.61*side,.967,1.305),.018,.024,STEEL)
-		lettering(parent,Vector3(.646*side,.774,.783),side*PI*.5,"校 园 器 材   /   0 3",CREAM,.091)
+		lettering(parent,Vector3(.646*side,.774,.783),side*PI*.5,"校 园 器 材   /   %02d"%number,CREAM,.091)
 		box(Vector3(.476*side,.516,1.281),Vector3(.246,.112,.113),INK)
 		box(Vector3(.439*side,.515,1.343),Vector3(.141,.087,.018),RED)
 		box(Vector3(.55*side,.515,1.343),Vector3(.052,.087,.018),GOLD)
@@ -257,6 +279,9 @@ class Lights:
 	var beam:=SpotLight3D.new()
 	var head:=StandardMaterial3D.new()
 	var tail:=StandardMaterial3D.new()
+	var left:=StandardMaterial3D.new()
+	var right:=StandardMaterial3D.new()
+	var reverse:=StandardMaterial3D.new()
 	var _state:=-1
 
 	func _lamp(parent:Node3D,p:Vector3,size:Vector3,paint:StandardMaterial3D):
@@ -275,14 +300,24 @@ class Lights:
 			paint.albedo_color=Color("ffedd3") if paint==head else Color("d52323")
 			paint.emission_enabled=true
 			paint.emission=paint.albedo_color
+		for paint in [left,right,reverse]:
+			paint.albedo_color=Color("ffa31f") if paint!=reverse else Color("c9dbe7")
+			paint.emission_enabled=true
+			paint.emission=paint.albedo_color
 		if cart:
 			for side in [-1.,1.]:
+				var turn:=left if side<0. else right
+				_lamp(vehicle,Vector3(side*.55,.515,1.354),Vector3(.05,.083,.006),turn)
+				_lamp(vehicle,Vector3(side*.567,.674,-1.347),Vector3(.043,.09,.008),turn)
+				_lamp(vehicle,Vector3(side*.348,.514,1.341),Vector3(.034,.068,.009),reverse)
 				_lamp(vehicle,Vector3(side*.46,.674,-1.347),Vector3(.155,.087,.008),head)
 				_lamp(vehicle,Vector3(side*.439,.515,1.353),Vector3(.139,.083,.006),tail)
 			vehicle.add_child(beam)
 			beam.position=Vector3(0,.68,-1.39)
 		else:
 			var p:Vector3=Vector3(0,.85,-.756)-vehicle._fork.position
+			_lamp(vehicle,Vector3(-.131,.739,.957),Vector3(.023,.057,.009),left)
+			_lamp(vehicle,Vector3(.131,.739,.957),Vector3(.023,.057,.009),right)
 			_lamp(vehicle._fork,p,Vector3(.122,.063,.037),head)
 			_lamp(vehicle,Vector3(0,.739,.961),Vector3(.228,.044,.005),tail)
 			vehicle._fork.add_child(beam)
@@ -295,10 +330,13 @@ class Lights:
 		beam.light_energy=6. if cart else 3.1
 		toggle(false,false)
 
-	func toggle(dipped:bool,braking:bool):
-		var now:=int(dipped)+int(braking)*2
+	func toggle(dipped:bool,braking:bool,backing:=false,indicator:=0):
+		var now:=int(dipped)+int(braking)*2+int(backing)*4+(indicator+1)*8
 		if now==_state:return
 		_state=now
 		beam.visible=dipped
 		head.emission_energy_multiplier=4. if dipped else 0.
 		tail.emission_energy_multiplier=5. if braking else (1. if dipped else 0.)
+		left.emission_energy_multiplier=6. if indicator<0 else 0.
+		right.emission_energy_multiplier=6. if indicator>0 else 0.
+		reverse.emission_energy_multiplier=3. if backing else 0.

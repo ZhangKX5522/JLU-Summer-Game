@@ -13,11 +13,19 @@ const DIM=Color("a1b6b3")
 const PANEL=Color("101f25fa")
 const ROWS=11
 const Doors=preload("res://interiors/doors.gd")
+const Book=preload("res://after/contacts.gd")
+const SWITCH=Rect2(667,29,182,54)
+const LAYERS=["全部委托","校园市集","载物助力车","低速器材车"]
 const INDOORS=7
 const GROUPS=["全部","教学","宿舍","餐饮","运动","风景","校门","室内"]
 # IDs are stable across filters. Map pins and keyboard input both index NAMES.
 var group:=0
 var places:Array[int]=[]
+# These IDs are local to a filtered snapshot. Campaign time is paused on
+# the map. Sample the actual vehicle poses again on each visit.
+var activity:=false
+var cards:Array[Dictionary]=[]
+var switch_hover:=false
 var texts:Dictionary={}
 var group_hover:=-1
 const ORIGIN=Vector2(1131,512)
@@ -111,14 +119,86 @@ func category(i:int)->int:
 	if title in ["中心体育馆东侧花园","北清湖","清湖桥","南清湖","晨园","晏湖","鼎新南门","北清湖栈道","清湖水榭","五月花喷泉","鼎新楼旗台"] or title.ends_with("广场") or title.ends_with("环凳") or title.ends_with("题名石"):return 5
 	return 1
 
+func _available()->bool:
+	return game.session and game.session.community and not game.flight.active
+
+func _switch_key()->Key:
+	# Preserve a custom C map binding, including C to close.
+	return KEY_X if Bindings.code("map")==KEY_C else KEY_C
+
+func _toggle():
+	activity=not activity
+	drag=false
+	filter_places(0)
+	_district()
+
+func _district():
+	if not activity and game.session and game.session.d.dispatch.focus and not game.flight.active:
+		var district:=Vector2(-311.,742.)
+		if Rect2(district-Vector2(241,134),Vector2(482,268)).has_point(player()):
+			center=district
+			scale_map=2.52
+
+func _categories()->Array:
+	return LAYERS if activity else GROUPS
+
 func group_tab(i:int)->Rect2:
+	if activity:return Rect2(886.+i*203.,29.,193.,54.)
 	return Rect2(885.+i*102.,29.,92.,54.)
 
+func _activity_points():
+	var state:Dictionary=game.session.d.community
+	if group<2:
+		for id in Book.PEOPLE.size():
+			var shop:=id in Book.STORE
+			if group==1 and not shop:continue
+			var row:Dictionary=Book.PEOPLE[id]
+			var job:String=Book.JOB[row.kind]
+			var due:bool=state.receipts.get(id,0)==game.session.d.day
+			var badge:String="进行中" if state.job==id else "已完成" if due else job
+			var pay:="基础报酬 %d 币"%Book.PAY[row.kind]
+			if due:pay="今日已完成"
+			elif state.club==row.kind:pay+="  社员 +6"
+			var hint:String="%s    /    %s    ·    %s    /    %s"%[Book.ROLE[row.kind],job,row.title,pay]
+			if shop:hint+="    /    市集"
+			cards.append({"at":row.at,"title":Book.tag(id),"label":row.place,"hint":hint,
+				"badge":badge,"tone":GOLD if state.job==id else DIM if due else MINT if shop else WHITE})
+	elif game.trip and game.trip.fleet:
+		var fleet=game.trip.fleet
+		var kind:="assist" if group==2 else "cart"
+		for id in fleet.all:
+			if fleet.all[id].kind!=kind:continue
+			var serial:int=fleet.serial(id)
+			var p:Vector3=fleet.position_of(id)
+			if not p.is_finite():continue
+			var data:Dictionary=fleet.records[id]
+			var badge:="%d%%"%roundi(data.energy)
+			var at:=Vector2(p.x,-p.z)
+			var title:="%s · %02d 号"%[fleet.station(id),serial]
+			var loan:String={"free":"可借用","signed":"已登记","taken":"未登记"}[data.loan]
+			var status:="%s    /    %s    /    电量 %s    /    车损 %d%%"%[LAYERS[group],loan,badge,roundi(data.damage)]
+			# Do not imply that a relocated vehicle is still at its rack.
+			if fleet.RACKS[id].distance_to(p)>14.:
+				title=("%s · %02d 号"%["助力车" if group==2 else "器材车",serial])
+				status+="    /    已离开"+fleet.station(id)
+			cards.append({"at":at,"title":title,"label":title,"badge":badge,
+				"tone":MINT if data.energy>=20. else GOLD,"hint":status})
+	var origin:=player()
+	cards.sort_custom(func(a,b):return origin.distance_squared_to(a.at)<origin.distance_squared_to(b.at))
+	for i in cards.size():places.append(i)
+
+func _name(i:int)->String:
+	return cards[i].title if activity else NAMES[i][0]
+
 func filter_places(index:int):
-	group=posmod(index,GROUPS.size())
+	group=posmod(index,_categories().size())
 	places.clear()
-	for i in NAMES.size():
-		if group==0 or category(i)==group or (group==INDOORS and Doors.SITES.has(NAMES[i][0])):places.append(i)
+	cards.clear()
+	supplies.clear()
+	if activity:_activity_points()
+	else:
+		for i in NAMES.size():
+			if group==0 or category(i)==group or (group==INDOORS and Doors.SITES.has(NAMES[i][0])):places.append(i)
 	first=0
 	focus_row=-1
 	group_hover=-1
@@ -149,12 +229,10 @@ func show_chart():
 	pick=-1
 	first=0
 	focus_row=-1
+	switch_hover=false
+	activity=_available() and game.session.d.community.focus and not game.session.d.dispatch.focus and game.session.d.race==""
 	filter_places(0)
-	if game.session and game.session.d.dispatch.focus and not game.flight.active:
-		var district:=Vector2(-311.,742.)
-		if Rect2(district-Vector2(241,134),Vector2(482,268)).has_point(player()):
-			center=district
-			scale_map=2.52
+	_district()
 	show()
 	queue_redraw()
 
@@ -180,13 +258,15 @@ func world(p:Vector2)->Vector2:
 	return center+(p-ORIGIN)/Vector2(-scale_map,scale_map)
 
 func label(i:int)->Vector2:
+	if activity:return cards[i].at
 	# In the campaign a marker on a building should lead to its actual door.
 	if group==INDOORS or (game.session and Doors.SITES.has(NAMES[i][0])):
 		return Doors.threshold(Doors.SITES[NAMES[i][0]])
 	return Vector2(NAMES[i][1],NAMES[i][2])
 
 func choose(i:int):
-	var id=posmod(i,NAMES.size())
+	if places.is_empty():return
+	var id=posmod(i,cards.size() if activity else NAMES.size())
 	if not places.has(id):filter_places(0)
 	pick=id
 	spot=label(pick)
@@ -195,7 +275,7 @@ func choose(i:int):
 	first=clampi(first,pos-ROWS+1,pos)
 	warning=""
 	# Separate nearby destinations when selecting from the list.
-	var resolve=scale_map
+	var resolve=maxf(1.32,scale_map) if activity else scale_map
 	for other in places:
 		if other!=pick:resolve=maxf(resolve,minf(3.25,39./maxf(1.,spot.distance_to(label(other)))))
 	if resolve>scale_map+.02 or not Rect2(503,170,1220,625).has_point(screen(spot)):
@@ -215,7 +295,7 @@ func confirm():
 			warning="清湖计时中，右键结束计时后可标路"
 		else:
 			game.session.d.target=spot
-			var name_at_spot:String=NAMES[pick][0] if pick>=0 else "地图标记"
+			var name_at_spot:String=_name(pick) if pick>=0 else "地图标记"
 			if pick<0 and game.session.supply:
 				var task=game.session.supply
 				var index:int=(task.DEPOTS+task.GATES).find(spot)
@@ -271,7 +351,7 @@ func _input(event):
 	get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed:
 		var k=Bindings.event_code(event)
-		if k in [KEY_UP,KEY_DOWN,KEY_PAGEUP,KEY_PAGEDOWN]:
+		if k in [KEY_UP,KEY_DOWN,KEY_PAGEUP,KEY_PAGEDOWN] and not places.is_empty():
 			var step_size=ROWS if k in [KEY_PAGEUP,KEY_PAGEDOWN] else 1
 			var delta=step_size if k in [KEY_DOWN,KEY_PAGEDOWN] else -step_size
 			var row=places.find(pick)
@@ -282,6 +362,9 @@ func _input(event):
 		elif not event.echo:
 			if k==Bindings.code("map") or k==KEY_ESCAPE:
 				dismiss()
+				return
+			if k==_switch_key() and _available():
+				_toggle()
 				return
 			match k:
 				KEY_ENTER,KEY_KP_ENTER:confirm()
@@ -301,7 +384,8 @@ func _input(event):
 		var row=first+int((p.y-LIST.position.y)/57)
 		focus_row=places[row] if LIST.has_point(p) and row<places.size() else -1
 		group_hover=-1
-		for i in GROUPS.size():
+		switch_hover=_available() and SWITCH.has_point(p)
+		for i in _categories().size():
 			if group_tab(i).has_point(p):group_hover=i
 		queue_redraw()
 		return
@@ -342,7 +426,10 @@ func _input(event):
 				game.session.d.destination=""
 				game.session.changed()
 	elif event.button_index==MOUSE_BUTTON_LEFT:
-		for i in GROUPS.size():
+		if SWITCH.has_point(p) and _available():
+			_toggle()
+			return
+		for i in _categories().size():
 			if group_tab(i).has_point(p):
 				filter_places(i)
 				return
@@ -371,15 +458,30 @@ func box(r:Rect2,color:Color,corner:int=8):
 	style.set_corner_radius_all(corner)
 	draw_style_box(style,r)
 
+func _pin_space(q:Vector2)->bool:
+	return Rect2(475,132,1360,755).has_point(q) and not Rect2(1650,750,193,173).has_point(q) and not Rect2(1716,139,114,114).has_point(q)
+
 func pin(i:int):
 	var q=screen(label(i))
-	# A dense group is expanded on selection or zoom. Keep priority pins
-	# at their surveyed positions, never displace them into other buildings.
+	if not _pin_space(q):return
+	if activity:
+		# At the player's feet, use a short leader instead of painting the
+		# pin under the arrow. Hit testing uses its displayed position;
+		# navigation always resolves the contact's actual survey point.
+		var me:=screen(player())
+		if q.distance_squared_to(me)<40.*40.:
+			var offsets:=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP]
+			for direction in offsets:
+				var shifted:Vector2=me+direction*49.
+				if not _pin_space(shifted):continue
+				if markers.any(func(r):return r.has_area() and r.get_center().distance_squared_to(shifted)<1024.):continue
+				draw_line(q,shifted,Color(MINT,.8),2.,true)
+				q=shifted
+				break
+	# Dense groups expand on selection or zoom.
 	if pick!=i and markers.any(func(r):return r.has_area() and r.get_center().distance_squared_to(q)<921.):return
-	if not Rect2(475,132,1360,755).has_point(q):return
-	if Rect2(1650,750,193,173).has_point(q) or Rect2(1716,139,114,114).has_point(q):return
 	var current=pick==i
-	var c=GOLD if current else WHITE
+	var c=GOLD if current else cards[i].tone if activity else WHITE
 	var r=17. if current else 12.
 	markers[i]=Rect2(q-Vector2.ONE*16,Vector2.ONE*32)
 	draw_circle(q,r+3,INK,true,-1,true)
@@ -396,9 +498,9 @@ func _draw():
 	for x in range(0,1921,96):draw_line(Vector2(x,0),Vector2(x,1080),Color(1,1,1,.026))
 	for y in range(0,1081,96):draw_line(Vector2(0,y),Vector2(1920,y),Color(1,1,1,.026))
 	markers.clear()
-	markers.resize(NAMES.size())
+	markers.resize(cards.size() if activity else NAMES.size())
 	texts.clear()
-	var priority=[pick,0,32,33,13,16,14,8,4,17,6,2,15,12,19,23,34,35,37,38]
+	var priority=[pick] if activity else [pick,0,32,33,13,16,14,8,4,17,6,2,15,12,19,23,34,35,37,38]
 	for i in places:
 		if not priority.has(i):priority.append(i)
 	var drawn={}
@@ -412,7 +514,7 @@ func _draw():
 	occupied.append(Rect2(1722,151,98,95))
 	occupied.append(Rect2(screen(player())-Vector2(24,24),Vector2(48,48)))
 	supplies.clear()
-	if game.session and game.session.supply and game.session.d.dispatch.focus and scale_map>=1.25:
+	if not activity and game.session and game.session.supply and game.session.d.dispatch.focus and scale_map>=1.25:
 		var task=game.session.supply
 		for i in task.points.size():
 			var location:Vector3=task.points[i]
@@ -435,10 +537,13 @@ func _draw():
 	drawn.clear()
 	for i in priority:
 		if i<0 or drawn.has(i) or not markers[i].has_area():continue
-		var q=screen(label(i))
-		var title=NAMES[i][0]
+		var q=markers[i].get_center()
+		var title=cards[i].label if activity else NAMES[i][0]
 		var width=CN.get_string_size(title,0,-1,18).x+18
-		for anchor in [Vector2(17,-15),Vector2(-17-width,-15),Vector2(-width/2,18),Vector2(-width/2,-48)]:
+		var anchors:=[Vector2(17,-15),Vector2(-17-width,-15),Vector2(-width/2,18),Vector2(-width/2,-48)]
+		if activity:
+			anchors.append_array([Vector2(12,-43),Vector2(-12-width,-43),Vector2(12,13),Vector2(-12-width,13)])
+		for anchor in anchors:
 			var rect=Rect2(q+anchor,Vector2(width,30))
 			if not Rect2(463,120,1374,777).encloses(rect):continue
 			if occupied.any(func(r):return r.intersects(rect)):continue
@@ -449,7 +554,7 @@ func _draw():
 			drawn[i]=true
 			break
 	var me=screen(player())
-	if game.trip:game.trip.draw_course(self)
+	if game.trip and (not activity or game.session.d.race!=""):game.trip.draw_course(self)
 	if game.session and game.session.d.destination!="" and not chosen:
 		var dest:Vector2=game.session.supply.routing() if game.session.supply else game.session.d.target
 		var mark=screen(dest)
@@ -476,24 +581,33 @@ func _draw():
 	draw_rect(Rect2(-3000,925,8000,3000),INK)
 	text_at(66,71,"JLU",NUM,54,GOLD)
 	text_at(148,72,"Campus",SCRIPT,56,WHITE)
-	text_at(501,69,"校园地图",CN,32,WHITE)
-	text_at(675,67,"CENTRAL CAMPUS",NUM,23,DIM)
-	for i in GROUPS.size():
+	text_at(501,69,"校园圈" if activity else "校园地图",CN,32,WHITE)
+	if _available():
+		box(SWITCH,Color("38535a") if switch_hover else Color("22373c"))
+		box(Rect2(680,38,36,36),MINT,6)
+		text_at(692,64,String.chr(_switch_key()),NUM,22,INK)
+		text_at(731,65,"校园地图" if activity else "校园圈",CN,21,WHITE)
+	else:text_at(675,67,"CENTRAL CAMPUS",NUM,23,DIM)
+	for i in _categories().size():
 		var tab=group_tab(i)
 		if group==i or group_hover==i:box(tab,GOLD if group==i else Color("2a3b3f"))
-		text_at(tab.position.x+24,65,GROUPS[i],CN,22,INK if group==i else WHITE)
+		var nameplate:String=_categories()[i]
+		text_at(tab.get_center().x-CN.get_string_size(nameplate,0,-1,22).x*.5,65,nameplate,CN,22,INK if group==i else WHITE)
 	box(CLOSE,Color("2a3b3f"))
 	var close_text=Bindings.label("map")+"   关闭"
 	text_at(CLOSE.get_center().x-CN.get_string_size(close_text,0,-1,21).x*.5,65,close_text,CN,21,WHITE)
-	text_at(73,178,"目的地标记" if game.session else ("无人机移位" if game.flight.active else "快速传送"),CN,27,WHITE)
+	text_at(73,178,"由近到远" if activity else "目的地标记" if game.session else ("无人机移位" if game.flight.active else "快速传送"),CN,27,WHITE)
 	text_at(314,176,"%02d – %02d  /  %d"%[first+1,mini(first+ROWS,places.size()),places.size()],NUM,21,DIM)
 	draw_line(Vector2(71,201),Vector2(407,201),Color("34494a"))
 	for row in mini(ROWS,places.size()-first):
 		var i=places[first+row]
 		var y=222.+row*57.
 		if i==pick or i==focus_row:box(Rect2(55,y,354,54),GOLD if i==pick else Color("233a3d"))
-		text_at(78,y+35,"%02d"%(i+1),NUM,21,INK if i==pick else GOLD)
-		text_at(133,y+35,NAMES[i][0],CN,21,INK if i==pick else WHITE)
+		text_at(78,y+35,"%02d"%(i+1),NUM,21,INK if i==pick else cards[i].tone if activity else GOLD)
+		text_at(117 if activity else 133,y+35,_name(i),CN,21,INK if i==pick else WHITE)
+		if activity:
+			var badge:String=cards[i].badge
+			text_at(392-CN.get_string_size(badge,0,-1,18).x,y+34,badge,CN,18,INK if i==pick else cards[i].tone)
 	if places.size()>ROWS:
 		draw_rect(Rect2(419,226,3,619),Color("354547"))
 		draw_rect(Rect2(419,226+first*619./places.size(),3,ROWS*619./places.size()),GOLD)
@@ -510,13 +624,17 @@ func _draw():
 	var m=100 if scale_map<1.5 else 25
 	draw_line(Vector2(500,878),Vector2(500+m*scale_map,878),WHITE,3.)
 	text_at(500,866,str(m)+" m",NUM,19,WHITE)
-	var title=NAMES[pick][0] if pick>=0 else "自选位置"
+	var title=_name(pick) if pick>=0 else "自选位置"
 	text_at(68,988,"目的地" if chosen else "当前位置",CN,18,DIM)
 	text_at(68,1031,title if chosen else game.hud.zones[game.hud.zone][2] if game.hud.zone>=0 else "中心校区",CN,28,GOLD if chosen else WHITE)
 	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
 	var hint:="仅移动无人机，金色圆环为起飞点" if game.flight.active else "传送到附近可通行的地面，骑行时单车同行"
 	if game.session:hint="仅标注方向与直线距离，右键清除标记"
+	if activity:
+		if pick>=0:hint=cards[pick].hint
+		elif group<2:hint="青色标记设有市集    /    选择地点查看详情    /    %s 切换校园地图"%String.chr(_switch_key())
+		else:hint="显示车辆当前位置与剩余电量    /    %s 切换校园地图"%String.chr(_switch_key())
 	if group==INDOORS and not game.flight.active:
 		hint=(Doors.SITES[title][1]+"    /    " if pick>=0 else "")+"步行到门前按 "+Bindings.label("interact")+" 进入室内"
 	if game.session and game.session.d.race!="":hint="清湖计时中，沿青色路线经过各标记点。右键结束计时"

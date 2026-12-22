@@ -91,7 +91,7 @@ func open_pause():
 func rect_for(i:int)->Rect2:
 	match page:
 		"home":return Rect2(134,478+i*77,455,71)
-		"after":return Rect2(134,474+i*78,535,72)
+		"after":return Rect2(134,454+i*71,535,66)
 		"options":return Rect2(136,338+i*84,947,78)
 		"keys":return Rect2(136+(i/KEY_ROWS)*717,323+(i%KEY_ROWS)*69,680,63)
 		"error","confirm":return Rect2(142+i*266,605,244,78)
@@ -104,7 +104,7 @@ func local_pos(pos:Vector2)->Vector2:
 func count()->int:
 	match page:
 		"home":return 4
-		"after":return 4 if can_continue else 3
+		"after":return 5 if can_continue else 4
 		"options":return prefs.NAMES.size()
 		"keys":return Keys.ACTIONS.size()
 		"confirm","error":return 2
@@ -144,7 +144,8 @@ func play(action:String):
 func after_choice(i:int)->String:
 	if can_continue and i==0:return "continue_after"
 	if i==count()-1:return "after_wheels"
-	return "after_rain" if i==count()-2 else "after_sun"
+	if i==count()-2:return "after_life"
+	return "after_rain" if i==count()-3 else "after_sun"
 
 func adjust(step:int):
 	prefs.adjust(focus,step)

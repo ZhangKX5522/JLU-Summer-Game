@@ -25,6 +25,7 @@ static func kind(town,p:Vector3)->String:
 		3:
 			if town.step_level(p)!=0.:return "blocked"
 			var q:=Vector2(p.x,-p.z)
+			if preload("res://after/fleet_sites.gd").in_bay(q):return "plaza"
 			for strip in BAYS:
 				var near:=Geometry2D.get_closest_point_to_segment(q,strip[0],strip[1])
 				if q.distance_squared_to(near)<=strip[2]*strip[2]:return "plaza"

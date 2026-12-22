@@ -3,7 +3,7 @@ extends Node3D
 ## the last sighting, responder poses and unresolved claims independently.
 const Units=preload("res://after/patrol_units.gd")
 const Doors=preload("res://interiors/doors.gd")
-const INCIDENTS={"speaker":"音箱未借用","unauthorized":"车辆未登记",
+const INCIDENTS={"speaker":"音箱未借用","unauthorized":"车辆未登记","equipment":"录音机未登记",
 	"collision":"车辆碰撞","traffic":"未让行"}
 const LEVELS=["","注意","追查","区域响应"]
 const SEARCH=[0.,4.,8.,12.]
@@ -16,6 +16,7 @@ var units:=Units.new()
 var elapsed:=0.
 var _check:=0.
 var _visible:=false
+var _next_relay:=0.
 
 static func initial()->Dictionary:
 	return {"level":0,"phase":"","age":0.,"lost":0.,"quiet":0.,"last":Vector3.ZERO,
@@ -85,17 +86,26 @@ func status()->String:
 
 func positions(responders_only:=false)->Array[Vector3]:
 	var near:Array[Vector3]=[]
-	if site!="" or a.is_empty():return near
-	for id in a.staff:
-		var unit:Dictionary=a.staff[id]
+	if site!="" or a.is_empty() or responders_only and level()==0:return near
+	var local:=units.around(world.avatar.position,68.)
+	for id in local:
+		var unit:Dictionary=local[id]
 		if responders_only and not unit.assigned and id!=a.witness:continue
-		if world.avatar.position.distance_squared_to(unit.pos)<4624.:near.append(unit.pos)
+		near.append(unit.pos)
 	return near
+
+func _community_witness(p:Vector3)->String:
+	if site=="" and is_instance_valid(s.community) and s.community.is_node_ready():
+		return s.community.witness(p)
+	return ""
 
 func _witness(p:Vector3)->String:
 	if site!="":return ""
-	for id in a.staff:
-		if units.sees(a.staff[id],p,s.wet()):return id
+	var speaker:=_community_witness(p)
+	if speaker!="":return speaker
+	var local:=units.around(p,35.)
+	for id in local:
+		if units.sees(local[id],p,s.wet()):return id
 	if s.traffic and s.traffic.witness(p):return "rider"
 	# Consult physically present walkers, not route definitions or all
 	# students with an itinerary that passes the same building.
@@ -147,7 +157,8 @@ func incident(kind:String,pos:Vector3,severity:int=1):
 	if next==1:
 		a.level=1
 		a.phase="warn"
-		if kind!="speaker":s.post("值勤组  ·  "+INCIDENTS[kind]+"，请靠边停车说明情况。")
+		if kind=="equipment":s.post("值勤组  ·  录音机未登记，请回校台归还设备。")
+		elif kind!="speaker":s.post("值勤组  ·  "+INCIDENTS[kind]+"，请靠边停车说明情况。")
 	else:
 		_escalate(next)
 	s.changed()
@@ -158,34 +169,49 @@ func _escalate(next:int):
 	a.quiet=0.
 	_dispatch()
 	if next==2:s.post("值勤组  ·  收到目击通报，请停下说明情况。")
-	else:s.post("值勤组  ·  区域响应，附近各岗协同查找。请停车登记。")
+	else:s.post("值勤组  ·  区域响应，附近各岗协同查找。请停下登记。")
 	s.changed()
 
 func _dispatch():
-	if a.level<2:return
-	# Keep the same responders across a door or save. The nearest mounted
-	# team takes the road, the second officer covers the footway.
-	var count:=0
-	for unit in a.staff.values():
-		if unit.assigned:count+=1
+	if a.level<2 or site!="":return
+	# Relay to a nearer post only when it has a substantial lead. A blocked
+	# rider gives way to a pedestrian by the stairs or garden path. Everyone
+	# starts from their actual location, including officers returning home.
+	var chosen:={}
+	var local:=units.around(a.last,125.)
 	var needed:=2 if level()==3 else 1
-	while count<needed:
-		var chosen:Dictionary={}
-		var cost:=125.
-		for unit in a.staff.values():
-			if unit.assigned:continue
+	var riding:bool=world.mode=="ride"
+	for index in needed:
+		var best:=""
+		var cost:=INF
+		for id in local:
+			if chosen.has(id):continue
+			var unit:Dictionary=local[id]
 			var score:float=unit.pos.distance_to(a.last)
-			if score>115.:continue
-			var want_bike:bool=site=="" and world.mode=="ride"
-			if count>0:want_bike=not want_bike
-			if unit.bike!=want_bike:score+=23.
+			if unit.bike!=(riding if index==0 else not riding):score+=23.
+			if unit.assigned:score-=24.
+			if unit.blocked>1.8:score+=45.
 			if score<cost:
 				cost=score
-				chosen=unit
-		if chosen.is_empty():break
-		chosen.assigned=true
-		chosen.blocked=0.
-		count+=1
+				best=id
+		if best=="":break
+		chosen[best]=local[best]
+	var relay:=false
+	for id in units.moving:
+		var unit:Dictionary=units.moving[id]
+		if unit.assigned and not chosen.has(id):
+			unit.assigned=false
+			relay=true
+	for id in chosen:
+		var unit:Dictionary=chosen[id]
+		if unit.assigned:continue
+		unit.assigned=true
+		unit.blocked=0.
+		units.moving[id]=unit
+		if relay and elapsed>=_next_relay and _visible:
+			s.say("邻近值勤员已接报  ·  请停下说明情况")
+			_next_relay=elapsed+6.
+		s.changed()
 
 func _stand_down():
 	# Break off the farther unit first. Continue the local search for the
@@ -225,18 +251,20 @@ func _register():
 	a.counter+=1
 	for kind in ["collision","traffic"]:a.claims.erase(kind)
 	_finish("")
-	var after:="行车记录已处理。"
-	if a.claims.has("unauthorized"):after="车辆借用仍须补办或归还。"
-	elif a.claims.has("speaker"):after="请另行向小满归还音箱。"
+	var due:=PackedStringArray()
+	if a.claims.has("equipment"):due.append("录音机")
+	if a.claims.has("unauthorized"):due.append("车辆")
+	if a.claims.has("speaker"):due.append("音箱")
+	var after:="行车记录已处理。" if due.is_empty() else "仍须补办借用或归还"+ "、".join(due)+"。"
 	s.post("值勤组  ·  已登记，"+after)
 
 func context():
 	if level()>0:
 		# Xiaoman remains the first point of contact for a private loan.
 		if a.cases.size()==1 and a.cases.has("speaker") and level()==1:return
-		s.option("patrol_register","向值勤组说明情况" if site!="" else "停车登记并说明情况")
+		s.option("patrol_register","停车登记并说明情况" if site=="" and world.mode=="ride" else "向值勤组说明情况")
 	elif site=="" and (a.claims.has("collision") or a.claims.has("traffic")):
-		for unit in a.staff.values():
+		for unit in units.around(world.avatar.position,3.).values():
 			if s.close_to(unit.pos,3.):
 				s.option("patrol_register","补办行车登记")
 				break
@@ -265,12 +293,12 @@ func _seen()->bool:
 	var pos:Vector3=world.avatar.position
 	# Broadcast locally. An unrelated duty station across campus cannot
 	# recognise the player while the nearby officers are searching.
-	if pos.distance_squared_to(a.last)>4900.:return false
-	for unit in a.staff.values():
-		if units.sees(unit,pos,s.wet()):return true
-	# A live traffic witness can provide a fresh sighting for a few seconds.
-	if a.age<3. and s.traffic and a.witness=="rider":
-		return s.traffic.witness(pos)
+	var radius:=minf(142.,40.+a.lost*11.)
+	if pos.distance_squared_to(a.last)>radius*radius:return false
+	for unit in units.around(pos,35.).values():
+		if units.sees(unit,pos,s.wet(),level()>=2):return true
+	if _community_witness(pos)!="":return true
+	if s.traffic and (level()>=2 or a.witness=="rider"):return s.traffic.witness(pos)
 	return false
 
 func _respond(dt:float):
@@ -282,7 +310,7 @@ func _respond(dt:float):
 		return
 	if a.phase=="cool":
 		if a.quiet>=2.5:
-			var owes:bool=a.claims.has("unauthorized") or a.claims.has("speaker")
+			var owes:bool=a.claims.has("unauthorized") or a.claims.has("speaker") or a.claims.has("equipment")
 			_finish("警戒解除  ·  未归还的物品仍须归还" if owes else "警戒解除  ·  可找值勤员补办登记")
 		return
 	_check-=dt
@@ -301,12 +329,12 @@ func _respond(dt:float):
 		if private_loan:
 			if a.age>=5. and s.d.chase!="":_escalate(2)
 			elif s.d.chase=="":_finish("")
-		elif a.age>=3.6 and (a.cases.has("unauthorized") or a.cases.has("collision")):
+		elif a.age>=3.6 and (a.cases.has("unauthorized") or a.cases.has("collision") or a.cases.has("equipment")):
 			_escalate(2)
 		elif a.age>=5.5:_finish("提醒结束  ·  下次请减速让行")
 		return
 	if level()==3 and a.lost>=6.:_stand_down()
-	if a.lost>SEARCH[level()] or a.age>=62.:
+	if a.lost>SEARCH[level()] or a.age>=120.:
 		a.phase="cool"
 		a.level=1
 		a.quiet=0.
@@ -323,10 +351,10 @@ func _respond(dt:float):
 	a.phase="chase"
 	if level()==2 and a.quiet>10. and not private_loan and world.mode=="ride":
 		_escalate(3)
-	if level()==2 and a.quiet>4. and a.staff.values().any(func(u):return u.assigned and u.blocked>2.):
+	if level()==2 and a.quiet>4. and units.moving.values().any(func(u):return u.assigned and u.blocked>2.):
 		_escalate(3)
 	var contact:=false
-	for unit in a.staff.values():
+	for unit in units.moving.values():
 		if not unit.assigned:continue
 		var reach:=units.halt_distance(unit)+.32
 		if unit.pos.distance_squared_to(world.avatar.position)>reach*reach:continue
@@ -348,8 +376,10 @@ func _respond(dt:float):
 	if a.contact>=5. and world.mode=="walk" and absf(world.speed)<.18:_register()
 
 func _draw_officers():
-	for id in a.staff:
-		var unit:Dictionary=a.staff[id]
+	var local:=units.around(world.cam.position,68.)
+	units.cull(local)
+	for id in local:
+		var unit:Dictionary=local[id]
 		var name_tag:="骑行巡查" if unit.bike else "值勤员"
 		if unit.assigned:
 			name_tag="请停车" if world.mode=="ride" else "请停步"
@@ -361,9 +391,5 @@ func step(dt:float):
 	elapsed+=dt
 	if dt>0. and level()>0:_respond(dt)
 	if site!="":return
-	for unit in a.staff.values():
-		if unit.assigned:
-			units.move(unit,a.last,dt)
-		elif unit.pos.distance_squared_to(unit.home)>.05 or absf(angle_difference(unit.face,unit.start))>.01 or unit.speed>0.:
-			units.move(unit,unit.home,dt)
+	units.advance(a.last,dt)
 	_draw_officers()

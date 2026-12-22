@@ -41,9 +41,14 @@ func setup(world):
 		# Recover the single item if a later map removes this rack.
 		if not carrier:
 			if session.carrying():
-				var index:int=d.dispatch.items.find("hand")
-				d.dispatch.items[index]="source"
-				if d.dispatch.items.count("source")==2:d.dispatch.started=-1.
+				if d.community.carrier=="hand":
+					d.community.carrier=""
+					d.community.job=-1
+					d.community.step=""
+				else:
+					var index:int=d.dispatch.items.find("hand")
+					d.dispatch.items[index]="source"
+					if d.dispatch.items.count("source")==2:d.dispatch.started=-1.
 				session.post("调度  ·  接回音箱，手持物资已退回原站。")
 			d.box="hand"
 			ride.erase("basket")
@@ -112,6 +117,8 @@ func cargo_yaw()->float:
 	return cargo_transform().basis.get_euler().y
 
 func exposure(subjects:Array,filename:String,origin:Vector3)->String:
+	var press:String=session.community.photo(subjects,filename) if session.community else ""
+	if press!="" and not STONE in subjects:return press
 	# Only called after a real PNG write and the depth/contrast pass. The
 	# saved studio entry pose is the drone position, not the free lens.
 	var center:Vector3=Sites.PLACES[STONE][3]

@@ -47,6 +47,8 @@ class Walker:
 	var seed:float
 	var period:=.8
 	var hit:=-1
+	var detour:=Vector4.ZERO
+	var clerk:=Vector3.INF
 	# Both people in a pair share a centreline and turn angle. The
 	# outside partner takes longer steps around each bend.
 	func sample(distance:float)->Transform3D:
@@ -59,7 +61,18 @@ class Walker:
 		var heading:=sign_side*(forward*cos(angle)-lateral*sin(angle))
 		var at:=center+sign_side*(lateral*radius*cos(angle)+forward*(minf(section,line)-line*.5+radius*sin(angle)))
 		var right:=heading.cross(Vector3.UP)
-		return Transform3D(Basis(right,Vector3.UP,-heading),at+right*member)
+		at+=right*member
+		if detour.y!=0.:
+			# Keep both companions on the same side of a kiosk. Ease into
+			# the bypass 5.4 m out and align their shoulders with the path.
+			var along:=(at-center).dot(forward)-(detour.x if sign_side>0. else detour.z)
+			if absf(along)<5.4:
+				var u:=clampf((absf(along)-1.5)/3.9,0.,1.)
+				var shift:=detour.y if sign_side>0. else detour.w
+				at+=lateral*shift*(1.-u*u*(3.-2.*u))
+				heading=(heading-lateral*(heading.dot(forward)*signf(along)*shift*6.*u*(1.-u)/3.9)).normalized()
+				right=heading.cross(Vector3.UP)
+		return Transform3D(Basis(right,Vector3.UP,-heading),at)
 	func distance_walked(distance:float)->float:
 		if member==0.:return distance
 		var half:=line+PI*radius
@@ -184,8 +197,44 @@ func _stream(table:Array,group:int):
 				w.radius=route[5]
 				w.line=length
 				w.member=(-.606 if k==0 else .606) if pair else 0.
-				w.offset=arrival*2.*(length+PI*w.radius)+k*.211
 				w.speed=speed
+				if _game.session and not bike:_stall_route(w,j)
+				w.offset=arrival*2.*(w.line+PI*w.radius)+k*.211
+
+# Survey pin -> contact index, lateral metres on outbound / return legs.
+# In roaming there are no desks, so retain every original path and offset.
+const KIOSKS={54:[0,-2.07,-1.12],59:[5,1.28,-.53],63:[12,1.08,1.08],
+	22:[13,1.51,1.51],14:[27,.36,.36],21:[23,0.,0.],33:[26,0.,0.],
+	23:[2,0.,0.],45:[7,0.,0.],70:[15,0.,0.]}
+
+# Keep the turning arcs short of the new fleet's racks. Distances are
+# cuts from either tangent centre, in metres on the original path.
+const SETBACKS={6:[0.,9.1],28:[3.5,1.25],14:[3.4,0.],12:[0.,5.55],59:[6.85,0.],21:[0.,4.4]}
+
+func _stall_route(w:Walker,team:int):
+	if SETBACKS.has(w.pin):
+		var ends:Array=SETBACKS[w.pin]
+		w.line-=ends[0]+ends[1]
+		w.center+=w.forward*((ends[0]-ends[1])*.5)
+	if w.pin==12:w.center+=w.forward.cross(Vector3.UP)*.125
+	if w.pin==67:
+		w.detour=Vector4(2.5,-1.72,2.5,-1.72)
+	if not KIOSKS.has(w.pin):return
+	const Book=preload("res://after/contacts.gd")
+	var rule:Array=KIOSKS[w.pin]
+	var stand:=Book.stand(rule[0])
+	w.clerk=stand+Book.side(rule[0])*Vector3(.59,0,-.18)
+	var along:=(stand-w.center).dot(w.forward)
+	if w.pin==33:
+		# The narrow lakeside walk is split by the stand. Keep groups on
+		# both approaches with the turning arcs entirely on the pavement.
+		var first:=along+3.4 if team!=1 else -w.line*.5
+		var last:=w.line*.5 if team!=1 else along-3.4
+		w.center+=w.forward*((first+last)*.5)
+		w.line=last-first
+	else:
+		# At Dingxin, the return leg runs past a rack 6.56 m from the desk.
+		w.detour=Vector4(along,rule[1],along-6.56 if w.pin==54 else along,rule[2])
 
 func _setup_routes():
 	_stream(Routes.CAMPUS,CAMPUS)
@@ -282,6 +331,7 @@ func _avoid(w:Walker,frame:Transform3D,player:Vector3,town:Node3D,dt:float)->Tra
 	for option:float in [avoid,-avoid,avoid*.72,-avoid*.72]:
 		var shift:=option if direct else move_toward(w.side,option,dt*2.62)
 		var p:=frame.origin+right*shift
+		if w.clerk!=Vector3.INF and Vector2(p.x-w.clerk.x,p.z-w.clerk.z).length_squared()<.81:continue
 		p.y=town.level(p)
 		if not _clear(p,town) or absf(frame.origin.y-p.y)>.092:continue
 		if w.speed>0.:

@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '3.3.0'
+VERSION = '3.5.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 轮上校园'
-NOTES = Path('references/release-3.3.md')
+TITLE = f'JLU Campus {TAG} ｜ 校园圈'
+NOTES = Path('references/release-3.5.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -92,6 +92,10 @@ def player_guide(mac):
 这是一款以吉林大学中心校区为原型的单人离线校园游戏。
 
 下课以后
+从「校园圈」出发，在鼎新楼和迟夏交谈，接下拍摄委托。按 P 进入相机，保存一张能认出鼎新楼的照片。
+按 Tab 打开手机，C 进入校园圈。可投稿、找车、联系朋友或查看委托。M 打开地图后按 C 切换图层。
+走到摊位前按 F 切换操作，按 E 确认。可以送书、修东西、帮人寻物或做采访。路上也可以向同学问路。
+按住 Shift 跑步，空手时按空格短跳。走慢或停步可以恢复体力。停车归还后，车辆会在车位上充电。
 从「轮上校园」出发，走到日新楼接力站按 E 领物。靠近器材车装车，按 F 切换操作，按 E 登记和驾驶。
 去莘子园取水，停稳下车，卸下物资，步行送到中心运动场的同一个角门。车道上注意来车与行人。
 如果有人目击未登记用车或碰撞，留意警戒提示。停下说明情况后，还要补办或归还借用的物品。

@@ -787,16 +787,20 @@ func _environment_panel():
 
 func _assignment_panel():
 	var d=game.session.d
-	var complete:bool=d.photo==d.day
-	_text(Vector2(28,190),"清湖题名石",26,PAPER)
-	_text(Vector2(28,189),"今日已拍" if complete else "等待定场照",19,GOLD,CN,HORIZONTAL_ALIGNMENT_RIGHT,380.)
-	var picture:Texture2D=game.folio.art(2)
+	var press:bool=d.community.step in ["shoot","print"]
+	var row:Dictionary=game.session.community.People[d.community.job] if press else {}
+	var subject:int=row.to if press else 2
+	var title:String=preload("res://ui/folio/sites.gd").PLACES[subject][1]
+	var complete:bool=d.community.step=="print" if press else d.photo==d.day
+	_text(Vector2(28,190),title,26,PAPER)
+	_text(Vector2(28,189),"已拍摄" if complete else "等待投稿" if press else "等待定场照",19,GOLD,CN,HORIZONTAL_ALIGNMENT_RIGHT,380.)
+	var picture:Texture2D=game.folio.art(subject)
 	var span:=picture.get_size().x
 	draw_texture_rect_region(picture,Rect2(28,223,380,214),Rect2(0,span*.22,span,span*214./380.))
-	_text(Vector2(28,482),"湖畔乐队    /    小满",21,PAPER)
-	_text(Vector2(28,525),"先走到题名石附近或用无人机靠近。",20,SOFT)
-	_text(Vector2(28,560),"对准石刻，拍清全貌，别让树叶挡住。",20,SOFT)
-	_text(Vector2(28,595),"当日定场照可换借音箱，也能留作纪念。",19,SOFT)
+	_text(Vector2(28,482),"校报社    /    "+row.person+"    ·    "+row.title if press else "湖畔乐队    /    小满",21,PAPER)
+	_text(Vector2(28,525),"让地标清楚入镜，再按快门保存。" if press else "先走到题名石附近或用无人机靠近。",20,SOFT)
+	_text(Vector2(28,560),"拍好后按 Tab 打开手机，C 进校园圈。" if press else "对准石刻，拍清全貌，别让树叶挡住。",20,SOFT)
+	_text(Vector2(28,595),"可亲手交稿，也可在线投稿多得 5 币。" if press else "当日定场照可换借音箱，也能留作纪念。",19,SOFT)
 	draw_line(Vector2(28,632),Vector2(408,632),FAINT,1.)
 	_text(Vector2(28,678),"第 %d 天     %02d:%02d    ·    %s"%[d.day,int(d.minute)/60,int(d.minute)%60,WEATHER[game.climate.weather]],21,GOLD)
 	_text(Vector2(28,716),"拍摄期间校园时间暂停，离开后继续。",18,SOFT)

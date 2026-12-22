@@ -176,12 +176,12 @@ func home():
 func select_episode():
 	chevron(Vector2(144,106),-1.,WARM)
 	label("返回",167,115,24)
-	track("AFTER CLASS   /   03",150,238,25,5.,GOLD)
+	track("AFTER CLASS   /   3.5",150,238,25,5.,GOLD)
 	label("下课以后",142,345,78)
 	rule(151,395,215,Color(GOLD,.76),2.)
 	kite(Vector2(228,395),6.,GOLD)
 	label("选择起点",250,405,29,WARM)
-	var cy:=rect_for(0).get_center().y+active_y*78.
+	var cy:=rect_for(0).get_center().y+active_y*71.
 	draw_texture_rect(highlight,Rect2(144,cy-36,488,72),false,tint(Color.WHITE))
 	box(Rect2(144,cy-29,3,58),GOLD)
 	for i in count():
@@ -189,11 +189,13 @@ func select_episode():
 		var weight:=maxf(0.,1.-absf(i-active_y))
 		var y:=rect_for(i).get_center().y
 		var col:=SOFT.lerp(GOLD,weight)
-		var text:String={"continue_after":"继续游戏","after_sun":"清湖七点见   晴","after_rain":"清湖七点见   雨","after_wheels":"轮上校园   日新楼"}[action]
+		var text:String={"continue_after":"继续游戏","after_sun":"清湖七点见   晴","after_rain":"清湖七点见   雨","after_wheels":"轮上校园   日新楼","after_life":"校园圈   鼎新楼"}[action]
 		label(text,170.+weight*18.,y+11.,31,col)
 		if action!="continue_after":
 			var center:=Vector2(470,y)
-			if action=="after_wheels":
+			if action=="after_life":
+				track("NEW",449,y+6,18,1.6,JADE)
+			elif action=="after_wheels":
 				for side in [-1.,1.]:
 					draw_arc(center+Vector2(side*13.,5.),8.,0.,TAU,20,tint(col),2.,true)
 				draw_polyline(PackedVector2Array([center+Vector2(-13,5),center+Vector2(-6,-6),center+Vector2(9,-6),center+Vector2(13,5)]),tint(col),2.,true)
@@ -214,6 +216,7 @@ func select_episode():
 			"after_rain":label("18:35 有雨。湖边的露天首映，得另想办法了。",150,853,25)
 			"after_sun":label("傍晚晴。湖边的幕布已经架好，还差一台音箱。",150,853,25)
 			"after_wheels":label("借车去莘子园取水，再给中心运动场送补给。",150,853,25)
+			"after_life":label("接校报约稿、跑一趟校邮，或去市集值班。",150,853,25)
 	label("独立存档    /    自动保存",151,905,22,JADE)
 	hint("↑ ↓","选择",148,992)
 	hint("Enter","确认",326,992)
@@ -277,7 +280,7 @@ func settings():
 func loading():
 	logo()
 	var tip:="按 %s 打开校园地图，在「室内」分类选择入口。"%Keys.label("map")
-	if after:tip="Tab 打开手机，Q 在清湖放映和赛前补给之间切换。"
+	if after:tip="Tab 打开手机，C 进入校园圈，Q 切换放映和补给。"
 	label(tip,153,939,23,SOFT)
 	if destination!="":
 		label("到门口按 %s 出门，也可以随时按 %s 返回校园。"%[Keys.label("interact"),Keys.label("map")],153,979,23,SOFT)

@@ -5,6 +5,7 @@ const Doors=preload("res://interiors/doors.gd")
 var doorway:=""
 var session
 var trip
+var stride
 const Bindings=preload("res://ui/bindings.gd")
 const Stops = preload("res://street/stops.gd")
 const HOME := Vector3(15.8,0,-86.3)
@@ -69,6 +70,7 @@ var look_speed:=1.
 var build_progress:=0.
 
 func _ready():
+	if session:stride=preload("res://after/stride.gd").new()
 	launch_time=Time.get_ticks_msec()
 	headless_test=OS.get_cmdline_user_args().has("--check")
 	if not staged and not headless_test and DisplayServer.get_name()!="headless":
@@ -168,6 +170,7 @@ func _unhandled_input(e):
 	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if flight.active:e=Bindings.pilot_event(e)
+		if stride and stride.airborne and (Bindings.matches(e,"flight") or Bindings.matches(e,"photo")):return
 		if Bindings.matches(e,"flight"):
 			flight.toggle(self)
 			get_viewport().set_input_as_handled()
@@ -185,6 +188,8 @@ func _unhandled_input(e):
 			win.mode=Window.MODE_WINDOWED if win.mode==Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 		elif flight.active and not Bindings.matches(e,"hud"):
 			flight.input(self,e)
+		elif stride and mode=="walk" and Bindings.matches(e,"brake"):
+			stride.request(self)
 		elif Bindings.matches(e,"interact") or Bindings.matches(e,"alternate"):
 			request=true
 		elif Bindings.matches(e,"hud") and hud:
@@ -279,6 +284,7 @@ func _physics_process(dt):
 func key(k:Key)->bool:
 	return Input.is_physical_key_pressed(k) or Input.is_key_pressed(k)
 func begin(next:String):
+	if stride:stride.reset()
 	mode=next
 	phase=1. if next in ["stand","dismount"] else 0.
 	near=null
@@ -289,7 +295,7 @@ func begin(next:String):
 func update_near():
 	near=null
 	doorway=""
-	if mode!="walk" or settle>0:return
+	if mode!="walk" or settle>0 or stride and stride.airborne:return
 	if entering.has_connections():
 		doorway=Doors.nearby(self)
 		if doorway!="":return
@@ -352,6 +358,7 @@ func plan_path(s:Stops.Stop)->Array[Vector3]:
 	return best
 
 func interact():
+	if stride and stride.airborne:return
 	if mode=="walk" and doorway!="":
 		if photo.saving or folio.exporting:
 			inform("请等待导出完成")
@@ -418,12 +425,13 @@ func approach(dt:float):
 
 func walk(wanted:Vector3,dt:float,automatic:=false):
 	wanted=boundary.guide(avatar.position,wanted,false)
-	avatar.velocity=avatar.velocity.move_toward(wanted,dt*13.)
+	if stride and not automatic:wanted=stride.prepare(self,wanted,dt)
+	avatar.velocity=avatar.velocity.move_toward(wanted,dt*(4.8 if stride and stride.airborne else 13.))
 	if automatic or wanted.length_squared()<.001 and avatar.velocity.length()<.11:avatar.velocity=wanted
 	avatar.velocity.y=0.
 	if wanted.length_squared()>.002:
 		heading=rotate_toward(heading,atan2(-wanted.x,-wanted.z),dt*9.4)
-	var distance=advance(dt)
+	var distance=stride.move(self,dt) if stride and not automatic else advance(dt)
 	speed=distance/dt
 	gait=fposmod(gait+TAU*distance/lerpf(1.40,2.7,smoothstep(2.25,4.35,speed)),TAU)
 
@@ -508,10 +516,15 @@ func update_pose(_dt:float):
 		var blend=smoothstep(.0,.39,phase)
 		hero.position=selected.pos()+selected.visual.basis*Vector3(0,0,-.275*(1.-blend))
 	contact.visible=not cycle and pose_mode!="sit"
+	if stride and mode=="walk" and (stride.airborne or stride.brace>0.):
+		contact.position.y=.012-stride.lift
+		hero.leap(stride.lift,stride.vertical,stride.brace,clock)
+		return
+	if stride:contact.position.y=.012
 	if cycle and selected.kind=="cart":
 		hero.drive(1. if mode=="ride" else phase,steer,clock,selected.boarding_side)
 		return
-	hero.pose(pose_mode,phase,selected.crank if cycle else gait,absf(speed),steer,lean,clock)
+	hero.pose(pose_mode,phase,selected.crank if cycle else gait,absf(speed),steer,lean,clock,stride.compression if stride else 0.)
 
 func follow(dt:float):
 	var riding=mode=="ride"
@@ -606,6 +619,7 @@ func travel_to(at:Vector2,angle:float)->float:
 		return 0.
 	var p=landing(at,angle)
 	if not p.is_finite():return -1.
+	if stride:stride.reset()
 	route.clear()
 	doorway=""
 	request=false

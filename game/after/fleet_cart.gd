@@ -7,9 +7,9 @@ var wheels:Array[Node3D]=[]
 var steering:MeshInstance3D
 var boxes:Array[MeshInstance3D]=[]
 
-func _init():
+func _init(number:=3):
 	var mesh:=Parts.new()
-	mesh.hull(self)
+	mesh.hull(self,number)
 	for side in [-1.,1.]:
 		for z in [-.81,.81]:
 			var x:float=side*.553
