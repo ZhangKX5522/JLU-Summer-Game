@@ -266,6 +266,8 @@ func _clear(p:Vector3,town:Node3D)->bool:
 	return get_world_3d().direct_space_state.intersect_shape(_query,1).is_empty()
 
 func _avoid(w:Walker,frame:Transform3D,player:Vector3,town:Node3D,dt:float)->Transform3D:
+	if _game.session and _game.session.traffic:
+		player=_game.session.traffic.closest(frame.origin,player)
 	var toward:=player-frame.origin
 	toward.y=0.
 	var gap:=toward.length()
@@ -397,4 +399,6 @@ func update_local(dt:float,eye:Vector3,town:Node3D)->void:
 	activity=Vector4.ZERO
 	nearest.fill(Vector3.INF)
 	for w in _walkers:
+		# On Qiushi Road the interactive couriers replace the scenery loop.
+		if _game.session and w.group==CYCLING and w.pin==22:continue
 		_place(w,eye,_game.avatar.position,dt,town,traffic[w.group],snap or photo,rain,cold)

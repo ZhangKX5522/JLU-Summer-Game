@@ -297,7 +297,7 @@ func update_near():
 	for s in street.all:
 		if s.is_ring:s.face_lawn(avatar.position)
 		var delta=s.pos()-avatar.position
-		if delta.length_squared()>12.5:continue
+		if delta.length_squared()>(12.5 if s.kind=="bike" else 3.05*3.05):continue
 		var score=delta.length()+.42*cam.basis.z.dot(delta.normalized())-(.08 if s.is_bike else 0.)
 		if score<value:
 			var check=PhysicsRayQueryParameters3D.create(avatar.position+Vector3.UP,s.pos()+Vector3.UP*.82,1)
@@ -305,8 +305,13 @@ func update_near():
 			value=score
 			near=s
 func set_wheels(on:bool):
-	front_wheel.disabled=not on
-	rear_wheel.disabled=not on
+	var cart:=on and selected!=null and selected.kind=="cart"
+	front_wheel.disabled=not on or cart
+	rear_wheel.disabled=not on or cart
+	if trip:
+		if on:avatar.collision_mask|=16
+		else:avatar.collision_mask&=~16
+		trip.fleet.vehicle_collision(cart)
 	avatar.rotation.y=heading if on else 0.
 func clear_segment(a:Vector3,b:Vector3,exclude:Array[RID]=[])->bool:
 	test_shape.transform=Transform3D(Basis.IDENTITY,a+Vector3.UP*.91)
@@ -328,10 +333,12 @@ func plan_path(s:Stops.Stop)->Array[Vector3]:
 	# Go around both ends, including a second corner when approaching from behind.
 	for sign_x in [-1.,1.]:
 		var bend=s.pos()+s.visual.basis*(Vector3(-.73,0,sign_x*1.33) if s.is_bike else Vector3(sign_x*1.63,0,-.73))
+		if s.kind=="cart":bend=s.pos()+s.visual.basis*Vector3(s.boarding_side*1.2,0,sign_x*1.84)
 		if not clear_segment(bend,finish):continue
 		var approach_route:Array[Vector3]=[bend,finish]
 		if not clear_segment(start,bend):
 			var extra=s.pos()+s.visual.basis*(Vector3(.69,0,sign_x*1.33) if s.is_bike else Vector3(sign_x*1.63,0,.8))
+			if s.kind=="cart":extra=s.pos()+s.visual.basis*Vector3(-s.boarding_side*1.2,0,sign_x*1.84)
 			if not clear_segment(start,extra) or not clear_segment(extra,bend):continue
 			approach_route.push_front(extra)
 		var last=start
@@ -351,12 +358,18 @@ func interact():
 			return
 		entering.emit(doorway)
 	elif mode=="walk" and near:
-		if session and session.d.box=="hand":
-			session.say("请先将音箱装筐或放下")
+		if session and session.carrying():
+			session.say("请先装车或放下手中物品")
 			return
+		if near.kind!="bike" and not trip.fleet.can_board(near):return
+		if near.kind=="cart":
+			near.boarding_side=-1. if near.visual.to_local(avatar.position).x<0. else 1.
 		route=plan_path(near)
+		if route.is_empty() and near.kind=="cart":
+			near.boarding_side*=-1.
+			route=plan_path(near)
 		if route.is_empty():
-			inform("请靠近单车左侧" if near.is_bike else "请移动到长椅前方")
+			inform("请靠近驾驶室" if near.kind=="cart" else ("请靠近单车左侧" if near.is_bike else "请移动到长椅前方"))
 			return
 		selected=near
 		begin("approach")
@@ -398,7 +411,10 @@ func approach(dt:float):
 		selected.active(false)
 		heading=selected.heading()
 		avatar.position=selected.onto()
-		begin("scan" if selected.is_bike else "sit")
+		if selected.kind!="bike":
+			trip.fleet.boarded(selected)
+			begin("mount")
+		else:begin("scan" if selected.is_bike else "sit")
 
 func walk(wanted:Vector3,dt:float,automatic:=false):
 	wanted=boundary.guide(avatar.position,wanted,false)
@@ -431,6 +447,26 @@ func advance(dt:float)->float:
 	return Vector2(d.x,d.z).length()
 
 func ride(input:Vector2,dt:float):
+	if selected.kind!="bike":
+		trip.fleet.drive(input,dt,stopping or Bindings.held("brake"))
+	else:
+		_pedal(input,dt)
+	if stopping and absf(speed)<.04:
+		selected.visual.rotation.z=0.
+		steer=0.
+		lean=0.
+		var clear:=clear_segment(avatar.position,selected.onto())
+		if not clear and selected.kind=="cart":
+			selected.boarding_side*=-1.
+			clear=clear_segment(avatar.position,selected.onto())
+		if clear:
+			set_wheels(false)
+			begin("dismount")
+		else:
+			inform("空间不足，请向前移动一点")
+			stopping=false
+
+func _pedal(input:Vector2,dt:float):
 	var throttle=-input.y
 	if stopping or Bindings.held("brake"):speed=move_toward(speed,0.,7.3*dt)
 	elif throttle>.0:
@@ -459,16 +495,6 @@ func ride(input:Vector2,dt:float):
 	selected.visual.position=avatar.position
 	selected.visual.rotation=Vector3(0,heading,lean)
 	selected.visual.roll(selected.wheel,selected.crank,steer,false)
-	if stopping and absf(speed)<.04:
-		selected.visual.rotation.z=0.
-		steer=0.
-		lean=0.
-		if clear_segment(avatar.position,selected.onto()):
-			set_wheels(false)
-			begin("dismount")
-		else:
-			inform("左侧空间不足，请向前移动一点")
-			stopping=false
 
 func update_pose(_dt:float):
 	var pose_mode=mode
@@ -482,6 +508,9 @@ func update_pose(_dt:float):
 		var blend=smoothstep(.0,.39,phase)
 		hero.position=selected.pos()+selected.visual.basis*Vector3(0,0,-.275*(1.-blend))
 	contact.visible=not cycle and pose_mode!="sit"
+	if cycle and selected.kind=="cart":
+		hero.drive(1. if mode=="ride" else phase,steer,clock,selected.boarding_side)
+		return
 	hero.pose(pose_mode,phase,selected.crank if cycle else gait,absf(speed),steer,lean,clock)
 
 func follow(dt:float):
@@ -503,6 +532,11 @@ func follow(dt:float):
 	var distance=(4.52+.54*fast if riding else (2.39 if close else (3.48 if seating or blending else 4.16)))*zoom
 	var height=1.29 if close else (1.02 if seating else (1.45 if riding else 1.405))
 	var lateral=.385 if close else (.12 if riding else .41)
+	if selected and selected.kind=="cart" and (riding or blending):
+		distance=5.84*zoom
+		height=1.88
+		lateral=.21
+		if riding and look_delay<=0.:pitch=lerpf(pitch,-.38,1.-exp(-dt*3.8))
 	var alpha=1.-exp(-dt*5.45)
 	elevator=lerpf(elevator,height,alpha)
 	shoulder=lerpf(shoulder,lateral,alpha)

@@ -33,6 +33,14 @@ func push_out(p: Vector3, outward: Vector3, speed: float):
 			break
 
 func _init():
+	# Reproduce the southwest stadium entrance from the 60 Hz walk sweep.
+	var axis:=Vector2(1.,1.).normalized().rotated(deg_to_rad(-10.4))
+	var door:=Vector2(-325.4,717.)+Vector2(62.,87.).rotated(deg_to_rad(-10.4))-axis.orthogonal()*1.84
+	for count in [120,121,240]:
+		for step in range(count+1):
+			var pt:Vector2=(door+axis*3.6).lerp(door-axis*4.2,float(step)/count)
+			var location:=Vector3(pt.x,0,-pt.y)
+			check(boundary.distance_out(location)<0. and boundary.limit(location)==location,"SW gate jump")
 	for item in Atlas.NAMES:
 		for index in [1, 3]:
 			var p := Vector3(item[index], 0., -item[index+1])

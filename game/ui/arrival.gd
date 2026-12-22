@@ -93,7 +93,7 @@ func _activate(action:String):
 			session=null
 			menu.after=false
 			_load_campus()
-		"continue_after","after_sun","after_rain":
+		"continue_after","after_sun","after_rain","after_wheels":
 			session=Campaign.new()
 			if action=="continue_after":
 				if not session.restore():
@@ -101,7 +101,7 @@ func _activate(action:String):
 					menu.can_continue=false
 					menu.message("无法读取存档或备份")
 					return
-			else:session.start(action=="after_rain")
+			else:session.start(action=="after_rain",action=="after_wheels")
 			menu.after=true
 			_load_campus()
 		"title":_title()
@@ -352,7 +352,7 @@ func _enter(title:String,restoring:=false):
 		return
 	if session:
 		if not restoring:
-			session.stage.depart(Doors.SITES[title][0])
+			session.depart(Doors.SITES[title][0])
 			session.save()
 		session.detach()
 	game.queue_free()
@@ -384,7 +384,7 @@ func _enter(title:String,restoring:=false):
 func _leave():
 	if busy or closing:return
 	if session:
-		session.stage.depart("")
+		session.depart("")
 		session.save()
 	room.active=false
 	menu.destination=""

@@ -25,6 +25,7 @@ const ROWS=[
 const PREV=Rect2(337,180,61,49)
 const NEXT=Rect2(436,180,61,49)
 const CLOSE=Rect2(450,35,76,56)
+const SWITCH=Rect2(245,97,270,59)
 const RESULTS={"lake":"清湖首映","room":"敬信首映","preview":"小范围试映","silent":"现场配音","delay":"放映延期"}
 var world
 var site:=""
@@ -38,6 +39,8 @@ var selected:String:
 	get:return "" if s.actions.is_empty() else s.actions[_index()].id
 var scrollback:=0
 var was_captured:=false
+var dispatch:=false
+var confirm_until:=0
 
 func _ready():
 	layer=4
@@ -66,6 +69,7 @@ func step(_dt:float):
 
 func close_phone():
 	if not opened:return
+	confirm_until=0
 	opened=false
 	if was_captured and get_window().has_focus():Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	surface.queue_redraw()
@@ -85,11 +89,13 @@ func handle(event)->bool:
 				was_captured=Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 				scrollback=0
-				cursor=0 if s.d.room and not s.d.notice and s.d.result=="" else 1
+				_page(s.d.dispatch.focus)
 			surface.queue_redraw()
 			return true
 		if opened:
+			if k in [KEY_UP,KEY_DOWN]:confirm_until=0
 			match k:
+				KEY_Q:_page(not dispatch)
 				KEY_UP,KEY_DOWN:cursor=posmod(cursor+(1 if k==KEY_DOWN else -1),ROWS.size())
 				KEY_LEFT,KEY_RIGHT:_scroll(1 if k==KEY_LEFT else -1)
 				KEY_ENTER,KEY_KP_ENTER:_execute()
@@ -125,9 +131,11 @@ func _point(event):
 				if PREV.has_point(p):_scroll(1)
 				elif NEXT.has_point(p):_scroll(-1)
 				elif CLOSE.has_point(p):close_phone()
+				elif SWITCH.has_point(p):_page(not dispatch)
 			_:return
 	for i in ROWS.size():
 		if not _row(i).has_point(p):continue
+		if cursor!=i:confirm_until=0
 		cursor=i
 		if click and event.button_index==MOUSE_BUTTON_LEFT:_execute()
 		break
@@ -135,9 +143,40 @@ func _point(event):
 func _scroll(delta:int):
 	scrollback=clampi(scrollback+delta,0,maxi(0,s.d.messages.size()-1))
 
+func _page(delivery:bool):
+	dispatch=delivery
+	confirm_until=0
+	cursor=0 if dispatch or (s.d.room and not s.d.notice and s.d.result=="") else 1
+
+func _orders()->Array:
+	var task=s.supply
+	var o:Dictionary=s.d.dispatch
+	var gate:String=task.NAMES[o.gate]
+	var summary:="南侧 25 币  /  北侧 35 币"
+	if o.finished:summary="已签收   %.1f 秒   +%d 币"%[o.last,o.reward]
+	elif o.started>=0.:summary="配送中   %.1f 秒   %d/2 件签收"%[task.elapsed(),o.items.count("done")]
+	var end:=["dispatch_cart","找车","定位器材车  ·  双货位"]
+	if o.finished:end=["dispatch_next","接单","再送一趟  ·  轮换角门"]
+	elif o.started>=0.:end=["dispatch_cancel","退单","再按一次确认退回" if Time.get_ticks_msec()<confirm_until else "退回两件物资"]
+	var best:float=o.best.get(gate,0.)
+	var locked:bool=o.items.has("done")
+	var details=gate+("    最佳 %.1f 秒"%best if best>0 else "    已锁定" if locked else "    首件交接前可换")
+	return [
+		["dispatch_focus","成绩" if o.finished else "跟踪",summary],
+		["dispatch_0","定位","接力棒   /   "+task.describe(0)],
+		["dispatch_1","定位","饮水箱   /   "+task.describe(1)],
+		["dispatch_finish","导航","中心运动场   /   "+gate],
+		["dispatch_finish" if locked else "dispatch_gate","记录" if locked else "换门",details],
+		["dispatch_vehicle","找车","最近的载货车辆"],
+		end,["dispatch_film","跟踪","清湖七点见"]]
+
 func _execute():
 	scrollback=0
-	var id:String=ROWS[cursor][0]
+	var id:String=(_orders() if dispatch else ROWS)[cursor][0]
+	if id=="dispatch_cancel" and Time.get_ticks_msec()>=confirm_until:
+		confirm_until=Time.get_ticks_msec()+3500
+		return
+	confirm_until=0
 	if id.begins_with("nav_") and s.d.race!="":
 		s.say("计时中，按赛道标记骑行")
 		return
@@ -160,6 +199,7 @@ func _goal()->String:
 	var d:Dictionary=s.d
 	if d.chase!="":return "小满在找你  ·  停下归还或解释"
 	if d.caught and d.loan=="taken":return "小满追上了你  ·  归还或补办借用"
+	if d.dispatch.focus and s.supply:return s.supply.goal()
 	if d.result!="":
 		var result:String=RESULTS.get(d.result,"清湖七点见")
 		if d.loan!="":return result+"  ·  回拨小满归还音箱"
@@ -184,18 +224,34 @@ func _paint():
 	var d:Dictionary=s.d
 	if world.hud.visible:
 		var at:=Vector2(64,46) if site=="" else Vector2(48,116)
-		var colour:=WARN if d.chase!="" else GOLD
+		var colour:=WARN if d.chase!="" or s.alert_level()>0 else GOLD
 		var title:="下课以后" if site!="" or d.result!="" else "清湖七点见"
+		var timer:=_time() if site!="" else "19:00" if d.result=="" else "DAY %d"%d.day
+		if d.dispatch.focus and s.supply:
+			title="赛前补给"
+			timer="%.1f s"%s.supply.elapsed() if d.dispatch.started>=0. else _time()
 		var goal:=_goal()
 		var width:=maxf(420.,CN.get_string_size(goal,0,-1,23).x+50.)
 		_box(at,Vector2(width,101),GLASS,17)
 		_text(at+Vector2(22,39),title,26,colour)
-		_text(at+Vector2(172,39),_time() if site!="" else "19:00" if d.result=="" else "DAY %d"%d.day,28,FADED,NUM)
+		_text(at+Vector2(172,39),timer,28,FADED,NUM)
 		_box(at+Vector2(width-143,13),Vector2(126,36),MINT,10)
 		_text(at+Vector2(width-80,39),"Tab   收起" if opened else "Tab   手机",21,INK,CN,1)
 		_text(at+Vector2(22,80),goal)
-		if site=="" and d.destination!="":_navigation(at+Vector2(0,111))
-		if d.race!="":_strip(at+Vector2(0,175),d.race,GOLD)
+		var line:=at+Vector2(0,111)
+		if site=="" and d.destination!="":
+			_navigation(line)
+			line.y+=64
+		if d.race!="":
+			_strip(line,d.race,GOLD)
+			line.y+=62
+		if site=="" and world.mode=="ride" and s.traffic:
+			var status:String=world.trip.fleet.status()
+			if status!="":
+				var road:String={"road":"车道","plaza":"停靠区","walk":"步道","blocked":"禁行"}[s.traffic.road(world.avatar.position)]
+				_strip(line,status+"   /   "+road,PAPER)
+				line.y+=62
+		if s.alert_level()>0:_strip(line,"警戒 "+s.patrol.status(),WARN)
 		if not opened and not s.actions.is_empty():_prompt()
 	if opened:
 		surface.draw_set_transform(_origin())
@@ -216,8 +272,9 @@ func _strip(at:Vector2,text:String,c:Color):
 
 func _navigation(at:Vector2):
 	var p:Vector3=world.avatar.position
-	var delta:Vector2=s.d.target-Vector2(p.x,-p.z)
-	var text:String=s.d.destination+"    %d m"%roundi(delta.length())
+	var target:Vector2=s.supply.routing() if s.supply else s.d.target
+	var delta:Vector2=target-Vector2(p.x,-p.z)
+	var text:String=(s.d.destination if target==s.d.target else s.supply.NAMES[s.d.dispatch.gate]+" · 停靠区")+"    %d m"%roundi(delta.length())
 	_box(at,Vector2(CN.get_string_size(text,0,-1,22).x+79,54),GLASS,15)
 	_text(at+Vector2(57,36),text,22,MINT)
 	var center:=at+Vector2(29,27)
@@ -257,12 +314,14 @@ func _phone():
 	_text(Vector2(488,74),"关闭",21,MINT,CN,1)
 	var weather:="正在下雨" if s.wet() else "晴"
 	if d.rain and d.minute<Chapter.DEPART and d.day==1:weather="18:35 有雨"
-	_text(Vector2(41,142),"清湖七点见",35)
-	_text(Vector2(504,142),weather,23,MINT,CN,2)
+	_text(Vector2(41,142),"赛前补给" if dispatch else "清湖七点见",32)
+	_box(SWITCH.position,SWITCH.size,Color("25454b"),16)
+	_text(SWITCH.get_center()+Vector2(0,8),"Q    清湖七点见    →" if dispatch else "Q    赛前补给    →",23,MINT,CN,1)
 	_box(Vector2(33,172),Vector2(482,165),Color("20363d"),22)
 	var count:int=d.messages.size()
 	var i:=maxi(0,count-scrollback-1)
 	_text(Vector2(55,211),"消息",23,MINT)
+	_text(Vector2(140,211),weather,21,GOLD)
 	_text(Vector2(366,211),"←",25,FADED if i>0 else Color("587074"),CN,1)
 	_text(Vector2(417,211),"%d / %d"%[i+1 if count else 0,count],21,FADED,NUM,1)
 	_text(Vector2(467,211),"→",25,FADED if i<count-1 else Color("587074"),CN,1)
@@ -270,17 +329,20 @@ func _phone():
 	var px:=22
 	while px>17 and CN.get_string_size(message,0,-1,px).x>425*3: px-=1
 	surface.draw_multiline_string(CN,Vector2(55,251),message,0,438,px,3,PAPER)
-	for j in ROWS.size():
+	var rows:Array=_orders() if dispatch else ROWS
+	for j in rows.size():
 		var row:=_row(j)
 		var focused:=cursor==j
 		if focused:_box(row.position,row.size,MINT,14)
 		var ink:=INK if focused else PAPER
 		var cat:=INK if focused else (GOLD if j==0 else FADED)
-		var text:String=ROWS[j][2]
-		if j==0 and d.notice:text="转场通知已发送"
-		if ROWS[j][0]=="sleep" and d.day==1 and d.minute<Chapter.RETURN:text="19:30 后可休息"
-		_text(row.position+Vector2(22,38),ROWS[j][1],21,cat)
-		_text(row.position+Vector2(103,38),text,24,ink)
+		var text:String=rows[j][2]
+		if not dispatch and j==0 and d.notice:text="转场通知已发送"
+		if rows[j][0]=="sleep" and d.day==1 and d.minute<Chapter.RETURN:text="19:30 后可休息"
+		_text(row.position+Vector2(22,38),rows[j][1],21,cat)
+		var px_row:=24
+		while px_row>17 and CN.get_string_size(text,0,-1,px_row).x>298:px_row-=1
+		_text(row.position+Vector2(96,38),text,px_row,ink)
 		if focused:_text(row.position+Vector2(461,38),"Enter",20,INK,CN,2)
 	_text(Vector2(PHONE.x*.5,891),"↑ ↓  选择      ← →  消息      Tab  收起",21,FADED,CN,1)
 	_box(Vector2(209,923),Vector2(130,6),Color("778a90"),3)

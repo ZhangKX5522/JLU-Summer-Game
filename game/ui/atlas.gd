@@ -99,6 +99,7 @@ var start=Vector2.ZERO
 var previous=Vector2.ZERO
 var moved=false
 var markers:Array[Rect2]=[]
+var supplies:Dictionary={}
 var style=StyleBoxFlat.new()
 
 func category(i:int)->int:
@@ -149,6 +150,11 @@ func show_chart():
 	first=0
 	focus_row=-1
 	filter_places(0)
+	if game.session and game.session.d.dispatch.focus and not game.flight.active:
+		var district:=Vector2(-311.,742.)
+		if Rect2(district-Vector2(241,134),Vector2(482,268)).has_point(player()):
+			center=district
+			scale_map=2.52
 	show()
 	queue_redraw()
 
@@ -209,7 +215,12 @@ func confirm():
 			warning="清湖计时中，右键结束计时后可标路"
 		else:
 			game.session.d.target=spot
-			game.session.d.destination=NAMES[pick][0] if pick>=0 else "地图标记"
+			var name_at_spot:String=NAMES[pick][0] if pick>=0 else "地图标记"
+			if pick<0 and game.session.supply:
+				var task=game.session.supply
+				var index:int=(task.DEPOTS+task.GATES).find(spot)
+				if index>=0:name_at_spot=task.place_name(index)
+			game.session.d.destination=name_at_spot
 			game.session.changed()
 			dismiss()
 	else:
@@ -299,6 +310,14 @@ func _input(event):
 		if event.button_index==MOUSE_BUTTON_LEFT and drag:
 			drag=false
 			if moved:return
+			for at in supplies:
+				if supplies[at].has_point(p):
+					spot=at
+					chosen=true
+					pick=-1
+					warning=""
+					queue_redraw()
+					return
 			var id=hit(p)
 			if id>=0:choose(id)
 			else:
@@ -392,6 +411,27 @@ func _draw():
 	occupied.append(Rect2(1660,763,172,148))
 	occupied.append(Rect2(1722,151,98,95))
 	occupied.append(Rect2(screen(player())-Vector2(24,24),Vector2(48,48)))
+	supplies.clear()
+	if game.session and game.session.supply and game.session.d.dispatch.focus and scale_map>=1.25:
+		var task=game.session.supply
+		for i in task.points.size():
+			var location:Vector3=task.points[i]
+			var point:=Vector2(location.x,-location.z)
+			var pos:Vector2=screen(point)
+			if not Rect2(475,145,1345,735).has_point(pos):continue
+			var tag:String=["棒","水","西南","东南","东北","西北"][i]
+			var accent:=GOLD if i==task.order.gate+2 else MINT
+			var rect:=Rect2(pos-Vector2(24,14),Vector2(48,28))
+			for shift_by in [Vector2.ZERO,Vector2(0,-43),Vector2(-54,0),Vector2(54,0),Vector2(0,43)]:
+				rect.position=pos+shift_by-rect.size*.5
+				if not Rect2(457,119,1382,784).encloses(rect):continue
+				if occupied.any(func(r):return r.intersects(rect)):continue
+				if shift_by!=Vector2.ZERO:draw_line(pos,rect.get_center(),accent,2.,true)
+				box(rect,accent,9)
+				text_at(rect.get_center().x-9*tag.length(),rect.get_center().y+7,tag,CN,18,INK)
+				supplies[point]=rect
+				occupied.append(rect.grow(3))
+				break
 	drawn.clear()
 	for i in priority:
 		if i<0 or drawn.has(i) or not markers[i].has_area():continue
@@ -411,7 +451,10 @@ func _draw():
 	var me=screen(player())
 	if game.trip:game.trip.draw_course(self)
 	if game.session and game.session.d.destination!="" and not chosen:
-		var mark=screen(game.session.d.target)
+		var dest:Vector2=game.session.supply.routing() if game.session.supply else game.session.d.target
+		var mark=screen(dest)
+		if dest!=game.session.d.target:
+			draw_dashed_line(mark,screen(game.session.d.target),MINT,2.,5.)
 		draw_dashed_line(me,mark,Color(GOLD,.65),2.,7.)
 		draw_circle(mark,23.,GOLD,false,2.6,true)
 	if chosen:

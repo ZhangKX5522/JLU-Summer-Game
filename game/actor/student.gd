@@ -328,3 +328,34 @@ func pose(mode:String,phase:float,gait:float,speed:float,steer:float,_lean:float
 			var hand_anchor:=mobile+screen*Vector3(.046,-.064,-.017)
 			wrist=wrist.lerp(hand_anchor,take)
 		_arm(b,s,shoulder,wrist,maxf(run,maxf(grasp,sit)),grasp,grip,bar,phone_on and i==1,smoothstep(.6,.95,sit))
+
+## The cart seat and handwheel move as one with the chassis. Solve the
+## hands against opposite grips on the inclined steering plane.
+func drive(phase:float,steer:float,clock:float,side:float):
+	_update_motion("drive",0.,clock)
+	var u:=smoothstep(.0,1.,phase)
+	var lean:=sin(u*PI)
+	var breath:=sin(clock*1.88)
+	var hip:=Vector3.ZERO.lerp(Vector3(-.248,.0,-.033),u)
+	hip.y=lerpf(.932,.816,u)+.055*lean
+	var thorax:=Basis(Vector3.RIGHT,-.058+.008*breath-.25*lean)
+	var upper:=hip+thorax*Vector3(0,.048,0)
+	_part(0,hip)
+	_part(1,upper,thorax)
+	_part(2,upper+thorax*Vector3(0,.51,-.023),Basis(Vector3.UP,steer*.59)*Basis(Vector3.RIGHT,-.098))
+	_part(20,upper+thorax*Vector3(0,.405,.107),thorax)
+	_hide(17,hip)
+	var wheel:=Basis(Vector3.RIGHT,-.52)*Basis(Vector3.BACK,steer*1.8)
+	var offset:=Vector3(side*1.14,0,-.335)*(1.-u)
+	for i in 2:
+		var b:=3+7*i
+		var sign_x:=float(i*2-1)
+		var ankle:=Vector3(.135*sign_x,.083,-.047*sign_x).lerp(Vector3(-.248+.126*sign_x,.448,-.411),u)
+		ankle.y+=.178*lean
+		var base:=hip+Vector3(.093*sign_x,0,0)
+		_leg(b,sign_x,base,ankle,Basis(Vector3.RIGHT,.13*u),.062)
+		var shoulder:=upper+thorax*Vector3(.195*sign_x,.443,0)
+		var grip:=Vector3(-.248,1.074,-.475)+wheel*Vector3(.16*sign_x,.041,0)-offset
+		var reach:=smoothstep(.36,.92,phase)
+		var wrist:=(hip+Vector3(.25*sign_x,.025,-.1)).lerp(grip+Vector3(0,.034,.047),reach)
+		_arm(b,sign_x,shoulder,wrist,.42,reach,grip,wheel*Basis(Vector3.BACK,sign_x*1.36),false,0.)

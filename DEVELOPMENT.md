@@ -6,6 +6,10 @@
 
 默认导出配置使用 Godot 官方模板。需要重新导出时，在编辑器中安装匹配版本的模板，选择 macOS 或 Windows Desktop。保留导出筛选器中的 *.jlu 与 *.txt。使用 macOS 命令行可从根目录执行 bash tools/release.sh 。如果 tools 文件夹里放有同版本 macos.zip 和 windows_release_x86_64.exe，它会优先使用这两份模板，结束后还原预设文件。仓库不附带官方模板和 Godot 编辑器。
 
+## 3.3 轮上校园
+
+日新楼、莘子园、中心运动场的站点、车辆、交通、警戒与存档迁移见[玩法和验证记录](references/after33.md)。新玩法只在「下课以后」加载。
+
 ## 结构
 
 | 文件或目录 | 作用 |
@@ -108,9 +112,9 @@ done
 
 ### 双平台打包与发行
 
-在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_30.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.0.0/` 下按提交编号区分的目录。
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_33.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.3.0/` 下按提交编号区分的目录。
 
-正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_30.sh`。脚本使用 [3.0 发行说明](references/release-3.0.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_33.sh`。脚本使用 [3.3 发行说明](references/release-3.3.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 
@@ -199,7 +203,7 @@ godot --path game --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s
 godot --path game --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 -s "$PWD/tools/review22.gd" -- --check views prom gold rack library21 frost fountain --actors
 ```
 
-以下段落记录旧版资源与里程碑。发行脚本已更新为 3.0。
+以下段落记录旧版资源与里程碑。发行脚本已更新为 3.3。
 
 ## 2.0 实时环境和摄影
 

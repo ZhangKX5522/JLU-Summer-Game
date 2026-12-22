@@ -164,6 +164,7 @@ static func borrow(s,by_photo:bool):
 	d.deposit=0 if by_photo else PRICE
 	d.cash-=d.deposit
 	d.loan="photo" if by_photo else "paid"
+	s.resolve("speaker")
 	d.box="hand"
 	d.due=RETURN if d.day==1 and d.minute<RETURN else s.absolute_time()+90.
 	d.chase=""
@@ -183,6 +184,7 @@ static func give_back(s):
 	d.cash+=paid
 	d.deposit=0
 	d.box="owner"
+	s.resolve("speaker")
 	d.loan=""
 	d.due=0.
 	d.chase=""

@@ -152,10 +152,18 @@ func draw_dial():
 	dial.draw_string(NUM,north+Vector2(-5.7,6.2),"N",0,-1,19,PAPER)
 	var tri=PackedVector2Array([v+Vector2(0,-14),v+Vector2(10,10),v+Vector2(0,6),v+Vector2(-10,10)])
 	if game.session and game.session.d.destination!="":
-		var delta:Vector2=game.session.d.target-point
+		var target:Vector2=game.session.supply.routing() if game.session.supply else game.session.d.target
+		var delta:Vector2=target-point
 		var pin:Vector2=v+Vector2(east.dot(delta),back.dot(delta)).limit_length(span*.88)*radius/span
 		dial.draw_circle(pin,9.,INK,true,-1.,true)
 		dial.draw_circle(pin,6.,MINT,true,-1.,true)
+	if game.session and game.session.alert_level()>0:
+		for person in game.session.patrol.positions(true):
+			var offset:Vector2=Vector2(person.x,-person.z)-point
+			if offset.length()>span:continue
+			var alert:Vector2=v+Vector2(east.dot(offset),back.dot(offset))*radius/span
+			dial.draw_circle(alert,7.,INK,true,-1.,true)
+			dial.draw_circle(alert,5.,Color("ff795b"),true,-1.,true)
 	dial.draw_colored_polygon(tri,PAPER)
 	tri.append(tri[0])
 	dial.draw_polyline(tri,INK,2.3,true)
@@ -226,7 +234,7 @@ func _draw():
 	var context:bool=game.session!=null and not game.session.actions.is_empty()
 	if not context and game.doorway!="" and game.mode=="walk":
 		draw_action(Vector2(w*.5,h-156.),"进入"+game.doorway,false)
-	elif not context and game.near:
+	elif not context and game.near and (not game.session or (game.near.kind=="bike" and not game.session.carrying())):
 		var s=game.near
 		var target=s.pos()+Vector3.UP*(1.31 if s.is_bike else 1.09)
 		if not game.cam.is_position_behind(target):

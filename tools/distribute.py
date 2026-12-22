@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '3.0.0'
+VERSION = '3.3.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 餐厅，教室与图书馆'
-NOTES = Path('references/release-3.0.md')
+TITLE = f'JLU Campus {TAG} ｜ 轮上校园'
+NOTES = Path('references/release-3.3.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -89,7 +89,15 @@ def player_guide(mac):
     return f"""{TITLE}
 请解压整个文件夹。{launch}
 
-这是一款以吉林大学中心校区为原型的单人离线漫游与摄影游戏。
+这是一款以吉林大学中心校区为原型的单人离线校园游戏。
+
+下课以后
+从「轮上校园」出发，走到日新楼接力站按 E 领物。靠近器材车装车，按 F 切换操作，按 E 登记和驾驶。
+去莘子园取水，停稳下车，卸下物资，步行送到中心运动场的同一个角门。车道上注意来车与行人。
+如果有人目击未登记用车或碰撞，留意警戒提示。停下说明情况后，还要补办或归还借用的物品。
+Tab 打开手机，按 Q 在「赛前补给」与「清湖七点见」之间切换。上下选择，Enter 确认，左右查看消息。
+从湖畔餐厅出发还可以筹备首映、参加单车计时或拍摄。M 在该模式下只标记目的地。
+此模式独立自动保存。已有进度请选择继续游戏，另选起点会在确认后覆盖进度。
 
 校园漫游
 WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。

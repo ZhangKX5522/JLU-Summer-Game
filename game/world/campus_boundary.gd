@@ -41,15 +41,23 @@ func _sample(p: Vector3) -> void:
 	_at = q
 	var best := INF
 	var index := 0
+	# A finite diagonal ray can hit a perimeter vertex exactly and classify
+	# a point deep inside the stadium as outside. Count horizontal crossings
+	# with half-open Y intervals, so two adjacent edges share one endpoint.
+	var inside := false
 	for i in _ring.size():
-		var foot := Geometry2D.get_closest_point_to_segment(q, _ring[i-1], _ring[i])
+		var a := _ring[i-1]
+		var b := _ring[i]
+		if (a.y > q.y) != (b.y > q.y):
+			var cut := a.x + (q.y-a.y)*(b.x-a.x)/(b.y-a.y)
+			if q.x < cut:inside = not inside
+		var foot := Geometry2D.get_closest_point_to_segment(q, a, b)
 		_feet[i] = foot
 		var d2 := q.distance_squared_to(foot)
 		if d2 < best:
 			index = i
 			best = d2
 	_closest = _feet[index]
-	var inside := Geometry2D.is_point_in_polygon(q, _ring)
 	_signed = -sqrt(best) if inside else sqrt(best)
 	var n := q - _closest if inside else _closest - q
 	if best < .000001:

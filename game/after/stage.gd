@@ -25,7 +25,30 @@ var _time:=0.
 var _last_crowd:=0
 var _man:Visitor
 
+func _restore_owner():
+	# Legacy saves can have a partial pose. If its coordinates are corrupt
+	# the owner rejoins her schedule, while the actual loan remains intact.
+	var d:Dictionary=s.d
+	var n:Dictionary=d.npc
+	if not n.is_empty():
+		var usable:bool=n.get("site") is String and n.site in ["","hupan"]
+		for key in ["pos","last"]:
+			if key=="last" and not n.has("last"):continue
+			var p=n.get(key)
+			if not p is Vector3 or not p.is_finite() or p.length_squared()>2300.*2300.:usable=false
+		if usable:
+			n.merge({"last":n.pos,"day":d.day})
+			for key in ["time","lost","wait","face"]:
+				if not n.get(key) is float or not is_finite(n[key]):n[key]=0.
+			if not n.day is int:n.day=d.day
+			return
+		n.clear()
+	if d.chase!="":
+		d.chase=""
+		s.changed()
+
 func _ready():
+	_restore_owner()
 	var capsule:=CapsuleShape3D.new()
 	capsule.radius=.207
 	capsule.height=1.55

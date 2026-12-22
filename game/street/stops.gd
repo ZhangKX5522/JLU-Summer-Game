@@ -6,6 +6,8 @@ const Seat=preload("res://street/bench.gd")
 class Stop:
 	var is_bike := false
 	var bike_id := ""
+	var kind := "bike"
+	var boarding_side := -1.
 	var is_ring := false
 	var is_tier := false
 	# The mesh is part of the district. Only the seating pivot follows the
@@ -26,6 +28,7 @@ class Stop:
 	func pos() -> Vector3: return visual.position
 	func heading() -> float: return visual.rotation.y
 	func onto() -> Vector3:
+		if kind=="cart":return visual.position+visual.basis*Vector3(boarding_side*1.14,0,-.335)
 		return visual.position+visual.basis*(Vector3(-.64,0,.1) if is_bike else Vector3(0,0,-.69))
 	func active(on:bool):
 		if is_ring or is_tier:return
@@ -125,7 +128,7 @@ func terrace_seat(x:float,y:float,side:float):
 	s.visual.position.y=town.level(s.onto())
 	all.append(s)
 
-func place(p:Vector3,ang:float,bike:bool,force:bool=false,bike_id:="")->Stop:
+func place(p:Vector3,ang:float,bike:bool,force:bool=false,bike_id:="",model:Node3D=null)->Stop:
 	p.y=town.level(p)
 	if not force:
 		if not forest.tree_clear(p,1.35) or town.surface(p)==6:return null
@@ -135,7 +138,7 @@ func place(p:Vector3,ang:float,bike:bool,force:bool=false,bike_id:="")->Stop:
 			if p.distance_squared_to(other.pos())<6.25:return null
 	var s=Stop.new()
 	s.is_bike=bike
-	s.visual=Cycle.new() if bike else Seat.new()
+	s.visual=model if model else (Cycle.new() if bike else Seat.new())
 	add_child(s.visual)
 	s.visual.position=p
 	s.visual.rotation.y=ang
@@ -143,7 +146,7 @@ func place(p:Vector3,ang:float,bike:bool,force:bool=false,bike_id:="")->Stop:
 		s.bike_id=bike_id
 		s.rack=s.visual.transform
 		s.visual.roll(0.,PI,0.,true)
-		for z in [-.54,.54]:
+		for z in ([] if model else [-.54,.54]):
 			var tyre=Contact.new(.42,.76,.65)
 			tyre.position.z=z
 			s.visual.add_child(tyre)

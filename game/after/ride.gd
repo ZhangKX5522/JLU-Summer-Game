@@ -15,6 +15,7 @@ const MINT=Color("74e9d1")
 const GOLD=Color("ffcc73")
 var game
 var session
+var fleet
 var carrier
 var _next:=0
 var _elapsed:=0.
@@ -29,6 +30,8 @@ func setup(world):
 	var d:Dictionary=session.d
 	var ride:Dictionary=d.ride
 	game.street.place(RACK,-1.515,true,false,"hupan-ride")
+	fleet=preload("res://after/fleet.gd").new()
+	fleet.setup(game)
 	if ride.get("parking") is Dictionary:game.street.restore_bikes(ride.parking)
 	if d.box=="bike":
 		for bike in game.street.all:
@@ -37,6 +40,11 @@ func setup(world):
 				break
 		# Recover the single item if a later map removes this rack.
 		if not carrier:
+			if session.carrying():
+				var index:int=d.dispatch.items.find("hand")
+				d.dispatch.items[index]="source"
+				if d.dispatch.items.count("source")==2:d.dispatch.started=-1.
+				session.post("调度  ·  接回音箱，手持物资已退回原站。")
 			d.box="hand"
 			ride.erase("basket")
 			session.say("原车位已撤，音箱已交回你手中")
@@ -47,14 +55,33 @@ func setup(world):
 
 func snapshot():
 	session.d.ride.parking=game.street.parked_bikes()
+	# Resume on foot beside the vehicle, looking at it. A generic landing
+	# at the driver's seat can leave the camera caught behind the cab.
+	if game.mode not in ["ride","mount","dismount"] or not game.selected or game.selected.kind=="bike":return
+	var stop=game.selected
+	var axis:=Basis(Vector3.UP,stop.heading())
+	var centre:Vector3=stop.pos()
+	var side:float=stop.boarding_side
+	for offset in [Vector3(side*1.65,0,.34),Vector3(-side*1.65,0,.34),Vector3(0,0,2.22)]:
+		var p:Vector3=centre+axis*offset
+		p.y=game.town.level(p)
+		if game.town.surface(p) not in [1,2,3] or absf(p.y-centre.y)>.27:continue
+		if not game.clear_segment(centre,p):continue
+		session.d.outside=Vector2(p.x,-p.z)
+		session.d.heading=atan2(p.x-centre.x,p.z-centre.z)
+		session.d.pitch=-.21
+		break
 
 func _reachable(bike)->bool:
 	if game.mode!="walk" or not bike or not bike.is_bike:return false
+	if bike.kind=="cart":return session.close_to(bike.pos()+bike.visual.basis.z*.72,2.85)
 	var at:Vector3=bike.visual.global_transform*Vector3(0,.94,-.641)
 	return session.close_to(at,2.65,0.)
 
 func can_load()->bool:
-	return session.d.box=="hand" and not carrier and _reachable(game.near)
+	if session.d.box!="hand" or carrier or not _reachable(game.near):return false
+	var id:String=game.near.bike_id
+	return game.near.kind=="bike" or session.loads(id)<fleet.capacity(id)
 
 func can_unload()->bool:
 	return session.d.box=="bike" and _reachable(carrier)
@@ -72,6 +99,7 @@ func loaded()->bool:
 
 func cargo_transform()->Transform3D:
 	if not carrier:return Transform3D.IDENTITY
+	if carrier.kind=="cart":return carrier.visual.global_transform.translated_local(Vector3(.263,.66,.8))
 	# tools/street/forge.py places the basket floor at (.791,-.641) on
 	# the pivoting fork. Express this point in fork space before steering.
 	var fork:Node3D=carrier.visual._fork
@@ -162,6 +190,7 @@ func draw_course(atlas):
 		atlas.draw_circle(atlas.screen(COURSE[i]),7. if i==_next else 4.,GOLD if i==_next else MINT,true,-1.,true)
 
 func step(dt:float):
+	fleet.step(dt)
 	var d:Dictionary=session.d
 	var ride:Dictionary=d.ride
 	var p:Vector3=game.avatar.position
@@ -175,6 +204,7 @@ func step(dt:float):
 	var across:bool=previous.is_finite() and (previous-target).dot(_axis)<0. and delta.dot(_axis)>=0. and absf(delta.cross(_axis))<=RADII[_next]
 	if _next==0:
 		if game.mode!="ride" or game.speed<1. or not across:return
+		if game.selected.kind!="bike":return
 		_elapsed=0.
 		ride.pin=[d.destination,d.target]
 		session.say("清湖计时  ·  骑过四道标线，下车结束")

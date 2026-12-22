@@ -3,6 +3,7 @@ extends RefCounted
 ## d contains values only. world, panel and stage are short-lived views.
 const Slot=preload("res://after/slot.gd")
 const Chapter=preload("res://after/qinghu.gd")
+const Supply=preload("res://after/supply.gd")
 const Doors=preload("res://interiors/doors.gd")
 const RATE=.10
 var slot=Slot.new()
@@ -13,6 +14,9 @@ var site:=""
 var world
 var stage
 var panel
+var patrol
+var traffic
+var supply
 var sound:AudioStreamPlayer
 var actions:Array[Dictionary]=[]
 var message:=""
@@ -34,13 +38,24 @@ static func defaults()->Dictionary:
 		"position":Vector3.ZERO,"yaw":0.,"pitch":0.
 	}
 	data.merge(Chapter.initial())
+	data.merge({"dispatch":Supply.initial(),"traffic":{},"alert":{}})
 	return data
 
-func start(rain:bool):
+func start(rain:bool,wheels:=false):
 	d=defaults()
 	d.rain=rain
 	d.album=str(int(Time.get_unix_time_from_system()*1000000))
 	directory=slot.path+d.album+"/"
+	if wheels:
+		d.outside=Supply.START
+		d.heading=-.108
+		d.pitch=-.14
+		d.dispatch.focus=true
+		d.destination="日新 · 接力器材"
+		d.target=Supply.RIXIN
+		post("体育部  ·  领第一件时开始计时。同一角门收齐两件，180 秒内加 10 币。")
+		say("领取接力棒后，右边有双货位器材车    ·    Tab 查看任务")
+		return
 	changed()
 	say("阿沅发来一条消息    ·    Tab 打开手机")
 
@@ -49,12 +64,17 @@ func restore()->bool:
 	for name in ["save.bin","last.bin"]:
 		var candidate:Dictionary=slot.read_file(name)
 		if candidate.is_empty():continue
+		# The v3.2 binary envelope, album and names are unchanged.
+		candidate.merge({"dispatch":Supply.initial(),"traffic":{},"alert":{}})
 		var valid:=true
 		for key in example:
 			if typeof(candidate.get(key))!=typeof(example[key]):
 				valid=false
 				break
 		if not valid or candidate.day<1 or not (candidate.minute>=0. and candidate.minute<1440.):continue
+		if not Supply.valid(candidate.dispatch):continue
+		if not preload("res://after/patrol.gd").valid(candidate.alert):continue
+		if candidate.box=="hand" and candidate.dispatch.items.has("hand"):continue
 		if candidate.box not in ["owner","hand","bike","ground","screen"]:continue
 		if candidate.inside!="" and not Doors.SITES.has(candidate.inside):continue
 		if not candidate.position.is_finite() or not candidate.outside.is_finite():continue
@@ -70,7 +90,14 @@ func attach(scene,code:String):
 	actions.clear()
 	stage=load("res://after/stage.gd").new()
 	panel=load("res://after/panel.gd").new()
-	for part in [stage,panel]:
+	patrol=load("res://after/patrol.gd").new()
+	supply=Supply.new()
+	if site=="":
+		traffic=load("res://after/traffic.gd").new()
+		traffic.world=world
+		traffic.s=self
+		world.add_child(traffic)
+	for part in [stage,patrol,supply,panel]:
 		part.world=world
 		part.s=self
 		part.site=site
@@ -87,6 +114,9 @@ func detach():
 	world=null
 	panel=null
 	stage=null
+	patrol=null
+	traffic=null
+	supply=null
 	sound=null
 	site=""
 
@@ -114,6 +144,25 @@ func changed():
 
 func phone_open()->bool:
 	return is_instance_valid(panel) and panel.opened
+
+func carrying()->bool:
+	return d.box=="hand" or d.dispatch.items.has("hand")
+
+func loads(id:String)->int:
+	return d.dispatch.items.count(id) if id!="" else 0
+
+func incident(kind:String,pos:Vector3,severity:int=1):
+	if patrol:patrol.incident(kind,pos,severity)
+
+func resolve(kind:String):
+	if patrol:patrol.resolve(kind)
+
+func alert_level()->int:
+	return patrol.level() if patrol else 0
+
+func depart(destination:String):
+	stage.depart(destination)
+	patrol.depart(destination)
 
 func say(text:String):
 	message=text
@@ -148,7 +197,10 @@ func tick(dt:float):
 	advance(dt*RATE)
 	sync_clock()
 	if site=="":world.trip.step(dt)
+	if traffic:traffic.step(dt)
 	stage.step(dt)
+	patrol.step(dt)
+	supply.step(dt)
 	context()
 	panel.step(dt)
 	since_save+=dt
@@ -197,49 +249,60 @@ func floor_spot()->Vector3:
 func context():
 	actions.clear()
 	if site=="" and (world.mode!="walk" or world.flight.active):return
+	if patrol:patrol.context()
+	var fleet=world.trip.fleet if site=="" and world.trip else null
+	var departing:bool=fleet and supply and supply.departing()
+	if departing:fleet.context()
+	if supply:supply.context()
+	if fleet and not departing:fleet.context()
 	var hand:bool=d.box=="hand"
+	var free_hands:bool=not carrying()
 	var owner:=close_to(stage.person("man"),3.)
 	var at_box:bool=d.box=="owner" and close_to(stage.box_location(),2.6,.24)
 	if owner and hand:
 		option("return","归还音箱" if d.loan!="taken" else "解释并归还音箱")
-	if owner and (d.box=="owner" or (hand and d.loan=="taken")):
+	if owner and ((d.box=="owner" and free_hands) or (hand and d.loan=="taken")):
 		if d.photo==d.day:option("photo","出示定场照 · 免押借用")
 		option("borrow","押金 30 · "+("借音箱" if not hand else "补办借用"))
 		if d.photo!=d.day:option("photo","询问摄影换借")
-	if at_box:option("take","直接拿走音箱")
-	if d.box=="ground" and site==d.box_site and close_to(d.box_pos,2.4,.25):
+	if at_box and free_hands:option("take","直接拿走音箱")
+	if free_hands and d.box=="ground" and site==d.box_site and close_to(d.box_pos,2.4,.25):
 		option("pick","拾起音箱")
 	if site=="":
 		if close_to(stage.anchor("screen"),4.,.5):
 			if hand and d.result=="":option("connect","接上放映音箱")
-			if d.box=="screen":option("collect","取回音箱")
+			if d.box=="screen" and free_hands:option("collect","取回音箱")
 		if close_to(stage.person("yuan"),3.):
 			option("yuan","与阿沅交谈")
-			if d.result=="" and d.chase=="":option("wait","等到 19:00 首映")
+			if d.result=="" and d.chase=="" and alert_level()==0:option("wait","等到 19:00 首映")
 		if hand and world.trip.can_load():option("load","将音箱装入车筐")
-		if d.box=="bike" and world.trip.can_unload():option("unload","从车筐取出音箱")
+		if free_hands and d.box=="bike" and world.trip.can_unload():option("unload","从车筐取出音箱")
 	elif site=="jingxin" and close_to(stage.person("cheng"),3.2):
 		if not d.room and d.result=="" and d.minute<Chapter.RESERVE:option("reserve","向程川借放映教室")
 		else:option("cheng","与程川交谈")
-		if d.room and d.result=="" and d.chase=="":option("wait","等到 19:00 首映")
+		if d.room and d.result=="" and d.chase=="" and alert_level()==0:option("wait","等到 19:00 首映")
 	# Keep the underlying door, seat and bike reachable with the same keys.
-	if not actions.is_empty() or hand:
+	if not actions.is_empty() or not free_hands:
 		if site!="":
 			if world.at_door():option("exit","离开"+world.visit.title)
 		elif world.doorway!="":option("interact","进入"+world.doorway)
-		elif world.near and not hand:option("interact","骑车" if world.near.is_bike else "坐下")
+		elif world.near and free_hands and world.near.kind=="bike":
+			option("interact","骑车" if world.near.is_bike else "坐下")
 		if hand:
 			drop_at=floor_spot()
 			option("drop","在脚边放下音箱")
 
 func act(id:String):
+	if id.begins_with("dispatch_"):
+		if supply:supply.phone(id)
+		return
 	if id.begins_with("nav_") or id.begins_with("call_") or id=="notice":
 		Chapter.phone(self,id)
 		return
 	if id=="sleep":
 		if d.result=="" or d.day==1 and d.minute<Chapter.RETURN:
 			say("19:30 后可以休息到明天")
-		elif d.chase!="" or (site=="" and world and world.mode!="walk"):
+		elif d.chase!="" or alert_level()>0 or (site=="" and world and world.mode!="walk"):
 			say("请先结束追逐并下车站稳")
 		else:
 			advance(1440.-d.minute+480.)
@@ -250,6 +313,15 @@ func act(id:String):
 	# key repeats cannot debit or refund a second time.
 	if not actions.any(func(a):return a.id==id):return
 	actions.clear()
+	if id.begins_with("supply_"):
+		supply.act(id)
+		return
+	if id.begins_with("patrol_"):
+		patrol.act(id)
+		return
+	if id.begins_with("fleet_"):
+		world.trip.fleet.act(id)
+		return
 	match id:
 		"borrow","photo":Chapter.borrow(self,id=="photo")
 		"return":Chapter.give_back(self)
@@ -263,6 +335,7 @@ func act(id:String):
 				d.evidence={"who":"man","when":absolute_time(),"site":site,"position":world.avatar.position}
 				d.reported=true
 				stage.start_chase()
+				incident("speaker",world.avatar.position)
 				post("小满  ·  等一下！音箱还没办借用。")
 			else:say("带走了乐队的音箱  ·  暂时无人发现")
 		"reserve":
