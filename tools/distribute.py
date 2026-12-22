@@ -16,10 +16,10 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '3.5.0'
+VERSION = '3.6.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 校园圈'
-NOTES = Path('references/release-3.5.md')
+TITLE = f'JLU Campus {TAG} ｜ 装备工坊'
+NOTES = Path(f'references/release-{VERSION.rsplit(".", 1)[0]}.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
 ASSETS = (WIN, MAC, SUMS)
@@ -90,6 +90,14 @@ def player_guide(mac):
 请解压整个文件夹。{launch}
 
 这是一款以吉林大学中心校区为原型的单人离线校园游戏。
+
+装备工坊
+从「下课以后」选择「校园圈 · 鼎新楼」，或继续原有存档。室外步行时按住 Q 选择装备，松开确认。
+按住 Q 时点左键可以检视模型，移动鼠标旋转，滚轮缩放，右键返回。未解锁的装备也能检视。
+1 彩弹手枪，2 AK-47 步枪，3 狙击步枪，4 钝刃训练刀，0 收起。左键使用，右键瞄准，R 装填。
+狙击步枪开镜时用滚轮切换 2、4、8 倍。两款步枪在市集购买，按 Tab → C → 随身 → 武器 → 找店标路。
+在摊位旁按 F 切到「装备工坊」，按 E 进入。接下检修委托，用彩弹标记三架巡检机，出现红线时横移。
+装备均为非致命道具。惊扰行人可能引起警戒，请按提示停步道歉、登记。
 
 下课以后
 从「校园圈」出发，在鼎新楼和迟夏交谈，接下拍摄委托。按 P 进入相机，保存一张能认出鼎新楼的照片。

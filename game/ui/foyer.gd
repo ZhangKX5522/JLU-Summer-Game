@@ -176,7 +176,7 @@ func home():
 func select_episode():
 	chevron(Vector2(144,106),-1.,WARM)
 	label("返回",167,115,24)
-	track("AFTER CLASS   /   3.5",150,238,25,5.,GOLD)
+	track("AFTER CLASS   /   "+version.rsplit(".",true,1)[0],150,238,25,5.,GOLD)
 	label("下课以后",142,345,78)
 	rule(151,395,215,Color(GOLD,.76),2.)
 	kite(Vector2(228,395),6.,GOLD)
@@ -216,7 +216,7 @@ func select_episode():
 			"after_rain":label("18:35 有雨。湖边的露天首映，得另想办法了。",150,853,25)
 			"after_sun":label("傍晚晴。湖边的幕布已经架好，还差一台音箱。",150,853,25)
 			"after_wheels":label("借车去莘子园取水，再给中心运动场送补给。",150,853,25)
-			"after_life":label("接校报约稿、跑一趟校邮，或去市集值班。",150,853,25)
+			"after_life":label("去装备工坊接单，或帮校报拍封面。",150,853,25)
 	label("独立存档    /    自动保存",151,905,22,JADE)
 	hint("↑ ↓","选择",148,992)
 	hint("Enter","确认",326,992)
@@ -280,7 +280,7 @@ func settings():
 func loading():
 	logo()
 	var tip:="按 %s 打开校园地图，在「室内」分类选择入口。"%Keys.label("map")
-	if after:tip="Tab 打开手机，C 进入校园圈，Q 切换放映和补给。"
+	if after:tip="按 Tab 打开手机。在手机里按 C 进校园圈，按 Q 切换任务。"
 	label(tip,153,939,23,SOFT)
 	if destination!="":
 		label("到门口按 %s 出门，也可以随时按 %s 返回校园。"%[Keys.label("interact"),Keys.label("map")],153,979,23,SOFT)

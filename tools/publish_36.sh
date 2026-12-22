@@ -1,5 +1,5 @@
 #!/bin/bash
-# JLU Campus v3.5.0 ｜ 校园圈
+# JLU Campus v3.6.0 ｜ 装备工坊
 # Run from the public game's clean master checkout. --build-only stays offline.
 set -eu
 cd "$(dirname "$0")/.."
