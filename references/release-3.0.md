@@ -1,4 +1,4 @@
-## JLU Campus v3.0.0 ｜ 推门
+## JLU Campus v3.0.0 ｜ 餐厅，教室与图书馆
 
 ![湖畔餐厅 C 区的取餐岛与窗边卡座](https://raw.githubusercontent.com/ZhangKX5522/JLU-Summer-Game/v3.0.0/docs/3.0/hupan0.jpg)
 
