@@ -3,7 +3,8 @@ extends RefCounted
 ## delegated to the stall so opening a page never grants remote access.
 const Book=preload("res://after/contacts.gd")
 const ALL=Book.PEOPLE
-const PAGES={"home":"校园圈","store":"校园市集","members":"通讯录","bags":"随身物品","board":"委托簿","radio":"校园之声"}
+const Armory=preload("res://after/armory.gd")
+const PAGES={"home":"校园圈","store":"校园市集","members":"通讯录","bags":"随身物品","board":"委托簿","radio":"校园之声","armory":"装备工坊"}
 var page:=""
 var index:=0
 var c
@@ -49,6 +50,7 @@ func rows()->Array:
 	var d:Dictionary=c.d
 	var exit_row:=["home","返回","校园圈"]
 	match page:
+		"armory":return Armory.rows(s)
 		"store":
 			return [["buy","购买","维修件   %d 币    持有 %d/3"%[c.price(),d.kits]],
 				["sell","二手","卖出零件   +4 币"],
@@ -56,11 +58,11 @@ func rows()->Array:
 				["store","寄存","存一件零件    %d/6"%d.locker],
 				["retrieve","取回","从原摊位取一件"],
 				["locker","寻物","寄存于"+ALL[d.locker_at].place if d.locker>0 else "寄存柜为空"],
-				["shop","找店","定位最近的市集"],exit_row]
+				["armory","武器","购买  ·  补给  ·  巡检机"],exit_row]
 		"bags":
 			var item:="接力棒" if s.d.dispatch.items[0]=="hand" else "饮水箱" if s.d.dispatch.items[1]=="hand" else "音箱" if s.d.box=="hand" else "双手空闲"
 			if d.carrier=="hand":item=ALL[d.job].title
-			return [["track","手持",item],["use","饮用","果汁 %d   体力 %d%%"%[d.drinks,roundi(d.energy)]],
+			return [["armory","武器","装备工坊  ·  "+item],["use","饮用","果汁 %d   体力 %d%%"%[d.drinks,roundi(d.energy)]],
 				["shop","零件","随身 %d/3   找最近市集"%d.kits],
 				["locker","寄存",ALL[d.locker_at].place+"   %d/6"%d.locker if d.locker>0 else "寄存柜为空"],
 				["credit","信用","%d/5   押金 %d 币"%[d.credit,d.held_fee]],
@@ -88,7 +90,7 @@ func rows()->Array:
 	return [["track","跟踪",current],["board","发现","全校委托簿  ·  %d 处"%ALL.size()],
 		["members","联络","通讯录  ·  %d 人"%d.bonds.size()],
 		["bike","找车","最近的电助力车"],["cart","找车","最近的器材车"],
-		["bags","随身","市集  ·  体力  ·  信用"],
+		["bags","随身","武器  ·  市集  ·  体力"],
 		["radio","电台","校园之声  ·  编辑部"],offer]
 
 func execute(id:String):
@@ -98,6 +100,9 @@ func execute(id:String):
 			s.say("先与一位同学聊聊，添加联系人")
 			return
 		enter(s,id)
+		return
+	if page=="armory":
+		Armory.execute(s,id)
 		return
 	match id:
 		"page":index+=1

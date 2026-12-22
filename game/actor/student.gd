@@ -383,3 +383,39 @@ func leap(lift:float,vertical:float,brace:float,clock:float):
 		var shoulder:=upper+chest*Vector3(.195*side,.443,0)
 		var wrist:=shoulder+Vector3((.09+.19*tuck)*side,-.491+.318*tuck,-.085-tuck*(.074+.242*side*upswing))
 		_arm(b,side,shoulder,wrist,.6,0.,Vector3.ZERO,Basis.IDENTITY,false,0.)
+
+## Overlay a prop pose after locomotion. Preserve the original spine pivot
+## and ground contacts. Turn the shoulder straps and the daypack together.
+func hold_prop(direction:Vector3,twist:float,lean:float,attention:float):
+	var upper:=rig.get_bone_pose(1).origin
+	var chest:=Basis(Vector3.UP,twist)*Basis(Vector3.RIGHT,lean)
+	var glance:=clampf(atan2(-direction.x,-direction.z),-.68,.68)
+	var pitch:=asin(clampf(direction.y,-1.,1.))*attention
+	var head:=Basis(Vector3.UP,glance)*Basis(Vector3.RIGHT,clampf(pitch-.072,-.78,.83))
+	head*=Basis(Vector3.BACK,-.12*attention)
+	_part(1,upper,chest)
+	var tuck:=Vector3(.013,-.015,.008)*attention
+	_part(2,upper+chest*Vector3(0,.51,-.023)+tuck,head)
+	_part(20,upper+chest*Vector3(0,.405,.11),chest)
+	_hide(17,upper)
+
+func prop_hand(side:float,grip:Transform3D,open:=false):
+	var index:=3 if side<0. else 10
+	var shoulder:=rig.get_bone_pose(1)*Vector3(side*.195,.443,0)
+	# The skinned grasp is authored around the X axis of a handlebar.
+	# Rotating the socket also rotates the palm offset to the wrist joint.
+	var wrist:=grip*Vector3(side*.025,.037,.038)
+	if open:wrist=grip.origin
+	var pole:=Vector3(side*.54,-.96,.45)
+	var elbow:=_joint(shoulder,wrist,.293,.261,pole)
+	var upper:=elbow-shoulder
+	var lower:=wrist-elbow
+	_part(index+3,shoulder,_align(upper).scaled_local(Vector3(1,upper.length()/.293,1)))
+	_part(index+4,elbow,_align(lower).scaled_local(Vector3(1,lower.length()/.261,1)))
+	if open:
+		_fingers(index,side,wrist,_align(lower),.64)
+		_hide(index+6,wrist)
+	else:
+		_hide(index+5,wrist)
+		_hide(18 if side<0 else 19,wrist)
+		_part(index+6,grip.origin,grip.basis)

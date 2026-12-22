@@ -76,6 +76,9 @@ func _input(event):
 			if game.flight.active:game.flight.hover()
 		get_tree().paused=true
 		if session:
+			if session.weapons:
+				session.weapons.cancel()
+				session.weapons.hud.hide()
 			session.panel.hide()
 			session.save()
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE

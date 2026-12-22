@@ -5,6 +5,7 @@ const Slot=preload("res://after/slot.gd")
 const Chapter=preload("res://after/qinghu.gd")
 const Supply=preload("res://after/supply.gd")
 const Community=preload("res://after/community.gd")
+const Armory=preload("res://after/armory.gd")
 const Doors=preload("res://interiors/doors.gd")
 const RATE=.10
 var slot=Slot.new()
@@ -19,6 +20,7 @@ var patrol
 var traffic
 var supply
 var community
+var weapons
 var sound:AudioStreamPlayer
 var actions:Array[Dictionary]=[]
 var message:=""
@@ -41,6 +43,7 @@ static func defaults()->Dictionary:
 	}
 	data.merge(Chapter.initial())
 	data.merge({"dispatch":Supply.initial(),"traffic":{},"alert":{},"community":Community.initial()})
+	data.armory=Armory.initial()
 	return data
 
 func start(rain:bool,wheels:=false,life:=false):
@@ -77,6 +80,7 @@ func restore()->bool:
 		if candidate.is_empty():continue
 		# The v3.2 binary envelope, album and names are unchanged.
 		candidate.merge({"dispatch":Supply.initial(),"traffic":{},"alert":{},"community":Community.initial()})
+		if not candidate.has("armory"):candidate.armory=Armory.initial()
 		var valid:=true
 		for key in example:
 			if typeof(candidate.get(key))!=typeof(example[key]):
@@ -86,6 +90,7 @@ func restore()->bool:
 		if not Supply.valid(candidate.dispatch):continue
 		if not preload("res://after/patrol.gd").valid(candidate.alert):continue
 		if not Community.valid(candidate.community):continue
+		if not Armory.valid(candidate.armory,candidate.day):continue
 		if int(candidate.box=="hand")+candidate.dispatch.items.count("hand")+int(candidate.community.carrier=="hand")>1:continue
 		if candidate.box not in ["owner","hand","bike","ground","screen"]:continue
 		if candidate.inside!="" and not Doors.SITES.has(candidate.inside):continue
@@ -115,6 +120,11 @@ func attach(scene,code:String):
 		part.s=self
 		part.site=site
 		world.add_child(part)
+	if site=="" and world.get("stride"):
+		weapons=load("res://after/weapons.gd").new()
+		weapons.world=world
+		weapons.s=self
+		world.add_child(weapons)
 	sound=AudioStreamPlayer.new()
 	sound.stream=preload("res://sound/chime.wav")
 	sound.volume_db=-16.
@@ -123,6 +133,7 @@ func attach(scene,code:String):
 	sync_clock()
 
 func detach():
+	if is_instance_valid(weapons):weapons.queue_free()
 	actions.clear()
 	world=null
 	panel=null
@@ -131,6 +142,7 @@ func detach():
 	traffic=null
 	supply=null
 	community=null
+	weapons=null
 	sound=null
 	site=""
 
@@ -219,6 +231,7 @@ func tick(dt:float):
 	patrol.step(dt)
 	supply.step(dt)
 	community.step(dt)
+	if weapons:weapons.step(dt)
 	context()
 	panel.step(dt)
 	since_save+=dt

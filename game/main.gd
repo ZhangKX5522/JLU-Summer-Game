@@ -201,8 +201,10 @@ func _unhandled_input(e):
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom=clampf(zoom+(-.085 if e.button_index==MOUSE_BUTTON_WHEEL_UP else .085),.67,1.6)
 	elif e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		yaw-=e.screen_relative.x*.0026*look_speed
-		pitch=clampf(pitch-e.screen_relative.y*.00225*look_speed,-.96,.36)
+		var rate:float=look_speed
+		if session and session.weapons and session.weapons.scoped():rate/=session.weapons.scope_power()
+		yaw-=e.screen_relative.x*.0026*rate
+		pitch=clampf(pitch-e.screen_relative.y*.00225*rate,-.96,.55 if session and session.weapons and session.weapons.slot>0 else .36)
 		look_delay=1.26
 
 func inform(msg:String):
@@ -236,9 +238,14 @@ func _physics_process(dt):
 		float(Bindings.held("backward"))-float(Bindings.held("forward"))
 	).limit_length()
 	var pan=Vector2(float(key(KEY_LEFT))-float(key(KEY_RIGHT)),float(key(KEY_UP))-float(key(KEY_DOWN)))
+	var tools=session.weapons if session else null
+	if tools and tools.wheel:
+		pan=Vector2.ZERO
+		move=Vector2.ZERO
+	elif tools and tools.scoped():pan/=tools.scope_power()
 	if pan.length_squared()>0.:
 		yaw+=pan.x*dt*2.16
-		pitch=clampf(pitch+pan.y*dt*1.2,-.96,.36)
+		pitch=clampf(pitch+pan.y*dt*1.2,-.96,.55 if tools and tools.slot>0 else .36)
 		look_delay=1.26
 	update_near()
 	greet_ready=mode=="walk" and not near and town.swans.can_greet(avatar.position,cam)
@@ -248,7 +255,9 @@ func _physics_process(dt):
 	match mode:
 		"walk":
 			var wanted=Basis(Vector3.UP,yaw)*Vector3(move.x,0,move.y)*(5.2 if Bindings.held("run") else 1.78)
+			if tools and tools.aligned():wanted=wanted.limit_length(1.36)
 			walk(wanted,dt)
+			if tools and tools.aligned():heading=yaw
 		"approach":
 			approach(dt)
 		"scan":
@@ -545,17 +554,23 @@ func follow(dt:float):
 	var distance=(4.52+.54*fast if riding else (2.39 if close else (3.48 if seating or blending else 4.16)))*zoom
 	var height=1.29 if close else (1.02 if seating else (1.45 if riding else 1.405))
 	var lateral=.385 if close else (.12 if riding else .41)
+	var tools=session.weapons if session and mode=="walk" else null
+	if tools and tools.aim>0.:
+		distance=lerpf(distance,1.86,tools.aim)
+		lateral=lerpf(lateral,.735,tools.aim)
+		height=lerpf(height,1.54,tools.aim)
 	if selected and selected.kind=="cart" and (riding or blending):
 		distance=5.84*zoom
 		height=1.88
 		lateral=.21
 		if riding and look_delay<=0.:pitch=lerpf(pitch,-.38,1.-exp(-dt*3.8))
-	var alpha=1.-exp(-dt*5.45)
+	var alpha=1.-exp(-dt*(16. if tools and tools.slot!=0 else 5.45))
 	elevator=lerpf(elevator,height,alpha)
 	shoulder=lerpf(shoulder,lateral,alpha)
 	boom=lerpf(boom,distance,alpha)
 	focus=focus.lerp(avatar.position,1.-exp(-dt*(10.1 if riding else 17.8)))
-	cam.fov=lerpf(cam.fov,54.+fast*7.2-(7. if close else 0.),alpha)
+	var fov:float=tools.fov() if tools else 54.+fast*7.2-(7. if close else 0.)
+	cam.fov=fov if tools and tools.scoped() else lerpf(cam.fov,fov,alpha)
 	var rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 	var origin=focus+Vector3.UP*elevator
 	var end=origin+rot*Vector3(shoulder,0,boom)
@@ -568,7 +583,7 @@ func follow(dt:float):
 		var settle_pitch:=pitch-clampf(pitch-aim,0.,.34)*smoothstep(.66,1.6,run)*.7
 		rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,settle_pitch)
 	cam.transform=Transform3D(rot,end)
-	hero.visible=origin.distance_to(end)>.66
+	hero.visible=origin.distance_to(end)>.66 and not (tools and tools.scoped())
 
 # Query the survey and the actual physics bodies before changing any state.
 # Reject roofs, water and obstacles. Check both wheels when staying on a bike.

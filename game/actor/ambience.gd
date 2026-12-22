@@ -128,6 +128,7 @@ func _light_mesh(cap:bool,bag:bool,phone:=false)->Mesh:
 	# Bind-space Z distinguishes sleeves from the backpack in winter.
 	var model:=ArrayMesh.new()
 	model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	if bag:model.set_meta("daypack",true)
 	return model
 
 func _ready():
@@ -317,14 +318,18 @@ func _clear(p:Vector3,town:Node3D)->bool:
 func _avoid(w:Walker,frame:Transform3D,player:Vector3,town:Node3D,dt:float)->Transform3D:
 	if _game.session and _game.session.traffic:
 		player=_game.session.traffic.closest(frame.origin,player)
+	var startled:=w.student.alarm if w.student and w.role==Visitor.WALK else 0.
 	var toward:=player-frame.origin
 	toward.y=0.
 	var gap:=toward.length()
-	if gap>5.5 and absf(w.side)<.001 or w.role==Visitor.READ:return frame
+	if gap>5.5 and absf(w.side)<.001 and startled<=0. or w.role==Visitor.READ:return frame
 	var right:=frame.basis.x
+	if startled>0. and gap>2.:
+		toward=w.student.alarm_from-frame.origin
+		toward.y=0.
 	var side:=signf(w.side) if absf(w.side)>.13 and not _game.photo.active else (-1. if toward.dot(right)>0. else 1.)
 	if w.member!=0. and absf(toward.dot(right))<.31:side=signf(w.member)
-	var avoid:=side*1.05*(1.-smoothstep(.79,4.78,gap))
+	var avoid:=side*maxf(1.05*(1.-smoothstep(.79,4.78,gap)),1.21*startled)
 	# Look ahead before committing to a side, especially beside parked
 	# bicycles. A teleport or an offline camera sample has no lead time.
 	var direct:bool=_game.photo.active or w.last<0.
@@ -346,6 +351,7 @@ func _avoid(w:Walker,frame:Transform3D,player:Vector3,town:Node3D,dt:float)->Tra
 
 func _release(w:Walker):
 	if not w.student:return
+	if w.student.alarm>0. or w.student.body.material_overlay:w.student.calm()
 	w.student.hide()
 	_pool.append(w.student)
 	w.student=null
@@ -363,6 +369,12 @@ func _place(w:Walker,eye:Vector3,player:Vector3,dt:float,town:Node3D,density:flo
 	if w.role==Visitor.PHONE:density*=1.-rain
 	var intended:=density>=w.threshold
 	if not intended and not w.student:return
+	var rush:=0.
+	# A startled pedestrian briefly hurries along the surveyed walkway.
+	# Carry the extra distance forward so they never snap back into place.
+	if w.student and w.role==Visitor.WALK and w.student.alarm>0. and not _game.photo.active:
+		rush=w.student.alarm*1.74
+		w.offset+=dt*rush
 	var distance:=(_clock+_clip)*w.speed+w.offset
 	var frame:=w.sample(distance)
 	frame.origin.y=town.level(frame.origin) if w.role!=Visitor.READ else w.center.y
@@ -411,7 +423,7 @@ func _place(w:Walker,eye:Vector3,player:Vector3,dt:float,town:Node3D,density:flo
 		var stride:=lerpf(1.4,2.7,smoothstep(2.25,4.35,w.speed))*w.size
 		var gait:=fposmod(length/stride,1.)*TAU
 		if w.role==Visitor.RIDE:gait=fposmod(length/(.34*2.3),TAU)
-		var speed:=w.speed
+		var speed:=w.speed+rush
 		if w.member!=0. and fposmod(distance,w.line+PI*w.radius)>w.line:speed*=1.+w.member/w.radius
 		student.animate(w.role,speed,gait,length,steer,t,signf(w.member),smoothstep(.08,.94,rain),cold,w.period,d<22.)
 		if cold and d<22.:student.breath.set_instance_shader_parameter("elapsed",_clock+_clip)

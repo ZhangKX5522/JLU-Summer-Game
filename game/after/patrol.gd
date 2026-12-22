@@ -4,7 +4,7 @@ extends Node3D
 const Units=preload("res://after/patrol_units.gd")
 const Doors=preload("res://interiors/doors.gd")
 const INCIDENTS={"speaker":"音箱未借用","unauthorized":"车辆未登记","equipment":"录音机未登记",
-	"collision":"车辆碰撞","traffic":"未让行"}
+	"collision":"车辆碰撞","traffic":"未让行","startle":"惊扰路人","tagged":"误碰他人"}
 const LEVELS=["","注意","追查","区域响应"]
 const SEARCH=[0.,4.,8.,12.]
 const RECHECK=.15
@@ -134,13 +134,27 @@ func incident(kind:String,pos:Vector3,severity:int=1):
 	# incident, even if both wheels reported it.
 	if a.cases.has(kind) and s.absolute_time()-a.cases[kind].when<.2:return
 	var who:String="man" if kind=="speaker" and s.d.seen else _witness(pos)
+	_report(kind,pos,who,severity)
+
+func report_impact(who:String,direct:bool,duty:bool):
+	# The witness has already been checked against the truncated shot.
+	# A single burst is one report. An actual hit following a near miss
+	# and contact with duty staff always take priority.
+	if site!="" or who=="":return
+	var kind:="tagged" if direct else "startle"
+	if not direct and a.cases.has("tagged"):return
+	if a.cases.has(kind) and (not duty or level()>=3):
+		if s.absolute_time()-a.cases[kind].when<(.09 if direct else .24):return
+	_report(kind,world.avatar.position,who,3 if duty else 2 if direct else 1)
+
+func _report(kind:String,pos:Vector3,who:String,severity:int):
 	if who=="":return
 	# A new call during stand-down gets its own response clock. Claims
 	# survive, but the expired search budget no longer applies.
 	if a.phase=="cool":_finish("")
 	var entry:Dictionary=_record(kind,pos,who)
 	a.cases[kind]=entry
-	a.claims[kind]=entry
+	if kind!="startle":a.claims[kind]=entry
 	a.last=pos if site=="" else _door()
 	a.origin=site
 	a.witness=who
@@ -158,6 +172,7 @@ func incident(kind:String,pos:Vector3,severity:int=1):
 		a.level=1
 		a.phase="warn"
 		if kind=="equipment":s.post("值勤组  ·  录音机未登记，请回校台归还设备。")
+		elif kind=="startle":s.post("值勤组  ·  附近有人，请收好器材。")
 		elif kind!="speaker":s.post("值勤组  ·  "+INCIDENTS[kind]+"，请靠边停车说明情况。")
 	else:
 		_escalate(next)
@@ -168,7 +183,9 @@ func _escalate(next:int):
 	a.phase="report"
 	a.quiet=0.
 	_dispatch()
-	if next==2:s.post("值勤组  ·  收到目击通报，请停下说明情况。")
+	if a.cases.has("tagged"):
+		s.post("值勤组  ·  有人被误碰，请停下道歉并登记。" if next==2 else "值勤组  ·  附近巡查员已接报，请停下处理。")
+	elif next==2:s.post("值勤组  ·  收到目击通报，请停下说明情况。")
 	else:s.post("值勤组  ·  区域响应，附近各岗协同查找。请停下登记。")
 	s.changed()
 
@@ -247,30 +264,41 @@ func resolve(kind:String):
 	if level()>0 and a.cases.is_empty():_finish("")
 	s.changed()
 
+func _practice()->bool:
+	return a.claims.has("tagged") or a.cases.has("startle")
+
 func _register():
+	var practice:=_practice()
 	a.counter+=1
-	for kind in ["collision","traffic"]:a.claims.erase(kind)
+	for kind in ["collision","traffic","tagged"]:a.claims.erase(kind)
 	_finish("")
 	var due:=PackedStringArray()
 	if a.claims.has("equipment"):due.append("录音机")
 	if a.claims.has("unauthorized"):due.append("车辆")
 	if a.claims.has("speaker"):due.append("音箱")
 	var after:="行车记录已处理。" if due.is_empty() else "仍须补办借用或归还"+ "、".join(due)+"。"
+	if practice and due.is_empty():after="已向在场同学致歉，请注意周围行人。"
 	s.post("值勤组  ·  已登记，"+after)
 
 func context():
+	if level()>0 and _practice():
+		s.option("patrol_register","停下道歉并登记")
+		return
 	if level()>0:
 		# Xiaoman remains the first point of contact for a private loan.
 		if a.cases.size()==1 and a.cases.has("speaker") and level()==1:return
 		s.option("patrol_register","停车登记并说明情况" if site=="" and world.mode=="ride" else "向值勤组说明情况")
-	elif site=="" and (a.claims.has("collision") or a.claims.has("traffic")):
+	elif site=="" and (_practice() or a.claims.has("collision") or a.claims.has("traffic")):
 		for unit in units.around(world.avatar.position,3.).values():
 			if s.close_to(unit.pos,3.):
-				s.option("patrol_register","补办行车登记")
+				s.option("patrol_register","道歉并补登记" if _practice() else "补办行车登记")
 				break
 
 func act(id:String):
-	if id=="patrol_register" and (level()>0 or a.claims.has("collision") or a.claims.has("traffic")):
+	if id=="patrol_register" and (level()>0 or _practice() or a.claims.has("collision") or a.claims.has("traffic")):
+		if _practice() and site=="" and (world.mode!="walk" or absf(world.speed)>.3):
+			s.say("请先停稳再说明情况")
+			return
 		_register()
 
 func depart(destination:String):
@@ -311,7 +339,8 @@ func _respond(dt:float):
 	if a.phase=="cool":
 		if a.quiet>=2.5:
 			var owes:bool=a.claims.has("unauthorized") or a.claims.has("speaker") or a.claims.has("equipment")
-			_finish("警戒解除  ·  未归还的物品仍须归还" if owes else "警戒解除  ·  可找值勤员补办登记")
+			if _practice():_finish("警戒解除  ·  在值勤员身边可补登记" if a.claims.has("tagged") else "警戒解除")
+			else:_finish("警戒解除  ·  未归还的物品仍须归还" if owes else "警戒解除  ·  可找值勤员补办登记")
 		return
 	_check-=dt
 	if _check<=0.:
@@ -331,7 +360,7 @@ func _respond(dt:float):
 			elif s.d.chase=="":_finish("")
 		elif a.age>=3.6 and (a.cases.has("unauthorized") or a.cases.has("collision") or a.cases.has("equipment")):
 			_escalate(2)
-		elif a.age>=5.5:_finish("提醒结束  ·  下次请减速让行")
+		elif a.age>=5.5:_finish("提醒结束  ·  请留意周围行人" if _practice() else "提醒结束  ·  下次请减速让行")
 		return
 	if level()==3 and a.lost>=6.:_stand_down()
 	if a.lost>SEARCH[level()] or a.age>=120.:

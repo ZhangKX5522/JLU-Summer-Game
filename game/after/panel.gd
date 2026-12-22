@@ -251,6 +251,8 @@ func _goal()->String:
 
 func _paint():
 	if surface.size.x<=0:return
+	if s.weapons and (s.weapons.wheel or s.weapons.scoped()):return
+	var focused:bool=s.weapons and s.weapons.aligned()
 	var d:Dictionary=s.d
 	if world.hud.visible:
 		var at:=Vector2(64,46) if site=="" else Vector2(48,116)
@@ -293,12 +295,12 @@ func _paint():
 			_text(line+Vector2(15,30),"休息" if d.community.tired else "体力",20,WARN if d.community.tired else FADED)
 			_box(line+Vector2(72,18),Vector2(145,8),Color("415160"),4)
 			_box(line+Vector2(72,18),Vector2(1.45*energy,8),MINT if energy>=25. else WARN,4)
-		if not opened and not s.actions.is_empty():_prompt()
+		if not opened and not focused and not s.actions.is_empty():_prompt()
 	if opened:
 		surface.draw_set_transform(_origin())
 		_phone()
 		surface.draw_set_transform(Vector2.ZERO)
-	if s.remaining>0 and s.message!="" and not (opened and "Tab" in s.message):
+	if not focused and s.remaining>0 and s.message!="" and not (opened and "Tab" in s.message):
 		var center:=surface.size.x*.5
 		if opened:center=(surface.size.x-PHONE.x-64.)*.5
 		var width:=minf(1030.,CN.get_string_size(s.message,0,-1,25).x+54.)

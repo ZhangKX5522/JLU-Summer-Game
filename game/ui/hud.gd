@@ -85,7 +85,7 @@ func _ready():
 func _process(dt):
 	if not visible:return
 	stamp+=dt
-	chart.visible=not game.flight.active
+	chart.visible=not game.flight.active and not (game.session and game.session.weapons and game.session.weapons.scoped())
 	dial.visible=chart.visible
 	var p:Vector3=game.cam.position if game.flight.active else game.avatar.position
 	point=Vector2(p.x,-p.z)
@@ -169,6 +169,7 @@ func draw_dial():
 	dial.draw_polyline(tri,INK,2.3,true)
 
 func _draw():
+	if game.session and game.session.weapons and game.session.weapons.scoped():return
 	if game.flight.active:
 		instruments.draw(self)
 		return
@@ -231,6 +232,7 @@ func _draw():
 		var py=h-100.+12.*(1.-opacity)
 		txt(Vector2(right,py),loc[3],SCRIPT,67,Color(PAPER,opacity),2)
 		txt(Vector2(right,py+44.),"吉林大学    /    "+loc[2],CN,24,Color(SUN,opacity),2)
+	if game.session and game.session.weapons and (game.session.weapons.aligned() or game.session.weapons.wheel):return
 	var context:bool=game.session!=null and not game.session.actions.is_empty()
 	if not context and game.doorway!="" and game.mode=="walk":
 		draw_action(Vector2(w*.5,h-156.),"进入"+game.doorway,false)

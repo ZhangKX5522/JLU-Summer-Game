@@ -17,6 +17,13 @@ var _tone:int
 var _props:Array[MeshInstance3D]=[]
 var _fade:=-1.
 var _tyres:Array[GeometryInstance3D]=[]
+var outfit_id:=0
+var alarm:=0.
+var alarm_from:=Vector3.ZERO
+
+func calm():
+	alarm=0.
+	if is_instance_valid(body):body.material_overlay=null
 
 func _ready():
 	super()
@@ -35,6 +42,9 @@ func _bike():
 		_tyres.append(node)
 
 func outfit(kit:Props,mesh:Mesh,mat:ShaderMaterial,role:int,tone:int,tail:bool,seed:float):
+	# A pooled rig is not the same student when it next comes into view.
+	outfit_id+=1
+	calm()
 	_kit=kit
 	_tone=tone
 	_fade=-1.
@@ -124,6 +134,40 @@ func _dribble(t:float,period:float):
 	var head:=rig.get_bone_pose(2)
 	_part(2,head.origin,Basis(Vector3.UP,-.13)*Basis(Vector3.RIGHT,-.17+.12*cos(t*1.85)))
 
+func _flinch(role:int,cover:float):
+	var toward:=to_local(alarm_from)
+	var side:=-1. if toward.x>=0. else 1.
+	var head:=rig.get_bone_pose(2)
+	var dip:=alarm*.28
+	var turn:=Basis(Vector3.UP,side*dip)*Basis(Vector3.RIGHT,-dip)
+	# Keep the rider's grip, reading material and ball attached.
+	if role in [RIDE,READ,DRIBBLE]:
+		_part(2,head.origin,turn*head.basis)
+		return
+	var hip:=rig.get_bone_pose(0)
+	var chest:=rig.get_bone_pose(1)
+	var tilt:=Basis(Vector3.BACK,-side*dip*.57)*Basis(Vector3.RIGHT,-dip*.48)
+	var shift:=Vector3(side*.041,-.103,.05)*alarm
+	hip.origin+=shift
+	chest.origin+=shift
+	chest.basis=tilt*chest.basis
+	_part(0,hip.origin,hip.basis)
+	_part(1,chest.origin,chest.basis)
+	_part(2,chest*Vector3(0,.51,-.023),turn*head.basis)
+	_part(20,chest*Vector3(0,.405,.11),chest.basis)
+	for i in 2:
+		var limb:=3+7*i
+		var sign_side:=float(2*i-1)
+		var foot:=rig.get_bone_pose(limb+2)
+		_leg(limb,sign_side,hip*Vector3(.093*sign_side,0,0),foot.origin,foot.basis,.28)
+		# The right hand may already be holding an umbrella or phone.
+		if i==1 and (cover>.001 or role==PHONE):continue
+		var palm:=rig.get_bone_pose(limb+5).origin
+		var elbow_up:=.62 if side!=sign_side else .48
+		var guard:=chest*Vector3(.174*sign_side,elbow_up,-.291)
+		var wrist:=palm.lerp(guard,alarm)
+		_arm(limb,sign_side,chest*Vector3(.195*sign_side,.443,0),wrist,.9,0.,Vector3.ZERO,Basis.IDENTITY,false,0.)
+
 func animate(role:int,speed:float,gait:float,distance:float,curve:float,t:float,company:float,
 		cover:float,cold:bool,period:float,nearby:bool):
 	match role:
@@ -161,6 +205,7 @@ func animate(role:int,speed:float,gait:float,distance:float,curve:float,t:float,
 			_part(b+3,s,_align(e-s))
 			_part(b+4,e,_align(wr-e))
 			_fingers(b,side,wr,_align(wr-e),.91)
+	if alarm>.001:_flinch(role,cover)
 	if hair and hair.visible:
 		hair.transform=rig.get_bone_pose(2)*Transform3D(
 			Basis(Vector3.BACK,.079*sin(gait-.84))*Basis(Vector3.RIGHT,-.047*sin(2.*gait)),Vector3.ZERO)

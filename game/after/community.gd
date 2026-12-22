@@ -294,7 +294,9 @@ func context():
 		else:s.option("life_start",Book.JOB[row.kind]+" · "+row.title)
 	s.option("life_talk","与"+row.person+"聊聊")
 	if d.shifts.get(id,0)!=s.d.day:s.option("life_shift","帮忙值班 5 分钟")
-	if id in Book.STORE:s.option("life_shop","市集 · 买卖与寄存")
+	if id in Book.STORE:
+		s.option("life_shop","市集 · 买卖与寄存")
+		s.option("life_armory","装备工坊 · 武器与补给")
 	if job>=0:s.option("life_follow","继续跟踪 · "+People[job].title)
 	if job==id and row.kind=="tape":s.option("life_giveback","还设备并退出采访")
 
@@ -435,6 +437,7 @@ func act(action:String):
 			if not familiar:trust(id)
 			s.post(row.person+"  ·  "+("又见面了！"+row.line if familiar else row.line+"  已加好友。"))
 		"life_shop":s.panel.open_circle("store")
+		"life_armory":s.panel.open_circle("armory")
 		"life_shift":shift(id)
 		"life_follow":track()
 		"life_locate":_vehicle(d.carrier)
