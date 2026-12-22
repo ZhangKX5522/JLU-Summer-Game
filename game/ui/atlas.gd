@@ -174,7 +174,9 @@ func world(p:Vector2)->Vector2:
 	return center+(p-ORIGIN)/Vector2(-scale_map,scale_map)
 
 func label(i:int)->Vector2:
-	if group==INDOORS:return Doors.threshold(Doors.SITES[NAMES[i][0]])
+	# In the campaign a marker on a building should lead to its actual door.
+	if group==INDOORS or (game.session and Doors.SITES.has(NAMES[i][0])):
+		return Doors.threshold(Doors.SITES[NAMES[i][0]])
 	return Vector2(NAMES[i][1],NAMES[i][2])
 
 func choose(i:int):
@@ -202,6 +204,14 @@ func confirm():
 		warning="请先选择地图位置或地标"
 	elif game.boundary.distance_out(Vector3(spot.x,0,-spot.y))>game.boundary.BEGIN:
 		warning="该位置在校园范围外"
+	elif game.session:
+		if game.session.d.race!="":
+			warning="清湖计时中，右键结束计时后可标路"
+		else:
+			game.session.d.target=spot
+			game.session.d.destination=NAMES[pick][0] if pick>=0 else "地图标记"
+			game.session.changed()
+			dismiss()
 	else:
 		var look=game.flight.yaw if game.flight.active else game.yaw
 		if pick>=0:
@@ -306,6 +316,12 @@ func _input(event):
 		chosen=false
 		warning=""
 		pick=-1
+		if game.session:
+			if game.trip and game.session.d.race!="":
+				game.trip.cancel_race()
+			else:
+				game.session.d.destination=""
+				game.session.changed()
 	elif event.button_index==MOUSE_BUTTON_LEFT:
 		for i in GROUPS.size():
 			if group_tab(i).has_point(p):
@@ -393,6 +409,11 @@ func _draw():
 			drawn[i]=true
 			break
 	var me=screen(player())
+	if game.trip:game.trip.draw_course(self)
+	if game.session and game.session.d.destination!="" and not chosen:
+		var mark=screen(game.session.d.target)
+		draw_dashed_line(me,mark,Color(GOLD,.65),2.,7.)
+		draw_circle(mark,23.,GOLD,false,2.6,true)
 	if chosen:
 		var aim=screen(spot)
 		draw_dashed_line(me,aim,Color(GOLD,.65),2.,7.)
@@ -421,7 +442,7 @@ func _draw():
 	box(CLOSE,Color("2a3b3f"))
 	var close_text=Bindings.label("map")+"   关闭"
 	text_at(CLOSE.get_center().x-CN.get_string_size(close_text,0,-1,21).x*.5,65,close_text,CN,21,WHITE)
-	text_at(73,178,"无人机移位" if game.flight.active else "快速传送",CN,27,WHITE)
+	text_at(73,178,"目的地标记" if game.session else ("无人机移位" if game.flight.active else "快速传送"),CN,27,WHITE)
 	text_at(314,176,"%02d – %02d  /  %d"%[first+1,mini(first+ROWS,places.size()),places.size()],NUM,21,DIM)
 	draw_line(Vector2(71,201),Vector2(407,201),Color("34494a"))
 	for row in mini(ROWS,places.size()-first):
@@ -452,8 +473,10 @@ func _draw():
 	if chosen:text_at(391,1030,"%d m"%roundi(player().distance_to(spot)),NUM,27,MINT)
 	text_at(504,991,"点击地图选点    /    拖动平移    /    滚轮缩放    /    右键取消",CN,20,WHITE)
 	var hint:="仅移动无人机，金色圆环为起飞点" if game.flight.active else "传送到附近可通行的地面，骑行时单车同行"
+	if game.session:hint="仅标注方向与直线距离，右键清除标记"
 	if group==INDOORS and not game.flight.active:
 		hint=(Doors.SITES[title][1]+"    /    " if pick>=0 else "")+"步行到门前按 "+Bindings.label("interact")+" 进入室内"
+	if game.session and game.session.d.race!="":hint="清湖计时中，沿青色路线经过各标记点。右键结束计时"
 	text_at(504,1029,warning if warning else hint,CN,20,GOLD if warning else DIM)
 	box(GO,GOLD if chosen else Color("30454a"))
-	text_at(1547,1005,"ENTER    移动机位" if game.flight.active else "ENTER    确认传送",CN,25,INK if chosen else DIM)
+	text_at(1547,1005,"ENTER    标记方向" if game.session else ("ENTER    移动机位" if game.flight.active else "ENTER    确认传送"),CN,25,INK if chosen else DIM)

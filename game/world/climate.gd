@@ -59,7 +59,7 @@ func _ready():
 
 func _process(dt:float):
 	if not _game.ready_to_play:return
-	if not _game.waiting_for_intro and not _game.atlas.visible and not _game.photo.active:
+	if not _game.waiting_for_intro and not _game.atlas.visible and not _game.photo.active and not _game.session:
 		advance(dt)
 	apply(dt)
 

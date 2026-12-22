@@ -26,6 +26,25 @@ var stage:=0
 var progress:=0.
 var target:=0.
 var previous:="home"
+var after:=false
+var can_continue:=false
+var launch:="start"
+var confirmation:=""
+
+func open_title(saved:bool):
+	cancel_listen()
+	can_continue=saved
+	after=false
+	paused=false
+	page="home"
+	previous=page
+	next=""
+	confirmation=""
+	focus=0
+	active_y=0.
+	menu_opacity=0.
+	modulate.a=1.
+	show()
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,7 +90,8 @@ func open_pause():
 
 func rect_for(i:int)->Rect2:
 	match page:
-		"home":return Rect2(134,532+i*88,455,78)
+		"home":return Rect2(134,478+i*77,455,71)
+		"after":return Rect2(134,494+i*93,535,82)
 		"options":return Rect2(136,338+i*84,947,78)
 		"keys":return Rect2(136+(i/KEY_ROWS)*717,323+(i%KEY_ROWS)*69,680,63)
 		"error","confirm":return Rect2(142+i*266,605,244,78)
@@ -83,7 +103,8 @@ func local_pos(pos:Vector2)->Vector2:
 
 func count()->int:
 	match page:
-		"home":return 3
+		"home":return 4
+		"after":return 3 if can_continue else 2
 		"options":return prefs.NAMES.size()
 		"keys":return Keys.ACTIONS.size()
 		"confirm","error":return 2
@@ -110,9 +131,19 @@ func back():
 		else:confirm()
 	else:to_page("home")
 
-func confirm():
+func confirm(action:="exit"):
 	previous=page
+	confirmation=action if page in ["home","after"] else "restore"
 	to_page("confirm")
+
+func play(action:String):
+	after=action!="start"
+	launch=action
+	accepted.emit(action)
+
+func after_choice(i:int)->String:
+	if can_continue and i==0:return "continue_after"
+	return "after_rain" if i==count()-1 else "after_sun"
 
 func adjust(step:int):
 	prefs.adjust(focus,step)
@@ -122,10 +153,17 @@ func adjust(step:int):
 func activate():
 	match page:
 		"home":
-			match focus:
-				0:accepted.emit("resume" if paused else "start")
-				1:to_page("options")
-				2:confirm()
+			if focus==0:
+				if paused:accepted.emit("resume")
+				else:play("start")
+			elif focus==1 and not paused:to_page("after")
+			elif focus==2 and paused:confirm("title")
+			elif focus==3:confirm()
+			else:to_page("options")
+		"after":
+			var action:=after_choice(focus)
+			if can_continue and action!="continue_after":confirm(action)
+			else:play(action)
 		"options":
 			adjust(-1 if prefs.values[focus]==prefs.LIMITS[focus] else 1)
 		"keys":
@@ -133,10 +171,11 @@ func activate():
 			listen_time=10.
 			notice_time=0.
 		"error":
-			accepted.emit("start" if focus==0 else "exit")
+			accepted.emit(launch if focus==0 else "exit")
 		"confirm":
 			if focus==0:back()
-			elif previous=="home":accepted.emit("exit")
+			elif previous=="home":accepted.emit(confirmation)
+			elif previous=="after":play(confirmation)
 			else:
 				var err:=""
 				if previous=="keys":err=Keys.reset()
@@ -188,10 +227,10 @@ func handle(event):
 		back()
 		return
 	if hit and event.button_index!=MOUSE_BUTTON_LEFT:return
+	if page in ["keys","options","after"] and hit and BACK.has_point(p):
+		back()
+		return
 	if page in ["keys","options"]:
-		if hit and BACK.has_point(p):
-			back()
-			return
 		if listening!="":return
 		if hit and DEFAULT.has_point(p):
 			confirm()

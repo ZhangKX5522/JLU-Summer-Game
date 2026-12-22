@@ -6,6 +6,7 @@ const Steps=[preload("res://sound/tile0.wav"),preload("res://sound/tile1.wav"),
 	preload("res://sound/tile2.wav"),preload("res://sound/tile3.wav")]
 const EYE=1.62
 var visit:Dictionary
+var session
 var site:Array
 var prefs
 var geometry=preload("res://interiors/geometry.gd").new()
@@ -122,6 +123,23 @@ func _update_clock():
 
 func _physics_process(dt):
 	if not active:return
+	var previous:float=visit.hour
+	if session:
+		session.tick(dt)
+		if int(visit.hour*3600)!=int(previous*3600):_update_clock()
+		if int(visit.hour*60)!=int(previous*60):light.set_time(visit.hour)
+		if session.phone_open():return
+	else:
+		_advance_time(dt)
+	if not checking and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
+	var look:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	yaw-=look.x*dt*2.16
+	pitch=clampf(pitch-look.y*dt*1.2,-1.44,1.44)
+	var move=Vector3(float(Bindings.held("right"))-float(Bindings.held("left")),0.,
+		float(Bindings.held("backward"))-float(Bindings.held("forward"))).limit_length()
+	walk(move.rotated(Vector3.UP,yaw)*(3.15 if Bindings.held("run") else 1.68),dt)
+
+func _advance_time(dt):
 	var hour:float=visit.hour+dt*visit.rate/60.
 	if hour>=24. and visit.auto_season:
 		visit.season=(visit.season+1)%4
@@ -131,13 +149,6 @@ func _physics_process(dt):
 	visit.hour=next
 	if int(next*3600)!=int(previous*3600):_update_clock()
 	if int(next*60)!=int(previous*60):light.set_time(next)
-	if not checking and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
-	var look:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	yaw-=look.x*dt*2.16
-	pitch=clampf(pitch-look.y*dt*1.2,-1.44,1.44)
-	var move=Vector3(float(Bindings.held("right"))-float(Bindings.held("left")),0.,
-		float(Bindings.held("backward"))-float(Bindings.held("forward"))).limit_length()
-	walk(move.rotated(Vector3.UP,yaw)*(3.15 if Bindings.held("run") else 1.68),dt)
 
 func walk(velocity:Vector3,dt:float):
 	var before:=avatar.position

@@ -27,8 +27,10 @@ func _draw():
 	draw_string(CN,Vector2(69,81),title,0,-1,25,PAPER)
 	draw_line(Vector2(91+tw,61),Vector2(91+tw,84),Color(GOLD,.72),1.5)
 	draw_string(CN,Vector2(113+tw,80),detail,0,-1,22,GOLD)
+	if room.session and room.session.phone_open():return
 	var tip:=Keys.label("map")+"   返回校园"
-	if room.at_door():tip=Keys.label("interact")+" / "+Keys.label("alternate")+"   出门     ·     "+tip
+	if room.at_door() and (not room.session or room.session.actions.is_empty()):
+		tip=Keys.label("interact")+" / "+Keys.label("alternate")+"   出门     ·     "+tip
 	var w:=CN.get_string_size(tip,0,-1,22).x
 	var p:=size/scale_ui-Vector2(w+90.,95.)
 	draw_style_box(style,Rect2(p,Vector2(w+42.,50.)))

@@ -31,6 +31,9 @@ func _ready():
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var directory="user://Folio" if not game.headless_test else "res://../qa/v23/user/%d"%OS.get_process_id()
+	if game.session:
+		directory=game.session.directory.path_join("Folio")
+		section=1
 	journal.setup(ProjectSettings.globalize_path(directory))
 	chapter=mini(3,journal.stage)
 
@@ -50,7 +53,7 @@ func art(id:int)->Texture2D:
 	return picture("art/"+Sites.PLACES[id][0])
 
 func expose(image:Image):
-	if journal.count+journal.limited==24 and not journal.active:return
+	if not game.session and journal.count+journal.limited==24 and not journal.active:return []
 	var scan=Exposure.new()
 	var subjects=await scan.identify(game,image)
 	var prior=journal.pages.size()
@@ -59,6 +62,7 @@ func expose(image:Image):
 		sound.pitch_scale=1.12 if journal.finale else (.86 if journal.last_letter>=0 else 1.)
 		sound.volume_db=-12. if journal.finale else -20.
 		sound.play()
+	return subjects
 
 func notice()->String:
 	var key="    "+Keys.label("folio")+"  翻阅手册"
@@ -120,6 +124,7 @@ func close():
 	if get_window().has_focus():Input.mouse_mode=previous_mouse
 
 func _input(e):
+	if game.session and game.session.phone_open():return
 	var key=e is InputEventKey and e.pressed and not e.echo
 	if key and game.flight.active and not game.photo.active:e=Keys.pilot_event(e)
 	if not visible:
@@ -179,6 +184,10 @@ func _act(key:String):
 		"compare":compared=not compared
 		"track":
 			if chapter!=journal.stage:return
+			if game.session:
+				status="请在「校园漫游」中体验四季来信和终章"
+				queue_redraw()
+				return
 			journal.active=true
 			journal.save()
 			close()

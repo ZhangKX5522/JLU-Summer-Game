@@ -4,6 +4,11 @@ extends SceneTree
 const Keys = preload("res://ui/bindings.gd")
 var failures := 0
 
+# The music handler consults the active pilot state. Keep this shortcut
+# fixture outside the tree so it does not launch a second audio mixer.
+class SoundHost extends Node:
+	var flight
+
 func _initialize():
 	if "--check" not in OS.get_cmdline_user_args():
 		push_error("Run with -- --check to isolate keyboard settings")
@@ -67,7 +72,7 @@ func run():
 	var custom := {
 		"folio": KEY_N,
 		"forward": KEY_I, "left": KEY_J, "backward": KEY_K, "right": KEY_L,
-		"run": KEY_R, "brake": KEY_T, "map": KEY_G, "music": KEY_V,
+		"run": KEY_R, "brake": KEY_T, "map": KEY_G, "music": KEY_Y,
 		"hud": KEY_U, "fullscreen": KEY_F10, "interact": KEY_SPACE, "alternate": KEY_X
 	}
 	for action in custom:
@@ -108,12 +113,15 @@ func run():
 		check(campus.request, "Interaction binding inactive")
 		campus.request = false
 	var sound = load("res://sound/summer.gd").new()
+	var host:=SoundHost.new()
+	host.flight=campus.flight
+	host.add_child(sound)
 	var emitted := []
 	sound.music_changed.connect(func(enabled: bool): emitted.append(enabled))
-	for k in [KEY_B, KEY_V, KEY_V]:
+	for k in [KEY_B, custom.music, custom.music]:
 		sound._unhandled_input(event(k))
 	check(emitted == [false, true], "Music shortcut or signal failed")
-	sound.free()
+	host.free()
 	for action in ["forward", "backward", "left", "right", "run", "brake"]:
 		var k: Key = custom[action]
 		Input.parse_input_event(event(k))

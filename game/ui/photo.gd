@@ -66,6 +66,8 @@ const Reel=preload("res://ui/studio_reel.gd")
 const SHUTTERS:=[.001,.004,.008,1./60.,1./30.,.125,.25,.5,1.,2.]
 const SHUTTER_LABELS:=["1/1000","1/250","1/125","1/60","1/30","1/8","1/4","1/2","1","2"]
 const TABS:=["环境","镜头","胶片","延时"]
+const CAMPAIGN_TABS:=["摄影委托","镜头","胶片"]
+var tabs:=TABS
 const QUALITY:=["原画幅","超采样","4K"]
 var stocks:=Stocks.new()
 var timeline:=Path.new()
@@ -119,9 +121,11 @@ func _pose(state:Dictionary):
 	shutter=clampf(state.get("shutter",.008),.001,2.)
 	var env=game.climate
 	env.ev=clampf(state.ev,-2.,2.)
-	env.season=int(state.season)
-	env.weather=int(state.weather)
-	env.hour=state.hour
+	# An old photograph can restore the camera, never a campaign's weather.
+	if not game.session:
+		env.season=int(state.season)
+		env.weather=int(state.weather)
+		env.hour=state.hour
 	if state.has("blend"):
 		env.weights=state.blend
 		env._fall=state.rain_snow
@@ -130,9 +134,10 @@ func _pose(state:Dictionary):
 		_set_stock(int(state.get("film",0)))
 		game.hero.visible=bool(state.get("people",false))
 		game.extras.visible=game.hero.visible
-		env.apply(0.,true)
-	env.wetness=clampf(state.get("wetness",float(env.weather==1)),0.,1.)
-	env._clearing=clampf(state.get("clearing",float(env.weather==1)),0.,1.)
+		if not game.session:env.apply(0.,true)
+	if not game.session:
+		env.wetness=clampf(state.get("wetness",float(env.weather==1)),0.,1.)
+		env._clearing=clampf(state.get("clearing",float(env.weather==1)),0.,1.)
 	env.apply(0.,false)
 	_lens()
 	_stream()
@@ -150,6 +155,7 @@ func cancel_export():
 	if _preview:_end_session()
 
 func _ready():
+	if game.session:tabs=CAMPAIGN_TABS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hide()
@@ -333,7 +339,7 @@ func _input(e):
 			if tab==3 and not e.shift_pressed:export_movie()
 			else:capture(e.shift_pressed)
 		elif k==KEY_TAB:
-			tab=posmod(tab+(-1 if e.shift_pressed else 1),4)
+			tab=posmod(tab+(-1 if e.shift_pressed else 1),tabs.size())
 			drag=-1
 		elif Keys.matches(e,"hud"):
 			drag=-1
@@ -390,11 +396,11 @@ func _click(pos:Vector2):
 		focus_stamp=.65
 		cursor=pos
 		return
-	var section:=_hit(p,TABS.size(),81.)
+	var section:=_hit(p,tabs.size(),81.)
 	if section>=0:
 		tab=section
 		return
-	if tab==0:
+	if tab==0 and not game.session:
 		var season:=_hit(p,4,207.)
 		var weather:=_hit(p,3,269.)
 		var day:=_hit(p,4,492.)
@@ -432,6 +438,7 @@ func _click(pos:Vector2):
 		elif size_index>=0:timeline.resolution_index=size_index
 		elif BUTTONS.preview.has_point(p):_preview_clip()
 	for i in PAGE_TRACKS[tab]:
+		if game.session and tab==0:break
 		if absf(p.y-TRACKS[i])<=21.:
 			drag=i
 			_adjust(p.x)
@@ -454,6 +461,7 @@ func _click(pos:Vector2):
 		return
 
 func _adjust(x:float):
+	if game.session and drag in [0,1]:return
 	var unit:=clampf((x-28.)/380.,0.,1.)
 	match drag:
 		0:game.climate.hour=roundf(unit*1439.)/60.
@@ -481,6 +489,11 @@ func _message(text:String,seconds:=2.6):
 
 func _prepare_folder()->String:
 	if not folder.is_empty() and DirAccess.dir_exists_absolute(folder):return folder
+	if game.session:
+		var campaign:String=game.session.directory.path_join("Photos")
+		if DirAccess.make_dir_recursive_absolute(campaign)!=OK:return ""
+		folder=campaign
+		return folder
 	var pictures:=OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
 	var fallback:=ProjectSettings.globalize_path("user://Photos")
 	var paths:=[pictures.path_join("JLU Campus"),fallback] if pictures.is_absolute_path() else [fallback]
@@ -541,7 +554,7 @@ func _write_photo(image:Image,destination:String,suffix:String)->String:
 func _store_image(image:Image,suffix:String)->bool:
 	var path:=_write_photo(image,folder,suffix)
 	var fallback:=ProjectSettings.globalize_path("user://Photos")
-	if path=="" and not game.headless_test and folder!=fallback:
+	if path=="" and not game.session and not game.headless_test and folder!=fallback:
 		if DirAccess.make_dir_recursive_absolute(fallback)==OK:
 			path=_write_photo(image,fallback,suffix)
 	if path=="":return false
@@ -551,6 +564,7 @@ func _store_image(image:Image,suffix:String)->bool:
 	return true
 
 func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
+	if game.session and all_seasons:return
 	if not _ready_to_export():return
 	var target:=2 if high_resolution else quality
 	var dim:=get_window().size if target==0 else Sensor.fit(size,2160 if target==2 else 1080)
@@ -560,6 +574,7 @@ func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
 	sensor.open(self,dim,target==1,samples>1)
 	if shots==1 and samples==1:hide()
 	var completed:=0
+	var proof:=""
 	game.folio.journal.clear_notice()
 	for i in shots:
 		if all_seasons:
@@ -584,7 +599,8 @@ func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
 		if _cancelled:break
 		var print_image=sensor.develop()
 		if not _store_image(print_image," "+SEASONS[i] if all_seasons else ""):break
-		await game.folio.expose(print_image)
+		var subjects=await game.folio.expose(print_image)
+		if game.trip:proof=game.trip.exposure(subjects,last_photo.get_file(),saved.pose.origin)
 		completed+=1
 	last_samples=sensor.count
 	sensor.close()
@@ -592,6 +608,7 @@ func capture(high_resolution:=false,all_seasons:=false,bookmark:=false):
 	if _cancelled:_message("已取消拍摄    已保存 %d 张"%completed)
 	elif completed<shots:_message("请检查存储空间    已保存 %d 张"%completed)
 	elif bookmark:bookmark_requested.emit()
+	elif proof!="":_message(proof,5.)
 	elif game.folio.notice()!="":_message(game.folio.notice(),5.)
 	elif all_seasons:_message("四季连拍已保存    同一机位 · 4 张 PNG")
 	else:_message("已保存至相册    %d × %d   PNG"%[dim.x,dim.y])
@@ -602,6 +619,7 @@ func _check_keys()->bool:
 	return false
 
 func _preview_clip():
+	if game.session:return
 	if not _check_keys():return
 	_begin_session()
 	_preview=true
@@ -620,6 +638,7 @@ func _advance_preview(dt:float):
 	queue_redraw()
 
 func export_movie():
+	if game.session:return
 	if not _check_keys() or not _ready_to_export():return
 	var dim:=Sensor.fit(size,Path.HEIGHTS[timeline.resolution_index])
 	var fps:=Path.FPS
@@ -723,11 +742,11 @@ func _panel():
 	_button(BUTTONS.folder,"相册")
 	_button(BUTTONS.memories,"记忆地图")
 	draw_line(Vector2(28,131),Vector2(408,131),FAINT,2.)
-	for i in TABS.size():
-		var rect:=_segment(i,TABS.size(),81.)
+	for i in tabs.size():
+		var rect:=_segment(i,tabs.size(),81.)
 		var hover:=rect.has_point(_local(get_local_mouse_position()))
 		var ink:=GOLD if i==tab else PAPER if hover else SOFT
-		_text(Vector2(rect.position.x,112.),TABS[i],21,ink,CN,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x)
+		_text(Vector2(rect.position.x,112.),tabs[i],21,ink,CN,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x)
 		if i==tab:
 			draw_line(Vector2(rect.position.x,131),Vector2(rect.end.x,131),ink,3.)
 	match tab:
@@ -743,9 +762,12 @@ func _panel():
 	if tab==3:title="导出影片    ·    AVI    /    Enter"
 	_button(BUTTONS.shot,title,true)
 	_button(BUTTONS.bookmark,"拍摄并收藏")
-	_button(BUTTONS.exit,"返回漫游    Esc")
+	_button(BUTTONS.exit,"返回校园    Esc" if game.session else "返回漫游    Esc")
 
 func _environment_panel():
+	if game.session:
+		_assignment_panel()
+		return
 	var env=game.climate
 	var tint:Color=TINT[env.season]
 	_text(Vector2(28,181),"季节与天气",21,PAPER)
@@ -762,6 +784,22 @@ func _environment_panel():
 	_button(BUTTONS.seasons,"同机位拍全四季",true,true,tint)
 	_text(Vector2(28,687),"锁定镜头和时刻，保存四张 PNG。",19,PAPER)
 	_text(Vector2(28,719),"雪天仅限冬季，其余三季使用晴天。",18,SOFT)
+
+func _assignment_panel():
+	var d=game.session.d
+	var complete:bool=d.photo==d.day
+	_text(Vector2(28,190),"清湖题名石",26,PAPER)
+	_text(Vector2(28,189),"今日已拍" if complete else "等待定场照",19,GOLD,CN,HORIZONTAL_ALIGNMENT_RIGHT,380.)
+	var picture:Texture2D=game.folio.art(2)
+	var span:=picture.get_size().x
+	draw_texture_rect_region(picture,Rect2(28,223,380,214),Rect2(0,span*.22,span,span*214./380.))
+	_text(Vector2(28,482),"湖畔乐队    /    小满",21,PAPER)
+	_text(Vector2(28,525),"先走到题名石附近或用无人机靠近。",20,SOFT)
+	_text(Vector2(28,560),"对准石刻，拍清全貌，别让树叶挡住。",20,SOFT)
+	_text(Vector2(28,595),"当日定场照可换借音箱，也能留作纪念。",19,SOFT)
+	draw_line(Vector2(28,632),Vector2(408,632),FAINT,1.)
+	_text(Vector2(28,678),"第 %d 天     %02d:%02d    ·    %s"%[d.day,int(d.minute)/60,int(d.minute)%60,WEATHER[game.climate.weather]],21,GOLD)
+	_text(Vector2(28,716),"拍摄期间校园时间暂停，离开后继续。",18,SOFT)
 
 func _lens_panel():
 	_slider(2,log(focal/WIDE)/log(TELE/WIDE),"%.1f mm"%focal)

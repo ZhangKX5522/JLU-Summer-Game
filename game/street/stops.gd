@@ -5,6 +5,7 @@ const Cycle=preload("res://street/bike.gd")
 const Seat=preload("res://street/bench.gd")
 class Stop:
 	var is_bike := false
+	var bike_id := ""
 	var is_ring := false
 	var is_tier := false
 	# The mesh is part of the district. Only the seating pivot follows the
@@ -38,20 +39,26 @@ var intro_seat:Stop
 var spot_shape:=CylinderShape3D.new()
 var check:=PhysicsShapeQueryParameters3D.new()
 
-# A campus reload must leave bikes where the player parked them. Carry only
-# the changed poses across a doorway, keyed by their original rack positions.
+# A rack's source ID survives a campus reload, a change of ground height,
+# or a failed placement earlier in the list. Keep source rows append-only.
 func parked_bikes()->Dictionary:
 	var poses:={}
 	for s in all:
 		if s.is_bike and not s.rack.is_equal_approx(s.visual.transform):
-			poses[s.rack.origin]=[s.visual.transform,s.wheel,s.crank]
+			# A save during a turn is a parked bicycle on resume.
+			var parked:=Transform3D(Basis(Vector3.UP,s.heading()),s.pos())
+			poses[s.bike_id]=[parked,s.wheel,s.crank]
 	return poses
 
 func restore_bikes(poses:Dictionary):
 	for s in all:
-		if not s.is_bike or not poses.has(s.rack.origin):continue
-		var saved:Array=poses[s.rack.origin]
+		if not s.is_bike or not poses.has(s.bike_id):continue
+		var saved=poses[s.bike_id]
+		if not saved is Array or saved.size()!=3 or not saved[0] is Transform3D:continue
+		if not saved[0].is_finite() or not saved[0].basis.is_conformal():continue
+		if not saved[1] is float or not saved[2] is float or not is_finite(saved[1]) or not is_finite(saved[2]):continue
 		s.visual.transform=saved[0]
+		s.visual.position.y=town.level(s.visual.position)
 		s.wheel=saved[1]
 		s.crank=saved[2]
 		s.visual.roll(s.wheel,s.crank,0.,true)
@@ -65,30 +72,36 @@ func fill(district,trees,home:Vector3,yaw:float):
 	check.shape=spot_shape
 	check.collision_mask=3
 	var axis=Basis(Vector3.UP,yaw)
-	intro_bike=place(home+axis*Vector3(1.59,0,-1.72),yaw-.72,true,true)
+	intro_bike=place(home+axis*Vector3(1.59,0,-1.72),yaw-.72,true,true,"intro")
 	intro_seat=place(home+axis*Vector3(-2.54,0,-1.9),yaw-1.84,false,true)
 	for side in [-1,1]:
 		for y in [37.,78.]:place(Vector3(side*27.53,0,-y),side*PI*.5,false)
 	# Replace the decorative parked cycles at Jingxin with rideable ones.
 	var jx=Basis(Vector3.UP,deg_to_rad(-35.3))
-	for u in [-13.5,-10.,-6.5,5.7,9.2]:
+	var racks:=[-13.5,-10.,-6.5,5.7,9.2]
+	for index in racks.size():
+		var u:float=racks[index]
 		# The outermost bike stands forward of the curved brick return.
 		var depth=80.4*.917+(1.18 if u < -13. else 0.)
-		place(Vector3(157.8,0,-881.7)+jx*Vector3(.85*u,0,depth),-.71,true)
+		place(Vector3(157.8,0,-881.7)+jx*Vector3(.85*u,0,depth),-.71,true,false,"jingxin-%d"%index)
 	for u in [-5.7,0.,5.7]:place(Pier.CENTER+Pier.AXIS*Vector3(u,0,-2.29),PI+Pier.ANGLE,false,true)
-	place(Pier.CENTER+Pier.AXIS*Vector3(3.22,0,-1.97),-1.91,true,true)
+	place(Pier.CENTER+Pier.AXIS*Vector3(3.22,0,-1.97),-1.91,true,true,"pier")
+	var slot:=0
 	for e in [[71,775,-2.7,0],[81,771,-2.88,0],[97,767,-2.9,0],[128,749,2.42,0],[132,677,1.94,0],[46,790,-1.47,1],[54,792,-2.07,1],[101,770,-1.87,1],[88,642,-2.82,0],[102,642,2.78,0],[73,637,0,1],[-8,29,-.1,1],[7,29,.1,0],[-17,83,-.23,1],[-16,87,-.8,0],[25,121,.6,0],[20,124,-.14,1],[-21,124,.18,1],[-22,130,-1.,0],[30,275,.96,0],[30,279,.02,1],[-30,275,-.96,0],[-30,279,-.12,1],[20,348,1.45,0],[-20,348,-1.45,0],[40,410,1.31,0],[-32,390,-1.38,1],[53,458,1.35,1],[-51,461,-1.35,0]]:
-		place(Vector3(e[0],0,-e[1]),e[2],bool(e[3]))
+		place(Vector3(e[0],0,-e[1]),e[2],bool(e[3]),false,"walk-%d"%slot)
+		slot+=1
 	var sites=FileAccess.get_file_as_bytes("res://street/stops.jlu").to_float32_array()
 	for i in range(0,sites.size(),4):
 		# Keep the narrow North Qing Lake footway free of roadside parking.
 		if sites[i+3]>.5 and Vector2(sites[i]-94.17,sites[i+1]-567.44).length_squared()<1.:continue
-		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5)
+		place(Vector3(sites[i],0,-sites[i+1]),sites[i+2],sites[i+3]>.5,false,"survey-%d"%(i/4))
 	for pair in JSON.parse_string(FileAccess.get_file_as_string("res://street/willows.txt")):
 		ring(Vector3(pair[0],0.,-pair[1]))
 	# South residence 7. Rear wheels line up with the field-documented rack.
+	slot=0
 	for e in [[-58.9540,994.1449],[-56.1384,993.1094],[-53.3227,992.0740]]:
-		place(Vector3(e[0],0,-e[1]),2.789204,true)
+		place(Vector3(e[0],0,-e[1]),2.789204,true,false,"south7-%d"%slot)
+		slot+=1
 	# Stone steps by the east net, plus the front row of the raised west
 	# stand. All share their permanent mesh and collider with the district.
 	for i in range(-12,13):
@@ -112,7 +125,7 @@ func terrace_seat(x:float,y:float,side:float):
 	s.visual.position.y=town.level(s.onto())
 	all.append(s)
 
-func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
+func place(p:Vector3,ang:float,bike:bool,force:bool=false,bike_id:="")->Stop:
 	p.y=town.level(p)
 	if not force:
 		if not forest.tree_clear(p,1.35) or town.surface(p)==6:return null
@@ -127,6 +140,7 @@ func place(p:Vector3,ang:float,bike:bool,force:bool=false)->Stop:
 	s.visual.position=p
 	s.visual.rotation.y=ang
 	if bike:
+		s.bike_id=bike_id
 		s.rack=s.visual.transform
 		s.visual.roll(0.,PI,0.,true)
 		for z in [-.54,.54]:

@@ -109,6 +109,7 @@ func _draw():
 	draw_set_transform(origin+Vector2(-(1.-alpha)*24.,0.)*scale_ui,0,Vector2.ONE*scale_ui)
 	match page:
 		"home":home()
+		"after":select_episode()
 		"keys","options":settings()
 		"loading":loading()
 		"confirm","error":dialog()
@@ -136,30 +137,82 @@ func logo():
 func home():
 	if paused:
 		track("JILIN UNIVERSITY",149,222,24,7.,GOLD)
-		label("暂停漫游",142,359,78)
+		label("下课以后" if after else "暂停漫游",142,359,78)
 		rule(150,408,435,Color(GOLD,.63))
 		kite(Vector2(446,408),6.,GOLD)
 	else:logo()
-	var actions:=["继续漫游" if paused else "开始漫游","游戏设置","退出游戏"]
-	var cy:=571.+active_y*88.
-	draw_texture_rect(highlight,Rect2(144,cy-39,408,78),false,tint(Color.WHITE))
-	box(Rect2(144,cy-34,3,68),GOLD)
+	var actions:=["校园漫游","下课以后","游戏设置","退出游戏"]
+	if paused:actions=["继续游戏" if after else "继续漫游","游戏设置","返回标题","退出游戏"]
+	var cy:=rect_for(0).get_center().y+active_y*77.
+	draw_texture_rect(highlight,Rect2(144,cy-35,408,70),false,tint(Color.WHITE))
+	box(Rect2(144,cy-30,3,60),GOLD)
 	for i in actions.size():
 		var weight:=maxf(0.,1.-absf(i-active_y))
-		var y:=583.+i*88
-		label(actions[i],170.+weight*18.,y,34,SOFT.lerp(GOLD,weight))
-	chevron(Vector2(414,cy),1.,GOLD)
+		var y:=rect_for(i).get_center().y+12.
+		label(actions[i],170.+weight*18.,y,33,SOFT.lerp(GOLD,weight))
+		if not paused and i==1:track("STORY",343,y-3,19,3.,JADE)
+	chevron(Vector2(445,cy),1.,GOLD)
+	if notice_time>0.:
+		label(notice,151,858,24,GOLD)
+	elif not paused and focus<2:
+		label("自由探索校园，记录四季光影" if focus==0 else "清湖七点见  ·  自由行动，独立存档",151,858,23,WARM)
 	hint("↑ ↓","选择",148,992)
 	hint("Enter","确认",326,992)
 	if paused:
 		hint("Esc","继续",521,992)
-		hint(Keys.label("photo"),"漫游中进入摄影模式",712,992)
-		hint(Keys.label("folio"),"吉大漫游手册",1080,992)
+		if after:
+			hint("Tab","手机",712,992)
+			hint(Keys.label("alternate"),"切换互动",903,992)
+			hint(Keys.label("interact"),"执行",1162,992)
+		else:
+			hint(Keys.label("photo"),"漫游中进入摄影模式",712,992)
+			hint(Keys.label("folio"),"吉大漫游手册",1080,992)
 	else:
 		rule(1527,986,1591,Color(GOLD,.59))
 		kite(Vector2(1605,986),6,GOLD)
 		label("清湖晚照",1642,994,22,WARM)
-		label("v"+version,1769,994,22,SOFT,LATIN,48.,RIGHT)
+		label("v"+version,1745,994,22,SOFT,LATIN,110.,RIGHT)
+
+func select_episode():
+	chevron(Vector2(144,106),-1.,WARM)
+	label("返回",167,115,24)
+	track("AFTER CLASS   /   01",150,238,25,5.,GOLD)
+	label("下课以后",142,345,78)
+	rule(151,395,215,Color(GOLD,.76),2.)
+	kite(Vector2(228,395),6.,GOLD)
+	label("清湖七点见",250,405,29,WARM)
+	var cy:=rect_for(0).get_center().y+active_y*93.
+	draw_texture_rect(highlight,Rect2(144,cy-41,488,82),false,tint(Color.WHITE))
+	box(Rect2(144,cy-34,3,68),GOLD)
+	for i in count():
+		var action:=after_choice(i)
+		var weight:=maxf(0.,1.-absf(i-active_y))
+		var y:=rect_for(i).get_center().y
+		var col:=SOFT.lerp(GOLD,weight)
+		var text:="继续游戏" if action=="continue_after" else ("新游戏    晴" if action=="after_sun" else "新游戏    雨")
+		label(text,170.+weight*18.,y+11.,33,col)
+		if action!="continue_after":
+			var center:=Vector2(424,y)
+			if action=="after_sun":
+				draw_circle(center,9.,tint(col),true,-1.,true)
+				for j in 8:
+					var v:=Vector2.RIGHT.rotated(j*TAU/8.)
+					draw_line(center+v*13.,center+v*19.,tint(col),2.,true)
+			else:
+				for j in 3:
+					var p:=center+Vector2(j*12.-8.,-12.+j%2*6.)
+					draw_line(p,p+Vector2(-8,20),tint(col),3.,true)
+	chevron(Vector2(507,cy),1.,GOLD)
+	if notice_time>0.:label(notice,151,853,25,GOLD)
+	else:
+		match after_choice(focus):
+			"continue_after":label("从上一次自动保存的地方继续。",150,853,25)
+			"after_rain":label("18:35 有雨。湖边的露天首映，得另想办法了。",150,853,25)
+			"after_sun":label("傍晚晴。湖边的幕布已经架好，还差一台音箱。",150,853,25)
+	label("独立存档    /    自动保存",151,905,22,JADE)
+	hint("↑ ↓","选择",148,992)
+	hint("Enter","确认",326,992)
+	hint("Esc","返回",521,992)
 
 func settings():
 	var keys:=page=="keys"
@@ -219,9 +272,12 @@ func settings():
 func loading():
 	logo()
 	var tip:="按 %s 打开校园地图，在「室内」分类选择入口。"%Keys.label("map")
+	if after:tip="按 Tab 打开手机，查看放映消息、回拨电话或标记地点。"
 	label(tip,153,939,23,SOFT)
 	if destination!="":
 		label("到门口按 %s 出门，也可以随时按 %s 返回校园。"%[Keys.label("interact"),Keys.label("map")],153,979,23,SOFT)
+	elif after:
+		label("靠近人物或物品，按 %s 切换行动，按 %s 确认。"%[Keys.label("alternate"),Keys.label("interact")],153,979,23,SOFT)
 	else:
 		label("按 %s 进入摄影模式，调整四季、天气和时间。"%Keys.label("photo"),153,979,23,SOFT)
 	label(destination if destination!="" else STAGES[stage],152,838,31)
@@ -235,15 +291,25 @@ func loading():
 
 func dialog():
 	var error:=page=="error"
-	var quit_game:=previous=="home"
-	var heading:="退出游戏？" if quit_game else ("恢复默认键位？" if previous=="keys" else "恢复默认设置？")
+	var heading:="恢复默认键位？" if previous=="keys" else "恢复默认设置？"
+	var note:="当前页面的自定义设置将被替换。"
+	var yes:="确认恢复"
+	if previous=="home":
+		var title:=confirmation=="title"
+		heading="返回标题？" if title else "退出游戏？"
+		yes="确认返回" if title else "确认退出"
+		note="进度将自动保存，可在「下课以后」中继续。" if after else "已保存的设置与漫游手册会保留。"
+	elif previous=="after":
+		heading="开始新游戏？"
+		note="将覆盖「下课以后」的现有进度。校园漫游的记录不受影响。"
+		yes="确认覆盖"
 	label("加载失败" if error else heading,140,453,56)
-	label(error_text if error else ("本次漫游将结束，已保存的设置会保留。" if quit_game else "当前页面的自定义设置将被替换。"),143,533,25,SOFT)
+	label(error_text if error else note,143,533,25,SOFT)
 	for i in 2:
 		var r:=rect_for(i)
 		if focus==i:box(r,GOLD)
 		else:line_box(r,SOFT)
-		var actions:=["重试","退出游戏"] if error else ["取消","确认退出" if quit_game else "确认恢复"]
+		var actions:=["重试","退出游戏"] if error else ["取消",yes]
 		label(actions[i],r.position.x,r.position.y+50,27,DARK if focus==i else WARM,TEXT,r.size.x,CENTER)
 	hint("Enter","确认",144,981)
 	hint("Esc","退出" if error else "返回",351,981)

@@ -8,6 +8,7 @@ var rotation_to_world:float
 var last_season:=-1
 var garden=preload("res://interiors/garden.gd").new()
 var weather_fx:MultiMeshInstance3D
+var rain:AudioStreamPlayer
 
 func setup(site:Array,bounds:AABB,state:Dictionary):
 	visit=state
@@ -72,7 +73,7 @@ func setup(site:Array,bounds:AABB,state:Dictionary):
 			add_child(wash)
 	add_child(garden)
 	garden.setup(site,bounds)
-	if visit.weather and site[0]!="yifu" and DisplayServer.get_name()!="headless":
+	if (visit.weather or visit.get("forecast",false)) and site[0]!="yifu" and DisplayServer.get_name()!="headless":
 		weather_fx=preload("res://world/precipitation.gd").new()
 		weather_fx.position=bounds.get_center()
 		weather_fx.extra_cull_margin=bounds.size.length()
@@ -81,12 +82,11 @@ func setup(site:Array,bounds:AABB,state:Dictionary):
 		weather_fx.material_override.set_shader_parameter("shelter",
 			Vector4(cover.position.x,cover.position.z,cover.end.x,cover.end.z))
 		weather_fx.material_override.set_shader_parameter("ground_y",-float(site[6]))
-		if visit.weather==1:
-			var rain:=AudioStreamPlayer.new()
+		if visit.weather==1 or visit.get("forecast",false):
+			rain=AudioStreamPlayer.new()
 			rain.stream=preload("res://sound/rain.ogg")
 			rain.volume_db=-34.
 			add_child(rain)
-			rain.play()
 	set_time(visit.hour)
 
 func set_time(hour:float):
@@ -95,6 +95,9 @@ func set_time(hour:float):
 	var direction:=Solar.direction(hour,weights).rotated(Vector3.UP,-rotation_to_world)
 	var day:=smoothstep(-.16,.11,direction.y)
 	if weather_fx:weather_fx.visible=visit.weather!=0
+	if rain and rain.playing!=(visit.weather==1):
+		if visit.weather==1:rain.play()
+		else:rain.stop()
 	garden.daylight(day)
 	var cloud:=float(visit.weather!=0)
 	var beam:=smoothstep(-.02,.2,direction.y)*(1.-.9*cloud)

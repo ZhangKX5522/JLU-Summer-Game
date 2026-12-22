@@ -8,6 +8,8 @@ var menu
 var game
 var room
 var visit:={}
+const Campaign=preload("res://after/session.gd")
+var session
 const Doors=preload("res://interiors/doors.gd")
 var ambience:AudioStreamPlayer
 var busy:=false
@@ -37,6 +39,7 @@ func _ready():
 	add_child(layer)
 	menu=preload("res://ui/foyer.gd").new()
 	menu.prefs=prefs
+	menu.can_continue=Campaign.new().restore()
 	menu.accepted.connect(_activate)
 	menu.changed.connect(_apply)
 	layer.add_child(menu)
@@ -58,8 +61,12 @@ func _input(event):
 		if not busy:menu.handle(event)
 		get_viewport().set_input_as_handled()
 		return
-	if not playing or busy or not event is InputEventKey:return
+	if not playing or busy:return
 	if game and (game.atlas.visible or game.photo.active or game.folio.visible):return
+	if session and session.panel.handle(event):
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey:return
 	if not event.pressed or event.echo:return
 	if game and game.flight.active:event=Bindings.pilot_event(event)
 	if Bindings.event_code(event)==KEY_ESCAPE:
@@ -68,6 +75,9 @@ func _input(event):
 			game.request=false
 			if game.flight.active:game.flight.hover()
 		get_tree().paused=true
+		if session:
+			session.panel.hide()
+			session.save()
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		create_tween().tween_property(room.hud if room else game.hud,"modulate:a",0.,.16)
 		menu.open_pause()
@@ -79,12 +89,56 @@ func _input(event):
 func _activate(action:String):
 	if busy:return
 	match action:
-		"start":_load_campus()
+		"start":
+			session=null
+			menu.after=false
+			_load_campus()
+		"continue_after","after_sun","after_rain":
+			session=Campaign.new()
+			if action=="continue_after":
+				if not session.restore():
+					session=null
+					menu.can_continue=false
+					menu.message("无法读取存档或备份")
+					return
+			else:session.start(action=="after_rain")
+			menu.after=true
+			_load_campus()
+		"title":_title()
 		"resume":_reveal(.28)
 		"exit":_shutdown()
 
+func _title():
+	if session and not session.save():
+		menu.to_page("home")
+		menu.message("未能存档，请检查磁盘后再返回")
+		return
+	busy=true
+	playing=false
+	if game:game.waiting_for_intro=true
+	if room:room.active=false
+	if session:session.detach()
+	session=null
+	visit.clear()
+	if game:game.queue_free()
+	if room:room.queue_free()
+	game=null
+	room=null
+	menu.destination=""
+	menu.open_title(Campaign.new().restore())
+	await get_tree().process_frame
+	get_tree().paused=false
+	if closing:return
+	ambience=AudioStreamPlayer.new()
+	ambience.stream=preload("res://sound/canopy.ogg")
+	ambience.volume_db=-26.
+	add_child(ambience)
+	ambience.play()
+	busy=false
+
 func _shutdown():
 	if closing:return
+	if session and playing and not busy:session.save()
 	closing=true
 	busy=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -121,6 +175,8 @@ func _shutdown():
 	get_tree().quit()
 
 func _failed(message:String):
+	if session:session.detach()
+	visit.clear()
 	if game:
 		game.queue_free()
 		game=null
@@ -160,6 +216,7 @@ func _load_campus():
 	await get_tree().process_frame
 	if closing:return
 	game=scene.instantiate()
+	game.session=session
 	game.process_mode=Node.PROCESS_MODE_PAUSABLE
 	game.staged=true
 	game.start_music=bool(prefs.values[4])
@@ -174,6 +231,16 @@ func _load_campus():
 		await get_tree().process_frame
 	if closing:return
 	game.entering.connect(_enter)
+	var restore_room:bool=session!=null and visit.is_empty() and session.d.inside!=""
+	if session:
+		game.trip=load("res://after/ride.gd").new()
+		game.trip.setup(game)
+		if visit.is_empty():
+			if game.travel_to(session.d.outside,session.d.heading)<0.:
+				game.travel_to(Doors.threshold(Doors.SITES["湖畔餐厅"]),deg_to_rad(169.7))
+			if not restore_room:
+				game.pitch=session.d.pitch
+				game.follow(2.)
 	if visit:
 		var c=game.climate
 		c.season=visit.season
@@ -188,7 +255,7 @@ func _load_campus():
 		game.zoom=visit.zoom
 		game.clock=visit.clock
 		game.hud.visible=visit.hud
-		game.street.restore_bikes(visit.bikes)
+		if not session:game.street.restore_bikes(visit.bikes)
 		game.photo.timeline=visit.timeline
 		game.photo.grid=visit.grid
 		game.photo.quality=visit.quality
@@ -200,6 +267,9 @@ func _load_campus():
 		game.inform("已返回  ·  "+visit.title)
 		visit.clear()
 	prefs.apply_to_game(game)
+	if session:
+		session.attach(game,"")
+		game.climate.apply(0.,true)
 	if game.audio:game.audio.music_changed.connect(prefs.set_music)
 	menu.stage=3
 	menu.target=.97
@@ -208,6 +278,10 @@ func _load_campus():
 	menu.target=1.
 	while menu.progress<.999 or menu.page!="loading":await get_tree().process_frame
 	await get_tree().create_timer(.18).timeout
+	if restore_room and not closing:
+		busy=false
+		_enter(session.d.inside,true)
+		return
 	_reveal(.76)
 
 func _reveal(duration:float):
@@ -228,8 +302,14 @@ func _reveal(duration:float):
 	if not checking and get_window().has_focus():Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	playing=true
 	busy=false
+	if session:
+		session.panel.show()
+		session.save()
 
 func _cover():
+	if session:
+		session.panel.close_phone()
+		session.panel.hide()
 	busy=true
 	playing=false
 	menu.paused=false
@@ -242,7 +322,7 @@ func _cover():
 	await create_tween().tween_property(menu,"modulate:a",1.,.24).finished
 	await RenderingServer.frame_post_draw
 
-func _enter(title:String):
+func _enter(title:String,restoring:=false):
 	if busy or closing:return
 	var p:Vector3=game.avatar.position
 	var c=game.climate
@@ -251,7 +331,8 @@ func _enter(title:String):
 		"zoom":game.zoom,"clock":game.clock,"hud":game.hud.visible,"hour":c.hour,
 		"season":c.season,"weather":c.weather,"rate":c.rate,"auto_season":c.auto_season,
 		"ev":c.ev,"wetness":c.wetness,
-		"bikes":game.street.parked_bikes(),
+		"bikes":{} if session else game.street.parked_bikes(),
+		"forecast":session!=null and session.d.rain,
 		# The timeline contains numeric snapshots only, never the live camera.
 		"timeline":game.photo.timeline,"quality":game.photo.quality,
 		"grid":game.photo.grid,"last_photo":game.photo.last_photo,
@@ -269,6 +350,11 @@ func _enter(title:String):
 		game.inform("无法读取室内场景")
 		_reveal(.25)
 		return
+	if session:
+		if not restoring:
+			session.stage.depart(Doors.SITES[title][0])
+			session.save()
+		session.detach()
 	game.queue_free()
 	game=null
 	menu.target=.46
@@ -278,9 +364,18 @@ func _enter(title:String):
 		next.free()
 		return
 	room=next
+	room.session=session
 	room.process_mode=Node.PROCESS_MODE_PAUSABLE
 	room.leaving.connect(_leave)
 	add_child(room)
+	if session:
+		if restoring:
+			room.avatar.position=session.d.position
+			room.cam.position=room.avatar.position+Vector3.UP*room.EYE
+			room.yaw=session.d.yaw
+			room.pitch=session.d.pitch
+			room.cam.rotation=Vector3(room.pitch,room.yaw,0)
+		session.attach(room,room.site[0])
 	menu.stage=3
 	menu.target=1.
 	for frame in 4:await RenderingServer.frame_post_draw
@@ -288,10 +383,14 @@ func _enter(title:String):
 
 func _leave():
 	if busy or closing:return
+	if session:
+		session.stage.depart("")
+		session.save()
 	room.active=false
 	menu.destination=""
 	await _cover()
 	if closing:return
+	if session:session.detach()
 	room.queue_free()
 	room=null
 	await get_tree().process_frame

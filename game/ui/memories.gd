@@ -42,6 +42,7 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	book_path=ProjectSettings.globalize_path("res://../qa/v22/journal.json" if game.headless_test else "user://journal.json")
+	if game.session:book_path=game.session.directory.path_join("journal.json")
 	add_child(note)
 	note.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
 	note.placeholder_text="写下这一天的回忆…"

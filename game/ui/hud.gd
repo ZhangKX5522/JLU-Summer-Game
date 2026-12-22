@@ -151,6 +151,11 @@ func draw_dial():
 	dial.draw_circle(north,14,INK,true,-1,true)
 	dial.draw_string(NUM,north+Vector2(-5.7,6.2),"N",0,-1,19,PAPER)
 	var tri=PackedVector2Array([v+Vector2(0,-14),v+Vector2(10,10),v+Vector2(0,6),v+Vector2(-10,10)])
+	if game.session and game.session.d.destination!="":
+		var delta:Vector2=game.session.d.target-point
+		var pin:Vector2=v+Vector2(east.dot(delta),back.dot(delta)).limit_length(span*.88)*radius/span
+		dial.draw_circle(pin,9.,INK,true,-1.,true)
+		dial.draw_circle(pin,6.,MINT,true,-1.,true)
 	dial.draw_colored_polygon(tri,PAPER)
 	tri.append(tri[0])
 	dial.draw_polyline(tri,INK,2.3,true)
@@ -170,6 +175,7 @@ func _draw():
 	txt(Vector2(184,h-22),map_text,CN,19,PAPER,1,false)
 	draw_circle(base,119.,Color(0,0,0,.21),true,-1,true)
 	draw_circle(base,113.,GLASS,true,-1,true)
+	if game.session and game.session.phone_open():return
 	var climate=game.climate
 	if climate:
 		var mins:=floori(climate.hour*60.+.00001)%1440
@@ -196,7 +202,7 @@ func _draw():
 	box(Vector2(slot-pilot_width,107),Vector2(pilot_width,35),GLASS,16)
 	txt(Vector2(slot-15,131),pilot,CN,18,MINT,2,false)
 	if game.folio.journal.unread:draw_circle(Vector2(edge-5,111),4.5,SUN)
-	if game.folio.journal.unread and game.folio.journal.pages.is_empty() and game.clock<15.:
+	if not game.session and game.folio.journal.unread and game.folio.journal.pages.is_empty() and game.clock<15.:
 		var fade=smoothstep(2.,2.6,game.clock)*(1.-smoothstep(13.,15.,game.clock))
 		var corner=Vector2(right-268.,160.-(1.-fade)*9.)
 		box(corner,Vector2(274,68),Color(GLASS,fade*.81),10)
@@ -217,9 +223,10 @@ func _draw():
 		var py=h-100.+12.*(1.-opacity)
 		txt(Vector2(right,py),loc[3],SCRIPT,67,Color(PAPER,opacity),2)
 		txt(Vector2(right,py+44.),"吉林大学    /    "+loc[2],CN,24,Color(SUN,opacity),2)
-	if game.doorway!="" and game.mode=="walk":
+	var context:bool=game.session!=null and not game.session.actions.is_empty()
+	if not context and game.doorway!="" and game.mode=="walk":
 		draw_action(Vector2(w*.5,h-156.),"进入"+game.doorway,false)
-	elif game.near:
+	elif not context and game.near:
 		var s=game.near
 		var target=s.pos()+Vector3.UP*(1.31 if s.is_bike else 1.09)
 		if not game.cam.is_position_behind(target):
@@ -232,7 +239,7 @@ func _draw():
 	if game.mode=="scan":scan_card(w,h,game.phase)
 	var tip=""
 	if game.message_time>0:tip=game.message
-	elif game.mode=="walk" and not game.near and game.greet_ready:
+	elif not context and game.mode=="walk" and not game.near and game.greet_ready:
 		tip=Bindings.label("interact")+"    向天鹅打招呼"
 	elif game.mode=="sit" and game.phase>=.97:tip=Bindings.label("interact")+"    起身"
 	elif game.mode=="approach":tip=Bindings.label("interact")+"    取消"

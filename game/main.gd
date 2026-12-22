@@ -3,6 +3,8 @@ extends Node3D
 signal entering(title:String)
 const Doors=preload("res://interiors/doors.gd")
 var doorway:=""
+var session
+var trip
 const Bindings=preload("res://ui/bindings.gd")
 const Stops = preload("res://street/stops.gd")
 const HOME := Vector3(15.8,0,-86.3)
@@ -204,8 +206,14 @@ func inform(msg:String):
 
 func _physics_process(dt):
 	if not ready_to_play or waiting_for_intro or atlas.visible or photo.active or folio.visible:return
+	if session and session.phone_open():
+		message_time=maxf(0.,message_time-dt)
+		extras.update_local(dt,avatar.position,town)
+		session.tick(dt)
+		return
 	clock+=dt
 	if flight.active:
+		if session:session.tick(dt)
 		message_time=maxf(0.,message_time-dt)
 		if not headless_test and (not get_window().has_focus() or Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED):
 			flight.hover()
@@ -260,6 +268,7 @@ func _physics_process(dt):
 				avatar.position=selected.onto()
 				resume_walk()
 	update_pose(dt)
+	if session and not waiting_for_intro:session.tick(dt)
 	tracks.record(town,avatar.position,heading,gait,mode)
 	follow(dt)
 	trees.update_view(cam.position)
@@ -342,6 +351,9 @@ func interact():
 			return
 		entering.emit(doorway)
 	elif mode=="walk" and near:
+		if session and session.d.box=="hand":
+			session.say("请先将音箱装筐或放下")
+			return
 		route=plan_path(near)
 		if route.is_empty():
 			inform("请靠近单车左侧" if near.is_bike else "请移动到长椅前方")
@@ -421,7 +433,9 @@ func advance(dt:float)->float:
 func ride(input:Vector2,dt:float):
 	var throttle=-input.y
 	if stopping or Bindings.held("brake"):speed=move_toward(speed,0.,7.3*dt)
-	elif throttle>.0:speed=move_toward(speed,9.7,dt*(3.4-speed*.123))
+	elif throttle>.0:
+		var loaded:bool=trip!=null and trip.loaded()
+		speed=move_toward(speed,7.8 if loaded else 9.7,dt*((2.9 if loaded else 3.4)-speed*.123))
 	elif throttle<.0:speed=move_toward(speed,-1.6,(6.2 if speed>.08 else 1.55)*dt)
 	else:speed=move_toward(speed,0.,dt*(.46+speed*speed*.009))
 	var max_angle=lerpf(.64,.156,smoothstep(.75,9.9,absf(speed)))
