@@ -18,4 +18,4 @@
 
 十处内景根据可核对的实拍分别建模。尺寸、家具数量和部分窗外方向为估计。进门直接加载对应区域，暂未开放完整楼层和楼间通道。
 
-[十处实机图和检查记录](https://github.com/ZhangKX5522/JLU-Summer-Game/blob/v3.0.0/references/review30.md) · [完整操作说明](https://github.com/ZhangKX5522/JLU-Summer-Game/blob/v3.0.0/README.md#控制) · [Blender 室内工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/docs/Revision30.md)
+[十处实机图和检查记录](https://github.com/ZhangKX5522/JLU-Summer-Game/blob/v3.0.0/references/review30.md) · [完整操作说明](https://github.com/ZhangKX5522/JLU-Summer-Game/blob/v3.0.0/README.md#控制) · [Blender 室内工程](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/c363f116b77b028f8df0d4bace164c045bcfd1bf/docs/Revision30.md)

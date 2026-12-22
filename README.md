@@ -20,7 +20,7 @@
 
 本次开放三座图书馆、两座餐厅和五栋教学楼中有实拍依据的局部空间。十处内景分别加载，时间和天气跟随校园。回到室外可以继续骑行、摄影、查看手册和使用无人机。
 
-[十处内景的正反视角与十轮检查](references/review30.md) · [3.0 发行说明](references/release-3.0.md) · [Blender 工程与建模依据](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/docs/Revision30.md)
+[十处内景的正反视角与十轮检查](references/review30.md) · [3.0 发行说明](references/release-3.0.md) · [Blender 工程与建模依据](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/c363f116b77b028f8df0d4bace164c045bcfd1bf/docs/Revision30.md)
 
 ## 2.8 御风
 

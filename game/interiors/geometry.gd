@@ -1,7 +1,7 @@
 extends Node3D
 ## Binary counterpart of source/interiors/rooms.py. One file per room, one
 ## draw batch per material and primitive profile, no campus mesh dependencies.
-const FINISHES=["paint","wood","metal","tile","glow","cloth","glass"]
+const FINISHES=["paint","wood","metal","tile","glow","cloth","glass","seal"]
 const CN=preload("res://ui/han.ttf")
 var data:Dictionary
 var _bytes:PackedByteArray
@@ -61,7 +61,9 @@ func _ready():
 
 func _batch(surface:String,sides:int,buffer:PackedFloat32Array):
 	var mesh:PrimitiveMesh
-	if sides==0:
+	if surface=="seal":
+		mesh=QuadMesh.new()
+	elif sides==0:
 		mesh=BoxMesh.new()
 	else:
 		var cylinder:=CylinderMesh.new()
@@ -77,7 +79,15 @@ func _batch(surface:String,sides:int,buffer:PackedFloat32Array):
 	mm.instance_count=buffer.size()/16
 	mm.buffer=buffer
 	node.multimesh=mm
-	if surface=="glass":
+	if surface=="seal":
+		# A single mipmapped mask serves both the pale wall inlays and dark
+		# ink on fabric. Keep this resource out of rooms without an emblem.
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("res://interiors/seal.gdshader")
+		ink.set_shader_parameter("emblem",load("res://interiors/jlu-seal.svg"))
+		mesh.material=ink
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif surface=="glass":
 		var pane:=StandardMaterial3D.new()
 		pane.vertex_color_use_as_albedo=true
 		pane.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA

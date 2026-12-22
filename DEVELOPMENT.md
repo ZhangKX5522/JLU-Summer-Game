@@ -36,7 +36,7 @@
 
 ## 3.0 室内建模与检查
 
-[十处内景、照片依据和实机对照](references/review30.md) · [同版 Blender 源文件](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/source/interiors)
+[十处内景、照片依据和实机对照](references/review30.md) · [同版 Blender 源文件](https://github.com/ZhangKX5522/JLU-Campus-Blender/tree/c363f116b77b028f8df0d4bace164c045bcfd1bf/source/interiors)
 
 入口表位于 `game/interiors/doors.gd`。坐标顺序为校园 X、−Z，后接门前朝向、室内朝向和窗外地面至室内基准面的估算高差。地图「室内」和步行检测读取同一张表。门前需同时通过水平范围、地面高差和视线检查。切换由 `game/ui/arrival.gd` 驱动，切换遮挡期间验证房间数据，通过后释放室外场景。返回时重新载入校园并验证落点。除必要的数值、设置、单车变换和摄影机位草稿外，不保留室外节点。
 
@@ -49,7 +49,7 @@ python3 ../JLU-Campus-Blender/source/interiors/rooms.py game/interiors
 python3 tools/garden30.py
 ```
 
-新增中文标注时，准备 `qa/noto.ttf` 和 fontTools，执行 `python3 tools/subset.py` 再重建 Blender 工程。不要直接修改二进制模型。[Blender 重建和逐顶点校验](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/30325a2ac1398f510e33fdfb5ccd4fa2846036a8/docs/Revision30.md)
+新增中文标注时，准备 `qa/noto.ttf` 和 fontTools，执行 `python3 tools/subset.py` 再重建 Blender 工程。不要直接修改二进制模型。[Blender 重建和逐顶点校验](https://github.com/ZhangKX5522/JLU-Campus-Blender/blob/c363f116b77b028f8df0d4bace164c045bcfd1bf/docs/Revision30.md)
 
 以下命令只检查入口和内景。首次运行先导入资源，图形检查输出到 `qa/v30/`。`views30.gd` 的参数依次是输出子目录、从零开始的机位编号或 all、小时、季节、天气，可继续追加房间名与 hud。季节从春到冬为 0 至 3，晴、雨、雪为 0 至 2。`visit30.gd` 默认走完十处，可在末尾追加房间名指定路线，允许重复。
 
@@ -61,6 +61,8 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 "$G" --path game --windowed --resolution 256x144 --disable-render-loop --fixed-fps 60 --disable-vsync --audio-driver Dummy --script "$PWD/tools/views30.gd" -- --check final all 9.5 1 0
 "$G" --path game --windowed --resolution 960x540 --fixed-fps 60 --disable-vsync --audio-driver Dummy --script "$PWD/tools/visit30.gd" -- --check --menu-test dingxin central law hupan shenzi jingxin lisiguang yifu third cuiwen dingxin
 ```
+
+将上方截图命令的 `final all` 改为 `seal-close seals`，可按每枚校徽的实际法线和直径检查 12 个近景。校徽源文件是建模仓的 `source/interiors/jlu-seal.svg`。重建含有校徽的房间时，生成器把原始 SVG 同步到 `game/interiors/`。Godot 以 2048 × 2048 导入并生成多级纹理，运行时按材质选取浅色或蓝色。仅教室使用该纹理。
 
 ## 2.8 御风
 
