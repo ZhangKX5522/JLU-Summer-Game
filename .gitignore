@@ -36,6 +36,7 @@ __pycache__/
 .env
 .env.*
 export_credentials.cfg
+after-debug.key
 .vscode/
 .idea/
 Thumbs.db

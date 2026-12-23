@@ -6,6 +6,22 @@
 
 默认导出配置使用 Godot 官方模板。需要重新导出时，在编辑器中安装匹配版本的模板，选择 macOS 或 Windows Desktop。保留导出筛选器中的 *.jlu 与 *.txt。使用 macOS 命令行可从根目录执行 bash tools/release.sh 。如果 tools 文件夹里放有同版本 macos.zip 和 windows_release_x86_64.exe，它会优先使用这两份模板，结束后还原预设文件。仓库不附带官方模板和 Godot 编辑器。
 
+## 3.7 公开版与调试入口
+
+「校园漫游」在所有构建中开放。正式导出时，`tools/release.sh` 给两个平台的资源包加上 `campus_public` 标记，结束后还原预设。即使编辑器读取公开资源包，主菜单也会锁定「下课以后」。Release 可执行程序始终锁定此入口。
+
+只有维护者的 Debug 构建在当前用户持有匹配的本地授权文件时才开放「下课以后」。授权文件存放在 Godot 的用户目录，独立于存档、仓库和安装包。仓库只保留校验值。请勿提交或分发授权文件。此限制用于分发版本的功能控制，无法限制第三方修改开源代码后自行编译的版本。
+
+`game/ui/navigation.gd` 处理键盘、鼠标和页面跳转，`game/ui/arrival.gd` 在读取存档及启动游戏前复核权限。锁定时不会读取旧进度。暂停菜单保留原有四项。下文中「下课以后」的玩法与测试记录针对已授权调试环境。
+
+在游戏仓库根目录运行以下图形检查，预期值只用于断言。脚本用隔离存档验证菜单、漫游、暂停设置和返回标题。
+
+```sh
+godot --path game --max-fps 60 --script "$PWD/tools/gate37.gd" -- --check --menu-test --expect-locked
+```
+
+在已授权的本地调试环境中，将最后一个参数换成 `--expect-open`。复查发布包时，将 `--path game` 换成 `--main-pack` 和解压后的 PCK 路径，预期始终为 `--expect-locked`。
+
 ## 3.6 装备工坊
 
 武器模型、持握动作和表面材质见 `game/after/weapon_rig.gd` 和 `weapon_finish.gdshader`。输入与碰撞由 `weapons.gd` 处理，装备库存、巡检机和目击反应分别由 `armory.gd`、`repair_flight.gd`、`weapon_response.gd` 管理。旧存档首次读取时补齐装备数据。测试脚本、按键与十轮检查见[装备工坊](references/armory.md)。
@@ -120,9 +136,9 @@ done
 
 ### 双平台打包与发行
 
-在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_36.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.6.0/` 下按提交编号区分的目录。
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_37.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.7.0/` 下按提交编号区分的目录。
 
-正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_36.sh`。脚本使用 [3.6 发行说明](references/release-3.6.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_37.sh`。脚本使用 [3.7 发行说明](references/release-3.7.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 

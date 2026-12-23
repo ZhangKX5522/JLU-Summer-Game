@@ -39,7 +39,7 @@ func _ready():
 	add_child(layer)
 	menu=preload("res://ui/foyer.gd").new()
 	menu.prefs=prefs
-	menu.can_continue=Campaign.new().restore()
+	menu.can_continue=_has_campaign_save()
 	menu.accepted.connect(_activate)
 	menu.changed.connect(_apply)
 	layer.add_child(menu)
@@ -49,6 +49,9 @@ func _ready():
 	add_child(ambience)
 	ambience.play()
 	create_tween().tween_property(ambience,"volume_db",-21.,1.4)
+
+func _has_campaign_save()->bool:
+	return menu.after_allowed() and Campaign.new().restore()
 
 func _apply():
 	prefs.apply_to_window(get_window())
@@ -97,6 +100,7 @@ func _activate(action:String):
 			menu.after=false
 			_load_campus()
 		"continue_after","after_sun","after_rain","after_wheels","after_life":
+			if not menu.after_allowed():return
 			session=Campaign.new()
 			if action=="continue_after":
 				if not session.restore():
@@ -128,7 +132,7 @@ func _title():
 	game=null
 	room=null
 	menu.destination=""
-	menu.open_title(Campaign.new().restore())
+	menu.open_title(_has_campaign_save())
 	await get_tree().process_frame
 	get_tree().paused=false
 	if closing:return

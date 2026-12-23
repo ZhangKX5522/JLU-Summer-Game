@@ -3,6 +3,8 @@ extends Control
 signal accepted(action:String)
 signal changed
 const Keys=preload("res://ui/bindings.gd")
+const OWNER_FILE:="user://owner/after-debug.key"
+const OWNER_DIGEST:="0f6caaa9eac2bc70c61f7770a1d9d6b288991de71684f90b36096d582da95095"
 const KEY_ROWS:=8
 const FIELD:=Rect2(0,0,1920,1080)
 const BACK:=Rect2(126,79,157,55)
@@ -30,10 +32,22 @@ var after:=false
 var can_continue:=false
 var launch:="start"
 var confirmation:=""
+var _after_allowed:=_owner_debug()
+
+static func _owner_debug()->bool:
+	# A public PCK also stays locked when loaded with the editor binary.
+	if not OS.is_debug_build() or OS.has_feature("campus_public"):return false
+	return FileAccess.file_exists(OWNER_FILE) and FileAccess.get_sha256(OWNER_FILE)==OWNER_DIGEST
+
+func after_allowed()->bool:
+	return _after_allowed
+
+func locked()->bool:
+	return page=="home" and not paused and not _after_allowed
 
 func open_title(saved:bool):
 	cancel_listen()
-	can_continue=saved
+	can_continue=_after_allowed and saved
 	after=false
 	paused=false
 	page="home"
@@ -73,6 +87,7 @@ func _process(delta:float):
 	queue_redraw()
 
 func to_page(dest:String):
+	if dest=="after" and not _after_allowed:return
 	cancel_listen()
 	notice_time=0.
 	next=dest
@@ -111,7 +126,12 @@ func count()->int:
 	return 0
 
 func choose(i:int):
-	focus=posmod(i,count())
+	var row:=posmod(i,count())
+	if locked():
+		if row==1:row=0 if i<focus else 2
+		# Don't animate the highlight through the disabled second row.
+		if (row==0)!=(focus==0):active_y=float(row)
+	focus=row
 
 func message(text:String):
 	notice_time=2.7
@@ -137,6 +157,7 @@ func confirm(action:="exit"):
 	to_page("confirm")
 
 func play(action:String):
+	if action!="start" and not _after_allowed:return
 	after=action!="start"
 	launch=action
 	accepted.emit(action)
@@ -155,6 +176,7 @@ func adjust(step:int):
 func activate():
 	match page:
 		"home":
+			if focus==1 and locked():return
 			if focus==0:
 				if paused:accepted.emit("resume")
 				else:play("start")
@@ -163,6 +185,7 @@ func activate():
 			elif focus==3:confirm()
 			else:to_page("options")
 		"after":
+			if not _after_allowed:return
 			var action:=after_choice(focus)
 			if can_continue and action!="continue_after":confirm(action)
 			else:play(action)
@@ -244,6 +267,7 @@ func handle(event):
 				return
 	for i in count():
 		if not rect_for(i).has_point(p):continue
+		if i==1 and locked():return
 		choose(i)
 		if not hit:return
 		if page=="options" and p.x>=685:adjust(-1 if p.x<884 else 1)

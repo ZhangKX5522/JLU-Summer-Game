@@ -12,6 +12,13 @@ python3 - <<'PY'
 import pathlib,re
 p=pathlib.Path('game/export_presets.cfg')
 text=p.read_text()
+# Mark the distributed data as public even under a debug host. The
+# original presets are restored on exit for ordinary editor/debug use.
+def mark_public(match):
+    tags=[tag for tag in match[1].split(',') if tag]
+    if 'campus_public' not in tags:tags.append('campus_public')
+    return 'custom_features="'+','.join(tags)+'"'
+text=re.sub(r'^custom_features="([^"]*)"',mark_public,text,flags=re.MULTILINE)
 parts=text.split('[preset.1]')
 for idx,path in enumerate([pathlib.Path('tools/macos.zip'),pathlib.Path('tools/windows_release_x86_64.exe')]):
  if path.is_file():parts[idx]=re.sub(r'custom_template/(debug|release)=".*?"',lambda m:'custom_template/'+m[1]+'="'+str(path.resolve())+'"',parts[idx])

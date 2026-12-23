@@ -16,9 +16,9 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '3.6.0'
+VERSION = '3.7.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 装备工坊'
+TITLE = f'JLU Campus {TAG} ｜ 校园漫游'
 NOTES = Path(f'references/release-{VERSION.rsplit(".", 1)[0]}.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'
@@ -91,25 +91,7 @@ def player_guide(mac):
 
 这是一款以吉林大学中心校区为原型的单人离线校园游戏。
 
-装备工坊
-从「下课以后」选择「校园圈 · 鼎新楼」，或继续原有存档。室外步行时按住 Q 选择装备，松开确认。
-按住 Q 时点左键可以检视模型，移动鼠标旋转，滚轮缩放，右键返回。未解锁的装备也能检视。
-1 彩弹手枪，2 AK-47 步枪，3 狙击步枪，4 钝刃训练刀，0 收起。左键使用，右键瞄准，R 装填。
-狙击步枪开镜时用滚轮切换 2、4、8 倍。两款步枪在市集购买，按 Tab → C → 随身 → 武器 → 找店标路。
-在摊位旁按 F 切到「装备工坊」，按 E 进入。接下检修委托，用彩弹标记三架巡检机，出现红线时横移。
-装备均为非致命道具。惊扰行人可能引起警戒，请按提示停步道歉、登记。
-
-下课以后
-从「校园圈」出发，在鼎新楼和迟夏交谈，接下拍摄委托。按 P 进入相机，保存一张能认出鼎新楼的照片。
-按 Tab 打开手机，C 进入校园圈。可投稿、找车、联系朋友或查看委托。M 打开地图后按 C 切换图层。
-走到摊位前按 F 切换操作，按 E 确认。可以送书、修东西、帮人寻物或做采访。路上也可以向同学问路。
-按住 Shift 跑步，空手时按空格短跳。走慢或停步可以恢复体力。停车归还后，车辆会在车位上充电。
-从「轮上校园」出发，走到日新楼接力站按 E 领物。靠近器材车装车，按 F 切换操作，按 E 登记和驾驶。
-去莘子园取水，停稳下车，卸下物资，步行送到中心运动场的同一个角门。车道上注意来车与行人。
-如果有人目击未登记用车或碰撞，留意警戒提示。停下说明情况后，还要补办或归还借用的物品。
-Tab 打开手机，按 Q 在「赛前补给」与「清湖七点见」之间切换。上下选择，Enter 确认，左右查看消息。
-从湖畔餐厅出发还可以筹备首映、参加单车计时或拍摄。M 在该模式下只标记目的地。
-此模式独立自动保存。已有进度请选择继续游戏，另选起点会在确认后覆盖进度。
+在主菜单选择「校园漫游」，按 Enter 或单击进入。「下课以后」在本版暂未开放，已有进度保留。
 
 校园漫游
 WASD 移动，按住 Shift 跑步。鼠标环视，滚轮缩放。
@@ -217,6 +199,17 @@ def inspect_build(dist, scratch, logs):
     print('检查解压后的 macOS 应用及 Windows PCK…')
     boot(logs / 'mac.log', executable, '--headless')
     boot(logs / 'windows.log', GODOT, '--headless', '--main-pack', win / 'JLU.pck')
+    print('核对两个发行包的主菜单锁定状态…')
+    mac_pack = mac / 'Contents/Resources' / (info['CFBundleExecutable'] + '.pck')
+    for platform, pack in (('mac', mac_pack), ('windows', win / 'JLU.pck')):
+        log = logs / (platform + '-menu.log')
+        with log.open('w') as output:
+            result = sp.run([GODOT, '--headless', '--main-pack', pack,
+                             '--script', ROOT / 'tools/gate37.gd', '--', '--check', '--verify-public'],
+                            stdout=output, stderr=sp.STDOUT, timeout=60)
+        content = log.read_text(errors='replace')
+        require(result.returncode == 0 and 'GATE37 public menu locked' in content and 'ERROR:' not in content,
+                f'公开版主菜单锁定检查未通过，请检查 {log}')
 
 
 def build(dist, sha, source, build_only):

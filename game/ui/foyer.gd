@@ -134,6 +134,15 @@ func logo():
 	rule(435,437,486,Color(GOLD,.68),1.35)
 	label("中心校区",508,445,22,WARM)
 
+func _locked_episode(y:float):
+	var muted:=Color("b9c3c9c9")
+	label("下课以后",170,y,33,muted)
+	var at:=Vector2(349,y-10.)
+	draw_arc(at+Vector2(0,-3),6,PI,TAU,16,tint(muted),2.5,true)
+	draw_rect(Rect2(at+Vector2(-9,-3),Vector2(18,14)),tint(muted),false,2.,true)
+	draw_circle(at+Vector2(0,4),1.8,tint(muted),true,-1.,true)
+	label("暂未开放",370,y-2,21,muted)
+
 func home():
 	if paused:
 		track("JILIN UNIVERSITY",149,222,24,7.,GOLD)
@@ -149,8 +158,11 @@ func home():
 	for i in actions.size():
 		var weight:=maxf(0.,1.-absf(i-active_y))
 		var y:=rect_for(i).get_center().y+12.
+		if i==1 and locked():
+			_locked_episode(y)
+			continue
 		label(actions[i],170.+weight*18.,y,33,SOFT.lerp(GOLD,weight))
-		if not paused and i==1:track("STORY",343,y-3,19,3.,JADE)
+		if not paused and i==1:track("DEBUG",343,y-3,19,3.,JADE)
 	chevron(Vector2(445,cy),1.,GOLD)
 	if notice_time>0.:
 		label(notice,151,858,24,GOLD)
