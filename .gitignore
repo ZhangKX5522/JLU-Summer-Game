@@ -13,8 +13,6 @@ __pycache__/
 !/tools/**/*.md
 !/tools/**/project.godot
 !/tools/**/.gdignore
-!/tools/nature/trees.raw
-!/tools/typeface/MaShanZheng-Regular.ttf
 /tools/py/
 **/.godot/
 
@@ -40,3 +38,4 @@ after-debug.key
 .vscode/
 .idea/
 Thumbs.db
+/.openidea/
