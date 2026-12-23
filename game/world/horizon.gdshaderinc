@@ -6,6 +6,11 @@ global uniform vec4 campus_sun;
 global uniform vec4 campus_air;
 global uniform vec4 campus_sky;
 global uniform vec4 campus_season;
+// Each capture has four cardinal faces. Pack two captures across so
+// the 512px probes also fit devices with an 8192px texture limit.
+vec2 probe_uv(float row,float face,vec2 tile){
+ return (tile+vec2(face+4.*mod(row,2.),floor(row*.5)))/vec2(8.,10.);
+}
 // Match the baked shoreline/streets to the current illuminant. The captured
 // silhouette is retained, but the sunset in the top of each probe is removed.
 vec3 adapt_probe(vec3 c){

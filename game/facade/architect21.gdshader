@@ -38,7 +38,7 @@ vec3 entrance_reflection(vec3 ray) {
 	float horizontal = z_face ? -ray.x/(ray.z+.00001) : ray.z/(ray.x+.00001);
 	float vertical = -ray.y / max(.001,max(abs(ray.x),abs(ray.z)));
 	vec2 tile = clamp(.5 + .5*vec2(horizontal,vertical),vec2(.015),vec2(.985));
-	vec3 photo = textureLod(reflected_campus,(tile+vec2(side,row))/vec2(4.,16.),1.4).rgb;
+	vec3 photo = textureLod(reflected_campus,probe_uv(row,side,tile),1.4).rgb;
 	float zenith = smoothstep(.088,.41,ray.y);
 	vec3 sky = min(evening(ray,4.), vec3(1.9));
 	// Keep the canopy and architectural silhouette. Correct the strong

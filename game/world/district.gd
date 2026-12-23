@@ -84,7 +84,10 @@ func _ready():
 	city.set_shader_parameter("t_brick",preload("res://world/brick_wall_001_Diffuse.jpg"))
 	city.set_shader_parameter("inscription",preload("res://world/insc.jpg"))
 	city.set_shader_parameter("school_ink",preload("res://world/school_ink.png"))
-	city.set_shader_parameter("shade",preload("res://world/shade.png"))
+	var blocked=FileAccess.get_file_as_bytes("res://world/skylight.jlu").decompress(3072*2048*4,FileAccess.COMPRESSION_ZSTD)
+	var field=Image.create_from_data(3072,2048,false,Image.FORMAT_RGBA8,blocked)
+	field.generate_mipmaps()
+	city.set_shader_parameter("sky_obstruction",ImageTexture.create_from_image(field))
 	city.set_shader_parameter("asphalt_n",preload("res://world/road_normal.png"))
 	city.set_shader_parameter("brick_n",preload("res://world/masonry_normal.png"))
 	city.set_shader_parameter("slabs_n",preload("res://world/paving_normal.png"))
@@ -235,10 +238,17 @@ func setup_light():
 	env.tonemap_exposure=.895
 	env.tonemap_white=6.9
 	env.ssao_enabled=true
-	env.ssao_radius=1.45
-	env.ssao_intensity=3.14
-	env.ssao_power=1.62
-	env.ssao_detail=.62
+	# Short contacts, local diffuse bounce, and the long-range roof field
+	# cover different distances. Keep AO off the direct solar disk.
+	env.ssao_radius=.87
+	env.ssao_intensity=2.26
+	env.ssao_power=1.41
+	env.ssao_detail=.76
+	env.ssil_enabled=true
+	env.ssil_radius=2.75
+	env.ssil_intensity=.79
+	env.ssil_sharpness=.82
+	env.ssil_normal_rejection=1.1
 	env.ssr_enabled=true
 	env.ssr_max_steps=48
 	env.ssr_depth_tolerance=.51
@@ -253,19 +263,23 @@ func setup_light():
 	env.glow_hdr_threshold=1.21
 	env.glow_bloom=.039
 	env.adjustment_enabled=true
-	env.adjustment_saturation=1.047
-	env.adjustment_contrast=1.032
+	env.adjustment_saturation=1.009
+	env.adjustment_contrast=1.046
 	world.environment=env
 	add_child(world)
 	sun.light_color=Color("ffca80")
 	sun.light_energy=2.64
 	sun.shadow_enabled=true
-	sun.shadow_bias=.036
-	sun.shadow_normal_bias=.84
-	sun.directional_shadow_max_distance=158.
+	sun.shadow_bias=.027
+	sun.shadow_normal_bias=.63
+	# Keep high-resolution near cascades. Fade the last split near the
+	# distant foliage switch, where the roof and canopy fields take over.
+	sun.directional_shadow_max_distance=126.
 	sun.directional_shadow_blend_splits=true
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1=.149
-	sun.light_angular_distance=.88
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_split_1=.105
+	sun.directional_shadow_split_2=.258
+	sun.directional_shadow_split_3=.537
+	sun.light_angular_distance=.54
 	add_child(sun)
 	sun.look_at(-SUN_DIR,Vector3.UP)

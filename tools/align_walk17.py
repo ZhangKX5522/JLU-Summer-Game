@@ -12,6 +12,7 @@ def apply(root):
     branches=[]
     extras=[]
     levels=[]
+    low=[]
     for ob in bpy.context.scene.objects:
         if ob.type!='MESH' or ob.name.startswith(('校园路网 · 变宽','树 ·','草叶','校园人物','长椅','篮球 ·','足球 ·')):continue
         m=ob.data
@@ -33,8 +34,19 @@ def apply(root):
             if np.ptp(p[:,2])>.0001:continue
             if (surf.startswith(('柏油','沥青路')) and f.area>10) or surf.startswith('北清湖 · 横铺防腐木'):
                 attached.append(p[:,:2].tolist())
+            # Thin legacy flagstones are below the general clipping band.
+            # Only the edges near physical walks are retained by paving38.
+            if (.010<z[i]<.028 and f.area>.08 and f.normal.z>.88
+                    and surf.startswith(('火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','陶土铺装'))
+                    and not ob.name.startswith(('西北门','中心运动场','明志路','外围 · ','硅谷大街','清湖桥'))):
+                low.append((ob.name,int(i),round(float(z[i]),5),p[:,:2].tolist()))
             if z[i]<.028 or f.area<.004 or z[i]>.205:continue
             if not surf.startswith(('火烧花岗岩','红陶步道','东区步道','学院步道','广场 ·','五月花 · 红色石材','门墙 · 砂岩接缝','北门 · 暖灰花岗岩','陶土铺装','修剪的草地','草甸','灰石压顶','鼎新南广场','法学楼 · 铺','逸夫 · 铺')):continue
+            # The two 4 x 94 m gate walks extend into the new cross streets.
+            # Trim only their top slabs. Keep pillars and the island intact.
+            if (ob.name.startswith('西北门 · 硅谷大街') and surf.startswith('红陶步道')
+                    and .083<z[i]<.085 and abs(f.area-376.)<.05):
+                extras.append((ob.name,int(i),p[:,:2].tolist()))
             # Exclude foundations, stair faces and the original gate island.
             if ob.name.startswith(('西北门','明志路 · 球场石阶','中心图书馆 · 北侧')):continue
             if (ob.name.startswith(('南苑 · 组团','南苑 · 南排连院'))
@@ -55,6 +67,7 @@ def apply(root):
                 if mate.name.startswith('红陶步道') or (ob.name.endswith(' · 门廊')
                         and mate.name.startswith('火烧花岗岩')):
                     m.materials[slot]=grey
+    (q/'edges38.json').write_text(json.dumps(low))
     (q/'levels27.json').write_text(json.dumps(levels))
     (q/'patios26.json').write_text(json.dumps(branches))
     (q/'aprons17.json').write_text(json.dumps([attached,extras]))
@@ -82,6 +95,9 @@ def apply(root):
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()
+    cap=Batch('校园路网 · 变宽沥青路端部接缝')
+    for tri in json.loads((q/'caps38.json').read_text()):cap.face(tri,asphalt)
+    cap.finish()
     courts(q,grey)
     import nanyuan27
     nanyuan27.planting_mesh()

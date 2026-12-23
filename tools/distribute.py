@@ -16,9 +16,9 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'ZhangKX5522/JLU-Summer-Game'
 URL = 'https://github.com/' + REPO
-VERSION = '3.7.0'
+VERSION = '3.8.0'
 TAG = 'v' + VERSION
-TITLE = f'JLU Campus {TAG} ｜ 校园漫游'
+TITLE = f'JLU Campus {TAG} ｜ 校园街景与光影'
 NOTES = Path(f'references/release-{VERSION.rsplit(".", 1)[0]}.md')
 WIN, MAC = 'JLU-Windows-x64.zip', 'JLU-macOS.zip'
 SUMS = 'SHA256SUMS.txt'

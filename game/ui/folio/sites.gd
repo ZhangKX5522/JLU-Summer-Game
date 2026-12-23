@@ -21,7 +21,7 @@ const PLACES=[
 	["16-yifu.jpg","逸夫教学楼","院子里，脚步声有一层回音。",Vector3(-889,8,-799),Vector3(9,7.,19),0.],
 	["17-lab.jpg","麦克德尔米德实验室","想把这座小尖顶画在书角。",Vector3(-877,11,-714),Vector3(18,10.,16),0.],
 	["18-mayaxis.jpg","五月花广场","花坛围成一个圆。",Vector3(-1067.8,.37,-1023.84),Vector3(15,.29,15),0.],
-	["19-honghu.jpg","鸿鹄餐厅","门楣下，说好了明天还在这里见。",Vector3(-474.5,5,-711.1),Vector3(3,4.5,13),0.],
+	["19-honghu.jpg","鸿鹄餐厅","门楣下，说好了明天还在这里见。",Vector3(-464.9,5,-688.94),Vector3(10.8,4.5,3),-.164],
 	["20-bridgeside.jpg","清湖桥","桥这么短，走到对岸却花了整个下午。",Vector3(61.,1.26,-643.5),Vector3(9,.99,2.),0.]
 ]
 # Only revealed after a successful exposure. Optional, outside the ending.

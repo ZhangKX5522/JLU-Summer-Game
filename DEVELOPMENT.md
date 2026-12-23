@@ -6,7 +6,11 @@
 
 默认导出配置使用 Godot 官方模板。需要重新导出时，在编辑器中安装匹配版本的模板，选择 macOS 或 Windows Desktop。保留导出筛选器中的 *.jlu 与 *.txt。使用 macOS 命令行可从根目录执行 bash tools/release.sh 。如果 tools 文件夹里放有同版本 macos.zip 和 windows_release_x86_64.exe，它会优先使用这两份模板，结束后还原预设文件。仓库不附带官方模板和 Godot 编辑器。
 
-## 3.7 公开版与调试入口
+## 3.8 外景
+
+餐厅、路口和窗扇共用 `tools/scene17.py`。参见[门向依据](references/dining38.md)、[铺装材质](references/materials38.md)和[复查记录](references/review38.md)。跨仓重建须先运行游戏端离线烘焙，再把 `qa/aligned-trees.raw` 复制到建模仓的 `assets/trees17.raw`，运行建模仓 `tools/rebuild38.py`。保留 3.0 室内工程。
+
+## 3.8 公开版与调试入口
 
 「校园漫游」在所有构建中开放。正式导出时，`tools/release.sh` 给两个平台的资源包加上 `campus_public` 标记，结束后还原预设。即使编辑器读取公开资源包，主菜单也会锁定「下课以后」。Release 可执行程序始终锁定此入口。
 
@@ -136,9 +140,9 @@ done
 
 ### 双平台打包与发行
 
-在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_37.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.7.0/` 下按提交编号区分的目录。
+在 macOS 上使用 Git、Python 3、Godot 4.7.2 及匹配的导出模板。可用 `JLU_TEMPLATES` 指定存放 `macos.zip` 和 `windows_release_x86_64.exe` 的目录。工作区和暂存区干净时，运行 `bash tools/publish_38.sh --build-only` 从当前提交离线打包并解压核验。产物存入 `build/GitHub-v3.8.0/` 下按提交编号区分的目录。
 
-正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_37.sh`。脚本使用 [3.7 发行说明](references/release-3.7.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
+正式发行由维护者手动执行。确认本地 `master` 已推送到公开仓库、工作区干净并登录 GitHub CLI 后，在游戏仓库根目录运行 `bash tools/publish_38.sh`。脚本使用 [3.8 发行说明](references/release-3.8.md)，检查远端分支、标签和草稿，核验 Windows、macOS 两份应用包和校验文件后公开发行版。
 
 ## 2.6 林荫道、砖石地面和南苑入口
 
@@ -256,7 +260,7 @@ godot --path game --resolution 1920x1080 --fixed-fps 60 -s "$PWD/tools/review20.
 
 [照片与实机核对](references/review18.md)记录入口、湖石与材质来源。场景生成顺序由 `tools/scene17.py` 管理，`align_portals18.py`、`align_dorm18.py`、`align_garden18.py` 与 `align_fabric18.py` 在人行道裁切前执行。公寓楼名字形随模型导出，地图界面的中文用 `tools/subset.py` 生成。地图选点由稳定的编号和坐标关联，新增地标时追加到 `game/ui/atlas.gd` 的 NAMES，检查分类与默认朝向。缩放后被隐藏的点仍可从分类列表进入。
 
-图像资源位于 `game/world/materials/`，每组包括颜色、OpenGL 法线和粗糙度。Blender 端按同名材质使用同一批影像。离线反射工具用 16 个建筑机位与 3 个湖面机位采集四向视图，生成 `local_sky.jpg` 与 `waterline.jpg`。换过模型后按文末步骤重新烘焙。地图检查工具加 `--snapshot` 并在窗口模式下运行，会额外保存总览、宿舍、晏湖与清湖桥截图。
+图像资源位于 `game/world/materials/`，每组包括颜色、OpenGL 法线和粗糙度。Blender 端按同名材质使用同一批影像。离线反射工具用 20 个建筑机位与 3 个湖面机位采集四向视图，生成 `local_sky.jpg` 与 `waterline.jpg`。换过模型后按文末步骤重新烘焙。地图检查工具加 `--snapshot` 并在窗口模式下运行，会额外保存总览、宿舍、晏湖与清湖桥截图。
 
 ## 路面与楼梯
 
@@ -297,7 +301,7 @@ done
 本轮把夏日黄昏作为固定美术方向，地标与道路沿用原校园模型。太阳角度、云色、门廊五金、灯具、街道设施、草坡与植被分布均为画面设计，未逐项实地测绘。1.1 版的楼名与校名题字保留。没有增加玩法或修改角色控制。
 
 - 太阳仰角约 10.4°。天空、窗户、车漆和水面共用 world/horizon.gdshaderinc，将已有的 Evening Road 01 HDR 天空分成晴空、云影和向光云边。主光产生长阴影，树隙散射只在太阳位于视野内时按屏幕深度估算。光线方向与云的整体分布固定。
-- tools/reflections.gd 在 12 处建筑周围和清湖南北水域各拍摄四个方向，生成两张静态反射图。窗户按分区和视线校正视差，部分高层窗扇模拟灯光和室内遮挡。湖面以近似椭圆岸线校正倒影，叠加动态水波、太阳闪光与屏幕空间反射。非实时镜面，远景、个别角度和移动物体的倒影仍可能有偏差。
+- tools/reflections.gd 在 20 处建筑周围和 3 处水域各拍摄四个方向，生成两张静态反射图。窗户按分区和视线校正视差，部分高层窗扇模拟灯光和室内遮挡。湖面以近似椭圆岸线校正倒影，叠加动态水波、太阳闪光与屏幕空间反射。非实时镜面，远景、个别角度和移动物体的倒影仍可能有偏差。
 - game/facade 增加 11 份分级网格，覆盖鼎新楼、敬信楼及东区 14 处门厅。13 处门前铺装在 tools/landforms.py 同步限草。game/heritage 依据路网补充约 28.23 公里的路缘和铺地边界、793 处排水篦与 468 处检查井盖。旧版停车位、座椅和行走边界保留。
 - 原有 6,590 棵树增加偏转、冠幅变化、叶缘透光与根部苔色，保留原来的距离过渡。清湖替换旧三角形芦苇，按原岸线布置 2,506 组风动苇丛。tools/riprap.py 圆润岸石棱角，表层叠加湿痕和苔色。
 - 风动草叶由三圈网格覆盖约 9、21、40 米，另有一层小花。每层复用同一份实例缓冲，划分成 5 × 5 个独立可剔除区域。最近一层在完整覆盖区的名义密度从每平方米 15 / 0.228² ≈ 289 片增为 17 / 0.168² ≈ 602 片。基础长度从 8.2–20.4 厘米调整为 14.2–31.8 厘米。实际草高随成簇变化、风力、远近和修剪区域改变。
@@ -363,11 +367,13 @@ godot --path game --resolution 1920x1080 --script "$PWD/tools/details.gd" -- --c
 
 ## 可选的离线重建
 
-游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用截至 2.7 的场景校正。默认情况下，`tools/bake.sh` 将历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 解包到临时目录，避免重复施加地势和新增建筑。脚本结束后自动清理临时目录。下面的命令不改变航拍仓库的工作区。
+游戏仓库已包含可游玩的资源。修改底层场景时，使用 Blender 5.3.1、Python 3（NumPy、Pillow、Shapely 2.1 以上）、zstd 和 Godot 4.7.2。将完整的 JLU-Campus-Blender Git 仓库放在同级目录。当前航拍工程已应用截至 3.8 的场景校正。默认情况下，`tools/bake.sh` 将历史基底 [3dbeddd](https://github.com/ZhangKX5522/JLU-Campus-Blender/commit/3dbeddd928273eebe1508e1c208535146ab0057a) 解包到临时目录，避免重复施加地势和新增建筑。脚本结束后自动清理临时目录。下面的命令不改变航拍仓库的工作区。
 
 ```sh
 godot --headless --path game --import
 B="$(command -v blender)" G="$(command -v godot)" bash tools/bake.sh
+godot --headless --path game --import
+godot --path game --resolution 768x768 --disable-vsync --fixed-fps 60 --script "$PWD/tools/reflections.gd" -- --check
 godot --headless --path game --import
 ```
 

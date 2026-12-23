@@ -13,6 +13,16 @@ for x,_,z,sx,sz,sy,angle,species in trees:
  r=(u+i-1792-x)**2+(v+j-256+z)**2
  crown=.182*np.exp(-r/(.21+11*sx*sy))+.48*np.exp(-r/1.56)
  grid[j-10:j+11,i-10:i+11]+=crown
+# Undercarriage contact remains visible in overcast weather. Resolve the
+# footprint at 25 cm, then integrate into the metre-scale planting map.
+from PIL import Image, ImageDraw
+body=np.load('qa/cars38.npy')
+mask=Image.new('L',(3072*4,2048*4))
+brush=ImageDraw.Draw(mask)
+for triangle in np.rint((body+[1792.5,256.5])*4).astype(int):
+ brush.polygon(triangle.ravel().tolist(),fill=255)
+area=np.asarray(mask.resize((3072,2048),Image.Resampling.BOX),dtype='f')/255
+grid=np.maximum(grid,area*.59)
 shadow=(np.minimum(grid,.68)*255).astype('u1').tobytes()
 Path('game/world/crown.jlu').write_bytes(subprocess.check_output(['zstd','-q','-7','-c'],input=shadow))
 rng=np.random.default_rng(8412)

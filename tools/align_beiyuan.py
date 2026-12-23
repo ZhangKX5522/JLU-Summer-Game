@@ -83,11 +83,8 @@ def parking():
 
 def garden():
     b=Batch('北苑 · 透水步道与配楼花园')
-    # The red walk runs beside the service wing and links to the south road.
-    b.flat(-300.,252.5,.061,5.2,60.,paving)
-    b.flat(-300.,252.5,.066,4.74,60.,sidewalk)
-    b.flat(-294.5,232.1,.067,12.,2.36,paving)
-    b.flat(-288.5,232.14,.071,4.82,3.6,paving)
+    # The west entrance walk and its connections are laid out with the
+    # Jichuyuan parking aisle in dining38.
     b.flat(-274.52,193.81,.052,3.88,14.68,paving)
     b.flat(-300.3,193.81,.052,3.88,14.68,paving)
     b.flat(-286.8,199.35,.054,30.92,3.62,paving)

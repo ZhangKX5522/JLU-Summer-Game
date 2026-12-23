@@ -10,7 +10,7 @@ const PAY={"box":32,"tape":40,"fix":18,"letter":24,"photo":28}
 # Players can still compose their own shot anywhere the camera recognises it.
 const VIEWS={
 	1:Vector2(-1096,970),3:Vector2(-.75,105),8:Vector2(-1339,1114),10:Vector2(105,631),
-	11:Vector2(-841.6,584.9),13:Vector2(156.9,471.3),15:Vector2(-851.6,791.17),18:Vector2(-489,720)}
+	11:Vector2(-841.6,584.9),13:Vector2(156.9,471.3),15:Vector2(-851.6,791.17),18:Vector2(-466.84,677.01)}
 const PEOPLE=[
 	{"place":"鼎新楼","person":"迟夏","at":Vector2(9.5,114.25),"turn":0,
 		"kind":"photo","to":3,"title":"楼前的天光",

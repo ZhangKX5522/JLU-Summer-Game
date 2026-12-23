@@ -48,6 +48,8 @@ class Walking:
             m=width(15.55,44)&(d>1.)&(z<.86)
         elif name.startswith(('基础园餐厅','鸿鹄餐厅','翔远餐厅','鹏程餐厅')):
             m=width(11.22,9.02)&(d>.3)&(z<.37)
+            if name.startswith(('基础园餐厅','鸿鹄餐厅')):
+                m|=width(10.70,8.72,3.28,5.64)&(d>.3)&(z<.37)&mat('灰石压顶','灰白花岗岩')
         elif name.startswith(('匡亚明楼','王湘浩楼','吕振羽楼','东荣大厦','第三教学楼')):
             m=mat('匡亚明楼 ·')&(d>.3)&(d<1.)&(w>4)&(z<5.2)
             if name.startswith("匡亚明楼"):m|=width(19.4)&(abs(d-4.36)<.01)&(abs(z-5.15)<.01)

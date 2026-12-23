@@ -28,9 +28,13 @@ def run(q):
     # Coordinates of the actual meshed quad corners, including mitres.
     def clean(p):return sh.set_precision(Polygon(p).buffer(0),.001)
     road=unary_union([clean(l[2]) for l in layers])
+    import paving38
+    frame=unary_union([clean(l[3]) for l in layers])
+    red=unary_union([clean(l[3]) for l in layers if l[4]])
+    road,frame,red=paving38.ribbons(q,layers,road,frame,red,triangles)
     # The existing gate drive, courts with parked cars, stadium service
     # roads and the two off-campus boulevards cut openings in these walks.
-    apron=unary_union([clean(p) for p in attached]+[box(-27,-30,27,99),box(-30,98,30,111)])
+    apron=unary_union([clean(p) for p in attached]+[box(-28,-30,28,99),box(-30,99,30,111)])
     import yifu25, roads26
     # Reserve the Wang and Kuang openings for their existing paved landings.
     # Keep physical surfaces such as the Qing boardwalk separate.
@@ -38,13 +42,12 @@ def run(q):
     bays=yifu25.forecourt(road)
     apron=unary_union([apron,bays[0][0],bays[1][0]])
     (q/'yifu25.json').write_text(json.dumps([(kind,height,tri) for poly,kind,height in bays for tri in triangles(poly)]))
-    fixed=apron
+    fixed=apron.difference(unary_union([g for _,g,_ in paving38.gutter()]))
     apron=apron.union(mouths)
     gap=road.union(apron).buffer(.003,quad_segs=1,join_style='mitre')
-    pavement=unary_union([clean(l[3]) for l in layers]).difference(gap)
+    pavement=frame.difference(gap)
     # Pole openings at driveways stay level. Bevel/edging follows the bend.
     lip=road.buffer(.167,quad_segs=3).intersection(pavement)
-    red=unary_union([clean(l[3]) for l in layers if l[4]])
     walk=pavement.difference(lip)
     crossing=sh.STRtree([LineString(w) for w in walks])
     stations=[]
@@ -76,7 +79,7 @@ def run(q):
     faces=[]
     for i,kind in outputs:
         t=v[i:i+3].copy()
-        if kind==2:t[:,2]+=.0035
+        # Lip and riser share the exact edge, also at a lowered crossing.
         faces.append([kind,t.round(6).tolist()])
     for i in caps:
         a,b=v[i:i+2].tolist()
@@ -89,7 +92,8 @@ def run(q):
     records=[]
     zone=road.buffer(.004,quad_segs=1,join_style='mitre')
     import aprons27
-    levels,trims=joints27.legacy(q,edges,extras,zone,courts,fixed,aprons27.additions())
+    low=paving38.approaches(q,pavement,extras)
+    levels,trims=joints27.legacy(q,edges,extras,zone,courts,fixed,aprons27.additions()+paving38.additions(),low)
     sh.prepare(zone)
     for oid,idx,points in extras:
         poly=clean(points)

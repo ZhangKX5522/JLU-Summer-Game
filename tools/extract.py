@@ -26,7 +26,7 @@ lv24.apply(root)
 stadium24.apply(root)
 import align_central,align_ding17,align_law17,align_grade17,align_portals18
 (tmp/'palette.txt').write_text('\n'.join(x.name for x in bpy.data.materials if x.users))
-chunks=defaultdict(list);coll=[];mapdata=[]
+chunks=defaultdict(list);coll=[];mapdata=[];car_bodies=[]
 def params(m):
  s=m.name
  n=m.node_tree.nodes.get("Principled BSDF")
@@ -94,6 +94,9 @@ for ob in bpy.context.scene.objects:
   lo[:,1]=a[:,1]=-.6;hi[:,1]=b[:,1]=1.6
   coll.extend([np.stack([lo,hi,a],1),np.stack([hi,b,a],1)])
  y=vs[:,:,1];bot=y.min(1);top=y.max(1);cen=vs.mean(1)
+ # Project only static vehicle bodywork, excluding glass and animated traffic.
+ shell=(ids==20)&(bot<1.3)&(top>.32)&(area>.015)
+ if shell.any():car_bodies.append(vs[shell][:,:,[0,2]]*[1,-1])
  solid=(top>.37)&(bot<3.6)&(top-bot>.32)&(area>.018)&(abs(norm[:,1])<.72)&~np.isin(ids,[6,7,9,10,11,13,30])
  if name.startswith(('南清湖 · 清湖题石','晏湖 · 晏湖题石')):
   solid=(top>.03)&(area>.0000001)
@@ -182,6 +185,7 @@ for ob in bpy.context.scene.objects:
  # The small stones have their own smooth normals. Keep them in the
  # short-range detail pass and reserve curved subdivision for boulders.
  if gravel:special[:]=6
+ if name.startswith('公寓窗扇 · '):special[:]=6
  special[ids==23]=1
  cell=np.floor(cen[:,[0,2]]/112.).astype(int)
  windows+=reveals.panes(vs,norm,ids,bot,top,area,uv,mdata,cell,chunks)
@@ -209,6 +213,20 @@ for ob in bpy.context.scene.objects:
  rgb=np.clip(mdata[:,:3],.0001,1.)**(1/2.2)
  colors=np.column_stack([rgb,mdata[:,3]/255.]).astype('f')
  uv0=mdata[:,4:]
+ kerb_uv=None
+ if name.startswith('校园路网 · 人行道'):
+  # Only the Batch of continuous walk rings. Keep granite ID 12 and the
+  # standard roughness/metalness pair for unrelated architectural stone.
+  import kerbs38
+  sides=np.array([m.name.startswith('路缘 · 灰石立面') for m in mesh.materials])
+  index=fetch(mesh.polygons,'material_index',1,np.int32).ravel()
+  first=fetch(mesh.polygons,'loop_start',1,np.int32).ravel()[sides[index]]
+  loops=fetch(mesh.loops,'vertex_index',1,np.int32).ravel()
+  if len(first):
+   edges=p[loops[first[:,None]+[0,1]]]
+   kerb=(ids==12)&np.array([m.name.startswith('路缘 · ') for m in mesh.materials])[mi]
+   kerb_uv=np.repeat(uv0[:,None,:],3,1)
+   kerb_uv[kerb]=kerbs38.coordinates(edges,vs[kerb])
  # Court faces use the existing UV pair for pattern and laying angle.
  # A value above 1 distinguishes this from ordinary roughness/metalness.
  if name.startswith('院落 · ') or (name.startswith('南苑') and
@@ -240,6 +258,7 @@ for ob in bpy.context.scene.objects:
   if keep.any():
    kind=int(v)%8
    surface_uv=uv[keep][:,::-1] if kind==7 else np.repeat(uv0[keep,None,:],3,1)
+   if kerb_uv is not None:surface_uv=kerb_uv[keep][:,::-1]
    if (ids[keep]==30).any():
     leaf=ids[keep]==30
     surface_uv[leaf]=uv[keep][:,::-1][leaf]
@@ -271,5 +290,6 @@ with open(tmp/'campus.raw','wb') as out:
  terrace.lift(solid)
  num(len(solid)*3);out.write(solid.astype('<f').tobytes())
  np.save(tmp/'mapdata.npy',np.concatenate(mapdata))
+ np.save(tmp/'cars38.npy',np.concatenate(car_bodies))
  print('Window returns',windows)
  print('Chunks',len(chunks),'Triangles',sum(len(x[0]) for g in chunks.values() for x in g),'Collision faces',len(solid))

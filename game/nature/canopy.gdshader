@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 global uniform vec4 campus_season;
 global uniform vec4 campus_air;
 global uniform vec4 campus_sun;
+global uniform vec4 campus_local;
 uniform sampler2D branches : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D leaf_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D trunk_image : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -83,7 +84,9 @@ void vertex(){
 		vec3 view_dir=normalize(origin+vec3(.0,5.,.0)-lod_eye);
 		float backlit=smoothstep(.03,.96,dot(view_dir,sunlight));
 		float flank=.5+.5*dot(world_normal,sunlight);
-		transmission=(.22+.78*backlit)*(.61+.39*flank)*(1.-campus_air.z);
+		transmission=(.28+.72*backlit)*(.66+.34*flank)*campus_sun.w;
+		// Fixed exposure aspect controls seasonal leaf loss. Keep it stable
+		// at sunrise and sunset while transmitted light follows the sun.
 		sunward=dot(world_normal,vec3(-.18,.71,-.68));
 		float phase = TIME*1.36 + dot(origin.xz, vec2(.115,.163)) + seed;
 		float bend = min(VERTEX.y*VERTEX.y*.010,1.4);
@@ -236,6 +239,12 @@ void fragment(){
 			}
 		}
 		ALPHA=clamp(alpha-.61*(1.-rim)-crossing+.5,0.,1.)*coverage;
+		// Thin leaves pick up diffuse sky and adjacent foliage even in
+		// self-shadow. Suppress this fill on twigs and at night.
+		float diffuse=scattering*(.39+.61*vein)*(.7+.3*sky_facing);
+		float spring_summer=campus_season.x+campus_season.y;
+		c*=mix(vec3(1.),vec3(1.28,1.08,1.23),spring_summer);
+		EMISSION=sqrt(max(c,vec3(0.)))*vec3(.055,.076,.038)*diffuse*campus_local.y;
 		ALBEDO=c*(1.-.18*campus_air.x);
 		BACKLIGHT=c*vec3(.86,.74,.41)*(.65+blade*.41+vein*.31+sun_edge*.67)*scattering;
 		ROUGHNESS=.78+.12*(1.-vein)-.37*campus_air.x;

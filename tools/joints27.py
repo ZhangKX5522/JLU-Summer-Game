@@ -148,7 +148,7 @@ class Edges:
         self.fitted += len(ids)
 
 
-def legacy(q, edges, extras, zone, courts, apron, additions):
+def legacy(q, edges, extras, zone, courts, apron, additions, low):
     """Replace the last strip of existing paved paths at each junction.
 
     Pavement and access ramps own their whole footprint. Old floor tops are
@@ -160,6 +160,7 @@ def legacy(q, edges, extras, zone, courts, apron, additions):
     from collections import defaultdict
 
     data = {(name, i): h for name, i, h in json.loads((q/'levels27.json').read_text())}
+    data.update(low)
     paths = defaultdict(list)
     for name, i, pts in extras:
         if (name, i) in data:
@@ -191,6 +192,13 @@ def legacy(q, edges, extras, zone, courts, apron, additions):
             trims[name] = sh.union_all([zone, reach], grid_size=.002)
         # Keep the precinct and driveway boundaries authoritative.
         patch = sh.set_precision((target-field-occupied-edge).buffer(0), .002)
+        # If the entire addition sits under the concrete, a driveway already
+        # covers the corner. Avoid paper-thin coplanar strips on that apron.
+        if patch.is_empty:
+            return
+        underlap = walk.buffer(.005)
+        patch = sh.union_all([p for p in parts(patch) if
+                              p.area >= .05 or not underlap.covers(p)], grid_size=.002)
         if patch.is_empty:
             return
         levels = np.array([h for _, h in heights])
@@ -228,6 +236,19 @@ def legacy(q, edges, extras, zone, courts, apron, additions):
         emit(name, space, [(space, height)], True)
     for name, group in paths.items():
         emit(name, sh.union_all([p for p,h in group], grid_size=.002),group)
+    # Where two approach sheets meet, their source heights can disagree.
+    # Weld the common plan vertex to the higher tread, including the side
+    # returns. Leave the buried feet of the risers unchanged.
+    shared = {}
+    for _, face in faces:
+        for x,y,h in face:
+            if h > 0:
+                key = round(x, 5), round(y, 5)
+                shared[key] = max(shared.get(key, 0.), h)
+    for _, face in faces:
+        for v in face:
+            if v[2] > 0:
+                v[2] = shared[round(v[0], 5), round(v[1], 5)]
     for poly in trims.values():
         sh.prepare(poly)
     (q/'joints27.json').write_text(json.dumps(faces,separators=(',',':')))

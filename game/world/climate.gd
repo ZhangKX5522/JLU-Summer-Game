@@ -147,9 +147,10 @@ func apply(dt:float, snap:=false):
 	town.shafts.toward_sun=sun_dir
 	town.shafts.enabled=direct>.12
 	town.shafts.strength=direct
-	var blue:=Color("b0c5f3").lerp(Color("d9e4ff"),day)
+	var blue:=Color("b0c5f3").lerp(Color("d0e0ff"),day)
 	env.ambient_light_color=blue.lerp(Color("cedff2"),cloud*.8)
-	env.ambient_light_energy=lerpf(.191,.494,day)+cloud*(.148*day+.063)
+	env.ambient_light_energy=lerpf(.212,.537,day)+cloud*(.136*day+.063)
+	sun.light_angular_distance=.54+.42*cloud+.13*warm
 	env.background_energy_multiplier=lerpf(.92,.81,day)
 	var pupil:=1.
 	if _game.audio and not _game.photo.active:
@@ -163,7 +164,7 @@ func apply(dt:float, snap:=false):
 	env.fog_light_energy=lerpf(.153,.492,day)
 	env.fog_sun_scatter=.085*direct
 	var dawn:=(1.-smoothstep(.03,.33,absf(y)))*float(hour<12.)
-	env.fog_density=.00086+.00037*warm+.00108*dawn+.0039*rain+.0055*snow+.00053*night
+	env.fog_density=.00118+.00056*warm+.00128*dawn+.0037*rain+.0052*snow+.00036*night
 	# The wind thickens the horizon beyond the last street. Turning back
 	# opens the view toward campus even before the pilot flies home.
 	env.fog_sky_affect=.012
@@ -198,10 +199,12 @@ func apply(dt:float, snap:=false):
 		env.volumetric_fog_sky_affect=.28
 		env.volumetric_fog_temporal_reprojection_enabled=false
 		sun.light_volumetric_fog_energy=1.71
-	env.glow_intensity=.395+.155*night
-	env.adjustment_contrast=1.032-.049*night
+	env.glow_intensity=.395+.112*night
+	# Let the black point settle before the sun drops out. Otherwise ACES
+	# clips sheltered paths while the lamps beside them are already on.
+	env.adjustment_contrast=1.038-.079*night-.014*warm
 	env.glow_hdr_threshold=1.18-.48*night
-	env.adjustment_saturation=1.035-.086*cloud-.046*weights.w
+	env.adjustment_saturation=1.007-.076*cloud-.034*weights.w
 	var eye:Vector3=_game.cam.global_position
 	_update_lights(eye,night)
 	town.doors.after_dark(night)

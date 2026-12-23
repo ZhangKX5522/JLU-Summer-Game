@@ -27,7 +27,7 @@ const ZONES=[
 	[-606,954,"法学楼","School of Law"],[-630,864,"吕振羽楼","Lü Zhenyu Hall"],
 	[-570,1151,"匡亚明楼","Kuang Yaming Hall"],[-703,1172,"王湘浩楼","Wang Xianghao Hall"],
 	[-940,1204,"第三教学楼","Lecture Hall III"],[-1056,1236,"东荣大厦","Dongrong Tower"],
-	[-341,263,"基础园餐厅","Jichuyuan"],[-461,710,"鸿鹄餐厅","Honghu"],
+	[-307.6,246.68,"基础园餐厅","Jichuyuan"],[-464.33,692.12,"鸿鹄餐厅","Honghu"],
 	[-418,791,"翔远餐厅","Xiangyuan"],[-454,765,"鹏程餐厅","Pengcheng"],
 	[-89,900,"湖畔餐厅","Hupan"],[-445,932,"中心体育馆","Gymnasium"],
 	[-828,602,"北门","North Gate"],[-819,697,"外语楼","Foreign Languages"],
